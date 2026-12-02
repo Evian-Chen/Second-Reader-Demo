@@ -14,7 +14,7 @@ import type {
   SavedPostDto,
   UpdateMePayload,
   UploadUserBookPayload,
-  UserBookListinDetailDto,
+  UserBookListingDetailDto,
   UserBookSummaryDto,
   UserDto,
   UserFollowDto,
@@ -53,7 +53,7 @@ export const secondReaderService = {
 
   /** Guid 專用。勿與 getBooksByAccountId（帳號字串）混淆。 */
   getBookById(userBookId: string) {
-    return api.get<UserBookListinDetailDto>(`/api/books/${userBookId}`)
+    return api.get<UserBookListingDetailDto>(`/api/books/${userBookId}`)
   },
 
   /** 取得特定使用者上架的書（市集個人層、個人頁「書籍」分頁） */

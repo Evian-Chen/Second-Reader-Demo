@@ -8,19 +8,23 @@
 
 ## Phase 1：清理與基準（小，先做）
 
-- [ ] 刪除 `Program.cs` 中註解掉的 OCR 測試碼、未使用 `using`；移除重複 CORS 設定（合併為單一 policy，origins 從設定檔讀）。
-- [ ] 刪除 `CommentRepository.cs` 底部 Instagram JSON 註解（含個資）。git 歷史不清理。
-- [ ] 刪除 Vite 範本殘留：`HomeView.vue`、`WelcomeItem.vue`、`components/icons/Icon*.vue`、`assets/logo.svg`（確認未被引用後）；`TheNavbar.vue` 移到 `components/layout/`。
-- [ ] 刪除 `backend/test_images/`（及 csproj 的複製設定）；`tessdata` 保留（OCR 之後仍要用），但考慮改用 Git LFS 或下載腳本（OCR 階段再決定）。
-- [ ] 移除根目錄 `package-lock.json`、把 `.DS_Store` 確認已被 `.gitignore`。
-- [ ] 移除 `SqlServer` 等未使用套件（`Clerk.BackendAPI` 於 Phase 4 移除）。
-- [ ] 前端 UI 庫統一：**保留 PrimeVue 與 vue3-toastify，移除 Element Plus**。
+- [x] 刪除 `Program.cs` 中註解掉的 OCR 測試碼、未使用 `using`；移除重複 CORS 設定（合併為單一 policy，origins 從設定檔讀）。
+- [x] 刪除 `CommentRepository.cs` 底部 Instagram JSON 註解（含個資）。git 歷史不清理。
+- [x] 刪除 Vite 範本殘留：`HomeView.vue`、`WelcomeItem.vue`、`components/icons/Icon*.vue`、`assets/logo.svg`（確認未被引用後）；`TheNavbar.vue` 移到 `components/layout/`。
+- [x] 刪除 `backend/test_images/`（及 csproj 的複製設定）；`tessdata` 保留（OCR 之後仍要用），但考慮改用 Git LFS 或下載腳本（OCR 階段再決定）。
+- [x] 移除根目錄 `package-lock.json`、把 `.DS_Store` 確認已被 `.gitignore`。
+- [x] 移除 `SqlServer` 等未使用套件（`Clerk.BackendAPI` 於 Phase 4 移除）。
+- [x] 前端 UI 庫統一：**保留 PrimeVue 與 vue3-toastify，移除 Element Plus**。
   - 已盤點的使用處：`main.ts`（全域註冊）、`BookUploadModal.vue`、`OrdersView.vue`、`UserProfileView.vue`、`CartView.vue`、`PostDetailView.vue`、`PostsView.vue`、`BookDetailView.vue`（共 8 個檔案）。
   - 訊息提示（`ElMessage`）改用 `vue3-toastify`；表單、按鈕、對話框、表格等元件改用 PrimeVue 對應元件。
-  - PrimeVue 沒有對應元件的，先用簡單的原生 HTML / 暫代元件，並以 `TODO(ui)` 註解標記，列在 PR 說明中，待你之後指示再調整。
+  - PrimeVue 沒有對應元件的，先用簡單的原生 HTML / 暫代元件，並以 `TODO(ui)` 註解標記，待之後指示再調整。（實際上全部只用到 `ElMessage`，已全數換成 `notify`；沒有需要暫代的元件。）
   - 完成後 `npm uninstall element-plus`，確認 `vue-tsc` 與 build 通過。
-- [ ] `README.md` 轉 UTF-8、更新技術棧（PostgreSQL）、移除過時 OCR 測試說明。
-- [ ] 拼字/命名修正（一次完成）：`IMeOrderReporitory`→`IMeOrderRepository`、`UserBookListinDetailDto`→`UserBookListingDetailDto`、`createReadingPostDto`→`CreateReadingPostDto`、`LikePosyById`→`LikePostById`、`Philisophy`→`Philosophy`（Enum 值改名需在 migration 前完成）、`UserController` 路由衝突（見 Phase 2）。
+- [x] `README.md` 轉 UTF-8、更新技術棧（PostgreSQL）、移除過時 OCR 測試說明。
+- [x] 拼字/命名修正（一次完成）：`IMeOrderReporitory`→`IMeOrderRepository`、`UserBookListinDetailDto`→`UserBookListingDetailDto`、`createReadingPostDto`→`CreateReadingPostDto`、`LikePosyById`→`LikePostById`、`Philisophy`→`Philosophy`（Enum 值改名需在 migration 前完成）、（`UserController` 路由衝突留到 Phase 2。）
+
+---
+
+> Phase 1 完成。備註：本機沒有 `dotnet`，後端變更尚未編譯驗證；前端 `type-check` 與 `build` 已通過。
 
 ---
 

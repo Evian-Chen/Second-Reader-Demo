@@ -9,7 +9,7 @@
 - **Vue Router** 路由與導航守衛
 - **Pinia** 狀態管理
 - **Axios** HTTP 客戶端
-- **Element Plus** UI 元件（例如 `ElMessage`）
+- **PrimeVue** UI 元件、**vue3-toastify** 訊息提示（`src/utils/toast.ts` 的 `notify`）
 - 樣式以各元件 **scoped CSS** 為主，全域樣式見 `src/assets/main.css`
 
 ## 開始使用
@@ -62,7 +62,7 @@ npm run dev
 | `services/secondReaderService.ts` | 封裝後端 API 方法，頁面應盡量透過此檔呼叫 |
 | `stores/` | Pinia：`auth`、`ui`、`demoData` 等 |
 | `views/` | 各頁面與子路由畫面（含單則貼文、使用者主頁等） |
-| `App.vue` / `main.ts` | 根元件與掛載（含 Element Plus 全域註冊） |
+| `App.vue` / `main.ts` | 根元件與掛載 |
 
 **常見前臺路徑：** `/posts` 貼文列表；`/post/:postId` 單則貼文與留言；`/book/:userBookId` 書籍詳情；`/user/:accountId` 公開主頁（與需登入的 `/me` 個人工作區不同）。
 

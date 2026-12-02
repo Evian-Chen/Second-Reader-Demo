@@ -19,7 +19,7 @@ namespace backend.Repository
             _context = context;
         }
 
-        public async Task<ReadingPost?> CreatePostAsync(createReadingPostDto postDto, AppUser appUser)
+        public async Task<ReadingPost?> CreatePostAsync(CreateReadingPostDto postDto, AppUser appUser)
         {
             var model = postDto.ToReadingPostFromCreate();
             model.AppUser = appUser;
@@ -56,7 +56,7 @@ namespace backend.Repository
             return post;
         }
 
-        public async Task<ReadingPost?> LikePosyByIdAsync(Guid id, LikePostDto likePostDto)
+        public async Task<ReadingPost?> LikePostByIdAsync(Guid id, LikePostDto likePostDto)
         {
             var model = await _context.ReadingPosts.FirstOrDefaultAsync(p => p.Id == id);
             if (model == null) return null;
@@ -72,7 +72,7 @@ namespace backend.Repository
             return [.. model.Select(m => m.ToReadingPostDto())];
         }
 
-        public async Task<ReadingPost?> UpdatePostByIdAsync(Guid id, createReadingPostDto dto, AppUser appUser)
+        public async Task<ReadingPost?> UpdatePostByIdAsync(Guid id, CreateReadingPostDto dto, AppUser appUser)
         {
             var model = await _context.ReadingPosts.Include(p => p.AppUser).FirstOrDefaultAsync(p => p.Id == id);
             if (model == null) return null;

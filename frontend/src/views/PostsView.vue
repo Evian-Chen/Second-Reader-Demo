@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -70,7 +70,7 @@ const like = async (e: Event, postId: string, delta: 1 | -1) => {
     await secondReaderService.likePost(postId, delta)
     await fetchPosts()
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   }
 }
 

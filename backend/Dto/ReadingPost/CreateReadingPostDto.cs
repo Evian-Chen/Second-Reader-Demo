@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace backend.Dto.ReadingPost
 {
-    public class createReadingPostDto
+    public class CreateReadingPostDto
     {
         [BindNever]
         public Guid Id { get; set; }

@@ -9,7 +9,7 @@ import type {
   ReadingPostDto,
   SavedBookDto,
   SavedPostDto,
-  UserBookListinDetailDto,
+  UserBookListingDetailDto,
   UserBookSummaryDto,
   UserDto,
 } from '@/api/types/secondReader'
@@ -841,7 +841,7 @@ export const demoSavedBooks: SavedBookDto[] = [
   { book: demoMyListedBooks[0]!, userAccountId: demoUser.accountId },
 ]
 
-export function buildDemoBookDetail(book: UserBookSummaryDto): UserBookListinDetailDto {
+export function buildDemoBookDetail(book: UserBookSummaryDto): UserBookListingDetailDto {
   return {
     userBookId: book.userBookId,
     bookCondition: book.bookCondition ?? 'Good',

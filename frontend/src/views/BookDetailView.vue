@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { CartDto, UserBookListinDetailDto, UserBookSummaryDto, WaitlistDto } from '@/api/types/secondReader'
+import type { CartDto, UserBookListingDetailDto, UserBookSummaryDto, WaitlistDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { isDemoMode } from '@/config/demoMode'
 import { buildDemoBookDetail, demoBooks, demoSavedBooks } from '@/data/demoMocks'
@@ -26,7 +26,7 @@ const authStore = useAuthStore()
 const routeBookId = computed(() => String(route.params.userBookId ?? ''))
 const userBookId = computed(() => decodeRouteGuid(routeBookId.value) ?? '')
 
-const detail = ref<UserBookListinDetailDto | null>(null)
+const detail = ref<UserBookListingDetailDto | null>(null)
 const waitlist = ref<WaitlistDto[]>([])
 const cart = ref<CartDto | null>(null)
 const savedIds = ref<Set<string>>(new Set())
@@ -177,14 +177,14 @@ async function onAddToCart() {
   actionBusy.value = true
   try {
     if (isDemoMode) {
-      ElMessage.success('DEMO：已加入購物車')
+      notify.success('DEMO：已加入購物車')
       return
     }
     await secondReaderService.addToCart(userBookId.value)
-    ElMessage.success('已加入購物車')
+    notify.success('已加入購物車')
     await loadCart()
   } catch {
-    ElMessage.error('加入購物車失敗（可能已有其他人排隊，或書籍已下架）')
+    notify.error('加入購物車失敗（可能已有其他人排隊，或書籍已下架）')
   } finally {
     actionBusy.value = false
   }
@@ -211,14 +211,14 @@ async function onToggleQueue() {
           (w) => !(w.waiterAccountId === meId.value && w.waitlistStatus === 'Waiting')
         )
       }
-      ElMessage.success(add ? 'DEMO：已加入排隊' : 'DEMO：已取消排隊')
+      notify.success(add ? 'DEMO：已加入排隊' : 'DEMO：已取消排隊')
       return
     }
     await secondReaderService.toggleWaitlist(userBookId.value, add)
-    ElMessage.success(add ? '已加入排隊' : '已取消排隊')
+    notify.success(add ? '已加入排隊' : '已取消排隊')
     await Promise.all([loadWaitlist(), loadCart()])
   } catch {
-    ElMessage.error('排隊操作失敗')
+    notify.error('排隊操作失敗')
   } finally {
     actionBusy.value = false
   }
@@ -226,7 +226,7 @@ async function onToggleQueue() {
 
 async function onToggleSave() {
   if (!canAct.value) {
-    ElMessage.warning('請先登入')
+    notify.warning('請先登入')
     return
   }
   actionBusy.value = true
@@ -235,20 +235,20 @@ async function onToggleSave() {
     if (isDemoMode) {
       if (savedIds.value.has(id)) savedIds.value.delete(id)
       else savedIds.value.add(id)
-      ElMessage.success('DEMO：已更新收藏狀態')
+      notify.success('DEMO：已更新收藏狀態')
       return
     }
     if (savedIds.value.has(id)) {
       await secondReaderService.unsaveBook(id)
       savedIds.value.delete(id)
-      ElMessage.success('已取消收藏')
+      notify.success('已取消收藏')
     } else {
       await secondReaderService.saveBook(id)
       savedIds.value.add(id)
-      ElMessage.success('已加入收藏')
+      notify.success('已加入收藏')
     }
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   } finally {
     actionBusy.value = false
   }
@@ -263,9 +263,9 @@ async function sharePage() {
   const url = window.location.href
   try {
     await navigator.clipboard.writeText(url)
-    ElMessage.success('已複製頁面連結')
+    notify.success('已複製頁面連結')
   } catch {
-    ElMessage.info('無法複製，請手動複製網址')
+    notify.info('無法複製，請手動複製網址')
   }
 }
 

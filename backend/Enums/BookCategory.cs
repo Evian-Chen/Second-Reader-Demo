@@ -13,7 +13,7 @@ namespace backend.Enums
         History,
         Poem,
         Art,
-        Philisophy,
+        Philosophy,
         Religion,
         Biography
     }

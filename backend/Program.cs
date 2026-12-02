@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using backend.Auth;
 using backend.Data;
 using backend.Interface;
@@ -6,14 +5,10 @@ using backend.Model;
 using backend.Repository;
 using backend.Service;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 using Microsoft.IdentityModel.Tokens;
 using Newtonsoft.Json.Converters;
 using Microsoft.OpenApi.Models;
-using TesseractOCR;
-using TesseractOCR.Enums;
 using Microsoft.AspNetCore.Mvc;
 using backend.Dto.Error;
 
@@ -97,17 +92,6 @@ builder.Services.AddControllers()
         options.SuppressMapClientErrors = true;
     });
 
-// 設定CORS
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("RenderCorsPolicy", policy =>
-    {
-        policy.WithOrigins("http://localhost:3000", "http://192.168.1.103:3000")
-                .AllowAnyHeader()
-                .AllowAnyMethod();
-    });
-});
-
 // 使用 PostgreSQL
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDBContext>(options =>
@@ -124,7 +108,7 @@ builder.Services.AddScoped<IReadingPostRepository, ReadingPostRepository>();
 builder.Services.AddScoped<IMeCartRepository, MeCartRepository>();
 builder.Services.AddScoped<IMeNotificationRepository, MeNotificationRepository>();
 builder.Services.AddScoped<IWaitlistRepository, WaitlistRepository>();
-builder.Services.AddScoped<IMeOrderReporitory, MeOrderRepository>();
+builder.Services.AddScoped<IMeOrderRepository, MeOrderRepository>();
 builder.Services.AddScoped<IMeSalesRepository, MeSalesRepository>();
 builder.Services.AddScoped<IMeSavedRepository, MeSavedRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
@@ -162,16 +146,15 @@ else  // production
 
 builder.Services.AddAuthorization();
 
-// CORS：允許前端 origin（localhost 開發、正式網域上線時再補）
+// CORS：允許的前端 origin 從設定檔讀取（Cors:AllowedOrigins）
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:5173"];
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowFrontendDev",
-        policy =>
-        {
-            policy.WithOrigins("http://localhost:5173/")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod();
-        });
+    options.AddPolicy("Frontend", policy =>
+        policy.WithOrigins(allowedOrigins)
+              .AllowAnyHeader()
+              .AllowAnyMethod());
 });
 
 var app = builder.Build();
@@ -182,9 +165,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-app.UseCors("AllowFrontendDev");
-
-app.UseCors("RenderCorsPolicy");
+app.UseCors("Frontend");
 
 app.UseMiddleware<ApiExceptionMiddleware>();
 app.UseAuthentication();
@@ -194,29 +175,4 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// === test OCR === //
-
-// var tessdataPath = Path.Combine(AppContext.BaseDirectory, "tessdata");
-// var imagePath = Path.Combine(AppContext.BaseDirectory, "test_images", "test6.png");
-
-// Console.WriteLine($"Tessdata path: {tessdataPath}");
-// Console.WriteLine($"Image path: {imagePath}");
-
-// using var engine = new Engine(tessdataPath, Language.ChineseTraditional | Language.English, EngineMode.Default);
-
-// using var img = TesseractOCR.Pix.Image.LoadFromFile(imagePath);
-// using var page = engine.Process(img);
-
-// var text = page.Text;
-
-// Console.WriteLine("===== OCR RESULT =====");
-// Console.WriteLine(text);
-// Console.WriteLine("======================");
-
-// === test OCR === //
-
 app.Run();
-
-
-
-

@@ -24,7 +24,7 @@ namespace backend.Mapper
             };
         }
 
-        public static ReadingPost ToReadingPostFromCreate(this createReadingPostDto dto)
+        public static ReadingPost ToReadingPostFromCreate(this CreateReadingPostDto dto)
         {
             return new ReadingPost
             {

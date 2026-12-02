@@ -61,8 +61,8 @@ export interface SavedBookDto {
 export type PayMethod = 'Undefined' | 'Cash' | 'BankTransfer' | 'Other'
 export type DeliveryMethod = 'Undefined' | 'FaceToFace' | 'Mail' | 'ConvenienceStore' | 'Other'
 
-/** 與後端 UserBookListinDetailDto 對應 */
-export interface UserBookListinDetailDto {
+/** 與後端 UserBookListingDetailDto 對應 */
+export interface UserBookListingDetailDto {
   userBookId: string
   bookCondition: string
   sellerPayMethods: PayMethod[]

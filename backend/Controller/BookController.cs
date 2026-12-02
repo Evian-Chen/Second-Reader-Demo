@@ -70,7 +70,7 @@ namespace backend.Controller
         [HttpGet("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<UserBookListinDetailDto>> GetBookById([FromRoute] Guid id)
+        public async Task<ActionResult<UserBookListingDetailDto>> GetBookById([FromRoute] Guid id)
         {
             var book = await _booksRepo.GetBookByIdAsync(id);
             if (book == null) return NotFound();
@@ -87,7 +87,7 @@ namespace backend.Controller
         [Authorize]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<UserBookListinDetailDto>> EditUserBookById([FromRoute] Guid id, [FromBody] UpdateUserBookDto updateUserBookDto)
+        public async Task<ActionResult<UserBookListingDetailDto>> EditUserBookById([FromRoute] Guid id, [FromBody] UpdateUserBookDto updateUserBookDto)
         {
             // 不允許更改書本身的內容，因為書籍在上架時就會被放入資料庫（TODO: 加入驗證書籍存在的機制）
             var userBook = await _booksRepo.EditUserBookById(id, updateUserBookDto);

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto, UserBookSummaryDto, UserDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -121,7 +121,7 @@ const toggleFollow = async () => {
   if (isDemoMode) {
     isFollowing.value = !isFollowing.value
     followerCount.value += isFollowing.value ? 1 : -1
-    ElMessage.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
+    notify.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
     return
   }
   if (!authStore.isLoggedIn) {
@@ -140,7 +140,7 @@ const toggleFollow = async () => {
       followerCount.value += 1
     }
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   } finally {
     followBusy.value = false
   }

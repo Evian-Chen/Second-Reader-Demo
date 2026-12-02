@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import TheNavbar from '@/components/icons/TheNavbar.vue'
+import TheNavbar from '@/components/layout/TheNavbar.vue'
 </script>
 
 <template>

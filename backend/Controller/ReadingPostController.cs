@@ -82,10 +82,10 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<ReadingPostDto>> LikePosyById([FromRoute] Guid id, [FromBody] LikePostDto likePostDto)
+        public async Task<ActionResult<ReadingPostDto>> LikePostById([FromRoute] Guid id, [FromBody] LikePostDto likePostDto)
         {
             if (!ModelState.IsValid) return BadRequest();
-            var addedPost = await _postRepo.LikePosyByIdAsync(id, likePostDto);
+            var addedPost = await _postRepo.LikePostByIdAsync(id, likePostDto);
             if (addedPost == null) return NotFound("no such post to like");
             return Ok(addedPost.ToReadingPostDto());
         }
@@ -101,7 +101,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<ReadingPostDto>> CreatePost([FromBody] createReadingPostDto postDto)
+        public async Task<ActionResult<ReadingPostDto>> CreatePost([FromBody] CreateReadingPostDto postDto)
         {
             if (!ModelState.IsValid) return BadRequest();
 
@@ -139,7 +139,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<ReadingPostDto>> UpdatePostById([FromRoute] Guid id, [FromBody] createReadingPostDto postDto)
+        public async Task<ActionResult<ReadingPostDto>> UpdatePostById([FromRoute] Guid id, [FromBody] CreateReadingPostDto postDto)
         {
             if (!ModelState.IsValid) return BadRequest();
             var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();

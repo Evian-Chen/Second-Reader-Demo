@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { MyWaitlistEntryDto, OrderDto, OrderItemDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
@@ -66,26 +66,26 @@ const fetchAll = async () => {
 
 const confirmReceive = async (orderItemId: string) => {
   if (isDemoMode) {
-    ElMessage.success('DEMO：已確認收貨')
+    notify.success('DEMO：已確認收貨')
     return
   }
   try {
     await secondReaderService.completePurchaseOrderItem(orderItemId)
-    ElMessage.success('已確認收貨')
+    notify.success('已確認收貨')
     await fetchAll()
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   }
 }
 
 const viewDetail = (line: FlatLine) => {
   const it = line.orderItem
-  ElMessage.info(`訂單 ${line.orderId.slice(0, 8)}… · ${it.bookTitle} · ${orderItemStatusLabel(it.orderItemStatus)}`)
+  notify.info(`訂單 ${line.orderId.slice(0, 8)}… · ${it.bookTitle} · ${orderItemStatusLabel(it.orderItemStatus)}`)
 }
 
 const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') => {
   if (isDemoMode) {
-    ElMessage.info(`DEMO：已模擬 ${action}`)
+    notify.info(`DEMO：已模擬 ${action}`)
     return
   }
   try {
@@ -94,7 +94,7 @@ const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') 
     if (action === 'complete') await secondReaderService.completeSaleItem(id)
     await fetchAll()
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   }
 }
 

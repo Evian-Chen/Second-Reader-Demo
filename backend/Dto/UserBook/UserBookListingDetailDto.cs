@@ -8,7 +8,7 @@ using backend.Model;
 
 namespace backend.Dto.Book
 {
-    public class UserBookListinDetailDto
+    public class UserBookListingDetailDto
     {
         public Guid UserBookId { get; set; }
         public BookCondition bookCondition { get; set; }

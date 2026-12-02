@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, useTemplateRef, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -80,7 +80,7 @@ const onFileInputChange = (ev: Event) => {
   const file = input.files?.[0]
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    ElMessage.warning('請選擇圖片檔案。')
+    notify.warning('請選擇圖片檔案。')
     return
   }
   selectedFileName.value = file.name
@@ -100,14 +100,14 @@ const runPrefillFromImage = async (file: File, input: HTMLInputElement) => {
         isbn: '9789570000000',
         previewLink: 'https://books.google.com/',
       })
-      ElMessage.success('DEMO：已模擬辨識並帶入欄位')
+      notify.success('DEMO：已模擬辨識並帶入欄位')
     } else {
       const { data } = await secondReaderService.prefillBookFromIsbnImage(file)
       applyGoogleResult(normalizeGooglePayload(data))
-      ElMessage.success('已從圖片辨識 ISBN 並帶入書目，請再檢查後上架')
+      notify.success('已從圖片辨識 ISBN 並帶入書目，請再檢查後上架')
     }
   } catch (e) {
-    ElMessage.error(
+    notify.error(
       isDemoMode
         ? 'DEMO 預填失敗'
         : '無法從圖片辨識 ISBN 或查無書目，可改用手動輸入。'
@@ -130,14 +130,14 @@ watch(
 
 const submit = async () => {
   if (isDemoMode) {
-    ElMessage.success('DEMO：已模擬上架（未連後端）')
+    notify.success('DEMO：已模擬上架（未連後端）')
     uiStore.closeBookUpload()
     emit('submitted')
     return
   }
   if (!authStore.userProfile) return
   if (!form.title.trim() || !form.author.trim()) {
-    ElMessage.warning('請填寫書名與作者。')
+    notify.warning('請填寫書名與作者。')
     return
   }
   loading.value = true
@@ -161,11 +161,11 @@ const submit = async () => {
       },
     }
     await secondReaderService.uploadBooks([payload])
-    ElMessage.success('上架成功')
+    notify.success('上架成功')
     emit('submitted')
     uiStore.closeBookUpload()
   } catch {
-    ElMessage.error('上架失敗，請稍後再試。')
+    notify.error('上架失敗，請稍後再試。')
   } finally {
     loading.value = false
   }

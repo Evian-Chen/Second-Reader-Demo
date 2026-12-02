@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { CartDto, PayMethod, DeliveryMethod, CartItemListingDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
@@ -94,7 +94,7 @@ const remove = async (userBookId: string) => {
     await secondReaderService.removeCartItem(userBookId)
     await fetchCart()
   } catch {
-    ElMessage.error('移除失敗')
+    notify.error('移除失敗')
   }
 }
 
@@ -104,17 +104,17 @@ const subtotal = () =>
 const validateAndCheckout = async () => {
   const items = cart.value?.cartItems || []
   if (items.length === 0) {
-    ElMessage.warning('購物車是空的')
+    notify.warning('購物車是空的')
     return
   }
   for (const it of items) {
     const s = itemSelections.value[it.userBookId] || buildEmptySelection()
     if (!s.payment) {
-      ElMessage.warning(`請為《${it.book.title}》選擇付款方式。`)
+      notify.warning(`請為《${it.book.title}》選擇付款方式。`)
       return
     }
     if (!s.delivery) {
-      ElMessage.warning(`請為《${it.book.title}》選擇出貨方式。`)
+      notify.warning(`請為《${it.book.title}》選擇出貨方式。`)
       return
     }
   }
@@ -132,7 +132,7 @@ const validateAndCheckout = async () => {
   }
 
   if (isDemoMode) {
-    ElMessage.success('DEMO：訂單已送出（未連後端）')
+    notify.success('DEMO：訂單已送出（未連後端）')
     cart.value = { ...cart.value!, cartItems: [] }
     itemSelections.value = {}
     void router.push({ name: 'orders' })
@@ -142,12 +142,12 @@ const validateAndCheckout = async () => {
   submitting.value = true
   try {
     await secondReaderService.checkoutCart({ bookMethodsPair })
-    ElMessage.success('訂單已建立')
+    notify.success('訂單已建立')
     orderNote.value = ''
     await fetchCart()
     void router.push({ name: 'orders' })
   } catch {
-    ElMessage.error('結帳失敗，請稍後再試。')
+    notify.error('結帳失敗，請稍後再試。')
   } finally {
     submitting.value = false
   }

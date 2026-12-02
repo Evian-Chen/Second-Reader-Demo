@@ -12,10 +12,10 @@ namespace backend.Mapper
 {
     public static class BooksMapper
     {
-        public static UserBookListinDetailDto ToUserBookListingDetailDto(this UserBook userBook)
+        public static UserBookListingDetailDto ToUserBookListingDetailDto(this UserBook userBook)
         {
             if (userBook.Book == null) throw new InvalidOperationException("userBook.Book is null");
-            return new UserBookListinDetailDto
+            return new UserBookListingDetailDto
             {
                 UserBookId = userBook.Id,
                 bookCondition = userBook.BookCondition,

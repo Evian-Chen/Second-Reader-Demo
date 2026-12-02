@@ -16,8 +16,8 @@ namespace backend.Controller
     [ApiController]
     public class MeOrderController : ControllerBase
     {
-        private readonly IMeOrderReporitory _orderRepo;
-        public MeOrderController(IMeOrderReporitory orderRepo)
+        private readonly IMeOrderRepository _orderRepo;
+        public MeOrderController(IMeOrderRepository orderRepo)
         {
             _orderRepo = orderRepo;
         }

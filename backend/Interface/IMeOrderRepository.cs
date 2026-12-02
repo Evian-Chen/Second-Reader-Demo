@@ -7,7 +7,7 @@ using backend.Model;
 
 namespace backend.Interface
 {
-    public interface IMeOrderReporitory
+    public interface IMeOrderRepository
     {
         Task<List<OrderDto>?> GetAllOrderAsync(AppUser user);
         Task<OrderDto?> GetOrderByIdAsync(AppUser user, Guid orderId);

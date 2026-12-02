@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
 {
-    public class MeOrderRepository : IMeOrderReporitory
+    public class MeOrderRepository : IMeOrderRepository
     {
         private readonly ApplicationDBContext _context;
         private readonly IMeNotificationRepository _notiRepo;

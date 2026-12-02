@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { CommentDto, ReadingPostDto, UserBookSummaryDto, UserDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -181,13 +181,13 @@ const like = async (delta: 1 | -1) => {
     const { data } = await secondReaderService.likePost(post.value.id, delta)
     post.value = data
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   }
 }
 
 const submitRootComment = async () => {
   if (!post.value || !newComment.value.trim()) {
-    ElMessage.warning('請輸入留言')
+    notify.warning('請輸入留言')
     return
   }
   if (!canAct.value) {
@@ -219,7 +219,7 @@ const submitRootComment = async () => {
     post.value = p
     await loadRootComments(post.value.id)
   } catch {
-    ElMessage.error('留言失敗')
+    notify.error('留言失敗')
   }
 }
 
@@ -272,7 +272,7 @@ const submitReply = async (root: CommentDto) => {
       await loadChildComments(root.id)
     }
   } catch {
-    ElMessage.error('回覆失敗')
+    notify.error('回覆失敗')
   }
 }
 
@@ -280,7 +280,7 @@ const toggleFollow = async () => {
   if (isSelf.value || !post.value || isDemoMode) {
     if (isDemoMode) {
       isFollowing.value = !isFollowing.value
-      ElMessage.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
+      notify.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
     }
     return
   }
@@ -298,7 +298,7 @@ const toggleFollow = async () => {
       isFollowing.value = true
     }
   } catch {
-    ElMessage.error('操作失敗')
+    notify.error('操作失敗')
   } finally {
     followBusy.value = false
   }
