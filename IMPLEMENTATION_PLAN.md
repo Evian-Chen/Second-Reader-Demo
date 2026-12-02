@@ -1,0 +1,260 @@
+# Second Reader 實作計劃
+
+> 依據：`PROJECT_REVIEW.md` + 設計問題與缺漏的回覆。**目前只是計劃，尚未實作。**
+> 實作完成後：刪除 `PROJECT_REVIEW.md`。
+> 技術前提：Clerk 登入（含 Google）、Postgres（Neon 免費方案）、純線下交易媒合（不處理金流）、購物車保留 24 小時、前後端分離、只寫 unit test、OCR 與部署最後再談。
+
+---
+
+## Phase 1：清理與基準（小，先做）
+
+- [ ] 刪除 `Program.cs` 中註解掉的 OCR 測試碼、未使用 `using`；移除重複 CORS 設定（合併為單一 policy，origins 從設定檔讀）。
+- [ ] 刪除 `CommentRepository.cs` 底部 Instagram JSON 註解（含個資）。git 歷史不清理。
+- [ ] 刪除 Vite 範本殘留：`HomeView.vue`、`WelcomeItem.vue`、`components/icons/Icon*.vue`、`assets/logo.svg`（確認未被引用後）；`TheNavbar.vue` 移到 `components/layout/`。
+- [ ] 刪除 `backend/test_images/`（及 csproj 的複製設定）；`tessdata` 保留（OCR 之後仍要用），但考慮改用 Git LFS 或下載腳本（OCR 階段再決定）。
+- [ ] 移除根目錄 `package-lock.json`、把 `.DS_Store` 確認已被 `.gitignore`。
+- [ ] 移除 `SqlServer` 等未使用套件（`Clerk.BackendAPI` 於 Phase 4 移除）。
+- [ ] 前端 UI 庫統一：**保留 PrimeVue 與 vue3-toastify，移除 Element Plus**。
+  - 已盤點的使用處：`main.ts`（全域註冊）、`BookUploadModal.vue`、`OrdersView.vue`、`UserProfileView.vue`、`CartView.vue`、`PostDetailView.vue`、`PostsView.vue`、`BookDetailView.vue`（共 8 個檔案）。
+  - 訊息提示（`ElMessage`）改用 `vue3-toastify`；表單、按鈕、對話框、表格等元件改用 PrimeVue 對應元件。
+  - PrimeVue 沒有對應元件的，先用簡單的原生 HTML / 暫代元件，並以 `TODO(ui)` 註解標記，列在 PR 說明中，待你之後指示再調整。
+  - 完成後 `npm uninstall element-plus`，確認 `vue-tsc` 與 build 通過。
+- [ ] `README.md` 轉 UTF-8、更新技術棧（PostgreSQL）、移除過時 OCR 測試說明。
+- [ ] 拼字/命名修正（一次完成）：`IMeOrderReporitory`→`IMeOrderRepository`、`UserBookListinDetailDto`→`UserBookListingDetailDto`、`createReadingPostDto`→`CreateReadingPostDto`、`LikePosyById`→`LikePostById`、`Philisophy`→`Philosophy`（Enum 值改名需在 migration 前完成）、`UserController` 路由衝突（見 Phase 2）。
+
+---
+
+## Phase 2：錯誤處理與 API 語意（可直接修）
+
+**例外模型**：新增 `AppException` 家族，由 middleware 對應狀態碼，並帶**穩定的錯誤碼**（前端翻譯用）：
+
+| 例外 | HTTP | 用途 |
+|---|---|---|
+| `NotFoundException` | 404 | 找不到資源 |
+| `ConflictException` | 409 | 狀態衝突、重複、並發失敗 |
+| `ForbiddenException` | 403 | 非擁有者 |
+| `BadRequestException` / ModelState | 400 | 參數錯誤 |
+| `UnauthorizedAccessException` | 401 | 未登入 |
+| 其餘未預期 | 500 | 記錄 log，回通用 `ApiErrorResponse`（修掉目前「吞掉例外回空 200」） |
+
+- [ ] 改寫 `ApiExceptionMiddleware`；`InvalidOperationException` 不再一律當 409，全面改丟明確例外類型。
+- [ ] `ApiErrorResponse.Code` 改為穩定常數（如 `CART_ITEM_RESERVED`、`WAITLIST_ALREADY_WAITING`），集中於 `ErrorCodes`，前端 i18n 對照翻譯。
+- [ ] 修所有 Controller 回傳語意（逐一檢視）：
+  - 列表一律回 200 + 空陣列（不再用 404 表示「沒有資料」）：books、posts、notifications、orders、sales、reading-posts search。
+  - `MeController.UnfollowByUserId`：路由參數名稱修正（`{accountId}`）。
+  - `DeleteBookById` 找不到應 404（現在 400）；`DeletePost` / `UpdatePost` 找不到 404、非作者 403（現在可能 NRE）。
+  - `read-all` 改為 `POST`（會改資料不應用 GET）；`/books/search` 改為 `GET`。
+  - `SavePostById` / `SaveBookById` 的 201、重複收藏的處理（冪等或 409）統一。
+  - `UserController` 的 `api/{accountId}` 改為 `api/users/{accountId}`（避免吃掉其他路由 / 帳號叫 `books`）。前端 service 同步修改。
+- [ ] 找出並修 NRE：`CommentRepository.CreateCommentAsync` 的 `rootComment.Author` 未 Include、`Update/Delete` 的 `updated!`、`GoogleBookService` 的 `GetProperty` 缺欄位等。
+- [ ] 後端統一 UTC 時間；`ReadingPost.UpdatedAt` 改伺服器設定（不再信任客戶端）。
+
+---
+
+## Phase 3：資料模型與 Migrations（所有 schema 變更集中一次）
+
+目前沒有任何 migration，因此**不需要資料搬遷**，把下列變更全部做完後再產生 `InitialCreate`。
+
+- [ ] `AppUser`：`ClerkUserId` 加**唯一索引**（修使用者重複建立）；Email 取自 Clerk。
+- [ ] `ReadingPost`：新增 `AuthorId`（FK → AppUser）、`BookId`（nullable，FK → `Book` 書目，不是 `UserBook`）；`Title` 長度限制。
+- [ ] 新增 `PostLike(UserId, PostId)` 複合主鍵（無 status 欄位）；按讚＝新增、取消＝硬刪除該列；`ReadingPost.Likes` 保留為計數，並在同一交易內更新。
+- [ ] `UserBook`：加並發權杖（Postgres 使用 `xmin` 系統欄位，EF Core `IsRowVersion()` 對應 `uint`）。
+- [ ] `CartItem`：`UserBookId` 加**唯一索引**（同一本書同時只能在一個購物車）；`ExpiredAt` 預設 = 建立時間 + 24 小時（由設定值決定）。
+- [ ] `Notification`：移除 `Title`、`Content`；新增 `ParamsJson`（`bookTitle`、`actorAccountId`、`orderId`、`orderItemId`、`postId`、`commentId` 等）；保留 `ReceiverAccountId` / `ActorAccountId`，並考慮改用 FK（Guid）。
+- [ ] `Order.OrderStatus`：刪除 `Paid`、`Shipping`，只保留 `PendingSellerConfirm / Completed / Canceled`，並讓其隨 OrderItem 狀態**確實更新**（目前從不更新）。
+- [ ] `Comment`：`Content` 長度限制、`Author` FK 一致；新增 `PostId` 索引。
+- [ ] `Book`：`Title` 50 → 200；`BookCategory` 上架時需由使用者選擇或預設 `Undefined` 的呈現規則。
+- [ ] 常用查詢索引（`UserBook(UserBookStatus)`、`Waitlist(UserBookId, Status, CreatedAt)`、`Notification(ReceiverAccountId, UnRead)`）。
+- [ ] 建立 Neon 專案、設定連線字串（user-secrets / 環境變數；`appsettings.*.json` 只留空範本）、執行 `dotnet ef migrations add InitialCreate` 並在 Neon 實測。
+- [ ] 提供開發用 seed（少量書籍 / 使用者 / 貼文），讓前端可不靠 Demo 假資料。
+
+---
+
+## Phase 4：登入與權限
+
+**Clerk 整合**
+- [ ] 前端：安裝 Clerk 的 Vue SDK（實作時查最新套件名稱與用法，如 `@clerk/vue`），新增登入 / 登出 UI，Axios interceptor 改為從 Clerk 取得 session token（取代 `localStorage` 貼 token）。
+- [ ] 後端：Clerk 預設的 session token 不含 email。做法：在 Clerk Dashboard 自訂 session token claims 加入 `email`，後端直接讀 claim；移除未使用的 `Clerk.BackendAPI` 套件。
+- [ ] 改寫 `UserProvisioningMiddleware`：讀 `email` claim；`AccountId` 由伺服器產生唯一隨機字串（碰撞重試）；以 `ClerkUserId` 唯一索引 + 捕捉唯一衝突處理並發首次請求。
+- [ ] Email 變更同步策略（登入時若 claim 不同則更新）。
+- [ ] `DevAuthHandler`：僅在 `IsDevelopment()` **且** `Auth:UseDevFakeAuth=true` 時註冊，否則啟動時拋錯；README 寫明。
+- [ ] 前端 `isDemoMode`：保留作為離線預覽，但預設改為 false；正式流程不再受其影響。
+- [ ] 路由守衛與 401 處理：token 過期自動登出 / 導向登入。
+
+**授權（擁有者檢查）**
+- [ ] 書籍編輯/刪除：僅擁有者；且編輯**不得直接寫入 `UserBookStatus`**，狀態只能經由狀態機動作（上架、下架）改變。
+- [ ] 貼文編輯/刪除：僅作者。
+- [ ] 訂單 / 訂單項目讀取：僅買家（買家訂單）或賣家（銷售端 API 已檢查）。
+- [ ] 通知單筆讀取：僅收件人（確認現況）。
+- [ ] 留言刪除：作者（現況已有）+ 更新 `CommentCount` / `ChildCommentCount`。
+
+---
+
+## Phase 5：狀態機與並發控制
+
+**5-1 狀態機**
+- [ ] 把 `UserBookStatus` / `OrderItemStatus` / `OrderStatus` / `WaitlistStatus` 的合法轉換集中到 `Domain/StateMachines`（純函式，易於 unit test），所有 Repository 透過它轉換並在非法轉換時丟 `ConflictException`。
+- [ ] 補缺漏檢查：`Reject` 需驗證 `Pending`；`Accept` / `Complete` 驗證；買家確認收貨驗證；已取消訂單不可再操作。
+
+**5-2 並發（條件式 UPDATE + `UserBook` 並發權杖）**
+- [ ] 加入購物車：改為 `UPDATE UserBook SET Status=Reserved WHERE Id=@id AND Status=Listed`（`ExecuteUpdateAsync`），受影響筆數 0 → `ConflictException`；`CartItem.UserBookId` 唯一索引為最後防線，捕捉唯一衝突轉 409。
+- [ ] 結帳：整個流程放在單一交易；對每個 CartItem 用條件式更新 `Reserved → WaitForConfirmation`，任何一筆失敗整筆回滾；結帳時重新驗證價格、付款/收貨方式、`ExpiredAt`；缺少 `BookMethodsPair` key 回 400。
+- [ ] 排隊遞補（賣家拒絕、買家移除、過期）：同一個「釋放並遞補」方法（見 Phase 6），在交易內條件式更新，只會有一個遞補者成功。
+- [ ] `UserBook` 的 xmin 並發權杖：處理 `DbUpdateConcurrencyException` → 409，必要時有限次重試（讀取類操作除外）。
+- [ ] 建立使用者首次並發（`ClerkUserId` 唯一索引，已在 Phase 3）。
+- [ ] 按讚新增/取消的並發由 `PostLike` 複合主鍵保證冪等。
+- [ ] **unit test 的限制**：真正的並發競爭無法用 InMemory/SQLite 可靠重現，會以「條件式更新影響筆數為 0 時回 409」的邏輯測試涵蓋；真並發驗證靠手動壓測腳本（可選）。
+
+---
+
+## Phase 6：購物車過期 Worker（列點修正）
+
+目前問題 → 修正：
+
+1. 沒有排隊者時直接 `continue` → 過期項目**永遠不釋放**。 ➜ 無排隊者：移除 CartItem、`UserBook` 改回 `Listed`、通知原買家「已逾期」。
+2. `continue` 跳過 `SaveChanges/Commit`，且整批一個交易，單筆失敗拖累全部。 ➜ **每個過期項目各自一個交易**，失敗只記 log 並跳過。
+3. 通知順序與 `AddItemToCart` 在同一個 DbContext 內互相依賴，易出錯。 ➜ 抽出共用的 `ReleaseOrPromoteAsync(userBookId)`，被 worker、購物車移除、清空購物車、賣家拒絕共用，行為一致。
+4. 取下一位排隊者時需過濾 `Waiting`（`DeleteAllCartAsync` 也漏了），並按 `CreatedAt` 排序。
+5. 遞補者獲得**新的 24 小時**期限；若遞補者也過期，繼續往下遞補；沒有人時回到 `Listed`。
+6. `ExpiredTime` 常數（錯用「秒」）改為 `CartOptions.ReservationDuration`（設定檔，預設 24 小時）。
+7. 過期且被遞補的原買家，其排隊紀錄（如果他是排隊來的）標記為 `Canceled` 並不得立即重新排隊（規則由你決定，預設允許）。
+8. `PeriodicTimer` 需 `using` 釋放；執行間隔改為設定值（預設 10 分鐘，可調）。
+9. 用注入的 `TimeProvider` 取時間，便於 unit test。
+10. 加 `Cart:EnableExpiryWorker` 開關（預設關），完成測試後再開。
+
+---
+
+## Phase 7：貼文、按讚、書籍關聯
+
+- [ ] 按讚改為 `PUT /reading-posts/{id}/like`、`DELETE /reading-posts/{id}/like`（需登入、冪等）；回傳最新 `likes` 與 `likedByMe`。
+- [ ] `ReadingPostDto` 增加：`likedByMe`、`savedByMe`、`book`（若有關聯：id、title、author、isbn、目前是否有上架）。
+- [ ] `createReadingPostDto` 增加可選 `BookId`；驗證書目存在。
+- [ ] 新增書目搜尋 API（供發文 Modal）：`GET /api/books/catalog?q=`（先查本站 `Book`；可選 `source=google` 以 Google Books 補）。
+- [ ] 貼文「查看書籍」：關聯的 `Book` 目前有上架 → 導向以 ISBN 篩選的上架列表；沒有 → 顯示「目前無人上架」。`BookId` 為可選。
+- [ ] 書目搜尋先查本站 `Book`，找不到再可選用 Google Books 補建書目；`Book.Title` 長度放寬（Phase 3）。
+- [ ] 貼文列表與詳情：提供 `AuthorId` 關聯、避免 N+1（`AsNoTracking` + Select 投影）；留言列表分頁、排除或標記軟刪除留言。
+- [ ] 貼文搜尋涵蓋標題與內容；排序與分頁（`pageNum/pageSize`，穩定排序）。
+- [ ] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位（歸在 UI 工作線，見 Phase 10）。
+
+---
+
+## Phase 8：通知重構與多語系
+
+**後端**
+- [ ] 通知建立改為 `Notify(type, receiver, actor, params)`，不再組中文字串；刪除 `Util.Literals` 中文標題常數。
+- [ ] `NotificationDto` 回傳 `type`、`params`、`createdAt`、`unRead`；前端用 `type` 對應翻譯與導向連結。
+- [ ] 補齊通知與連結所需參數：訂單項目通知帶 `orderItemId`（賣家通知可直接導向 `/sales`）、貼文留言通知帶 `postId` / `commentId`。
+- [ ] **補完通知情境**（目前測試還沒做，內容可能不完整，逐一核對）：
+  - 買家結帳（買家：訂單成立；賣家：每本書各一則含 `orderItemId`）
+  - 賣家接受 / 拒絕 / 出貨；買家確認收貨（賣家也要收到）
+  - 排隊遞補成功 / 排隊取消 / 購物車逾期
+  - 賣家下架、刪除書籍時通知購物車持有人與排隊者
+  - 貼文新留言、回覆留言、（新）貼文被按讚（可選）、（新）被追蹤（可選）
+  - 歡迎訊息（目前在建立使用者「之前」呼叫，需確認順序與資料一致性）
+- [ ] 通知標記已讀 API 整理（單筆已讀 `POST`、全部已讀 `POST`、不要因 `GET` 單筆就改資料？由你決定：預設單筆 GET 不改資料，另提供 `POST /{id}/read`）。
+
+**前端 i18n**
+- [ ] 導入 `vue-i18n`，`zh-TW`、`en` 兩份語系檔；語言切換 UI（導覽列），選擇存 `localStorage`，預設依瀏覽器語言。
+- [ ] 把各 View / Component 內寫死的中文文案抽到語系檔（逐頁清單：Login、Navbar、Books、BookDetail、Posts、PostDetail、Cart、Orders、Sales、Notifications、Me*、各 Modal）。
+- [ ] 後端錯誤碼 → 翻譯文字（共用 `errorMessage(code)` 工具）；日期/金額格式依 locale。
+- [ ] 通知文案（12+ 種）翻譯與 `type → 連結` 對應表。
+- [ ] 後端回應中不再含需要翻譯的自然語言（`NotFound("...中文...")` 一律改錯誤碼）。
+- [ ] 語系檔 key 完整性檢查（vitest：兩份語系 key 必須一致）。
+
+---
+
+## Phase 9：Unit Tests
+
+**後端（xUnit；新增 `backend.Tests` 專案）**
+- 資料層：EF Core SQLite in-memory（比 InMemory provider 更接近關聯式行為，支援外鍵與唯一索引）。
+- 時間使用 `FakeTimeProvider`。
+
+測試清單（優先序）：
+1. 狀態機：所有合法/非法轉換（純函式，量最大）。
+2. 購物車：加入（自己的書、非 Listed、排隊中、重複、被別人保留）、移除並遞補、清空、結帳（空車、過期、付款/收貨方式不符、缺 key、價格快照）。
+3. 排隊：加入 / 取消 / 重複 / 被拒絕 / 遞補順序。
+4. 買賣完整流程：買家結帳 → 賣家接受 → 出貨 → 買家確認 → `Order` 完成；拒絕分支與遞補；每一步的**通知**（接收者、type、參數）。
+5. Worker：過期且有 / 無排隊者、多層遞補、單筆失敗不影響其他（使用 `ReleaseOrPromoteAsync` 直接測）。
+6. 授權：非擁有者操作書籍、貼文、訂單 → 403。
+7. 貼文與留言：按讚冪等、取消、計數；留言計數與通知。
+8. 例外 middleware：各例外 → 狀態碼與錯誤格式。
+9. 使用者首次佈建：email 取自 claim、`AccountId` 唯一、並發唯一衝突。
+10. ISBN 解析（`IsbnExtractor`）：先補基本測試（OCR 之後再優化）。
+
+**前端（Vitest）**
+- `auth` store、`routeObfuscation`、`orderDisplay`、`timeFormat`、i18n key 一致性、錯誤碼轉訊息、通知 type → 連結。
+- 元件測試只針對關鍵互動（購物車結帳表單驗證），不追求覆蓋率。
+
+CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit`）— 部署討論時一併加。
+
+---
+
+## Phase 10：前端 API 補齊與 UI（獨立工作線）
+
+你想自行調整 UI，所以這條線拆成「**我先補服務層與資料流，UI 版型由你主導**」。
+
+**服務層缺口（`secondReaderService.ts` 補齊）**
+- [ ] 收藏貼文 / 取消收藏、貼文搜尋、編輯書籍、下架 / 刪除書籍、編輯 / 刪除貼文、刪除留言、清空購物車、取得書目搜尋、按讚 / 取消讚（新 API）、單筆通知已讀。
+- [ ] 統一回應型別（`types/secondReader.ts` 同步新欄位：`likedByMe`、貼文 `book`、通知 `type/params`、錯誤碼）。
+- [ ] Axios：401 處理、錯誤碼傳遞、移除 `console.log`。
+
+**需要 UI 的項目（待你設計後再接）**
+- 發文 Modal：書籍搜尋欄位（Phase 7）。
+- 貼文：按讚 / 取消、編輯、刪除、收藏、顯示關聯書籍。
+- 書籍：賣家的編輯 / 下架 / 刪除；上架狀態顯示。
+- 購物車：清空、倒數（24 小時）顯示、逾期狀態。
+- 通知：依 type 顯示、導向訂單/銷售/貼文。
+- 留言：刪除、分頁。
+- 登入 / 登出 / 語言切換。
+- 空狀態與錯誤狀態（目前列表回 404 的地方改為空狀態）。
+
+---
+
+## Phase 11：細節與優化（一次列出、一次修）
+
+1. `GET /books` 等列表：過濾只顯示 `Listed`（個人頁自己看的除外）、`OrderBy` 穩定排序、`AsNoTracking`、用 `Select` 投影取代多層 `Include`。
+2. `GetAllAsync` 的 `if (bookModels == null)` 等永遠為 false 的檢查移除（Repository 回傳型別去掉不必要的 `?`）。
+3. 搜尋：`Contains` 改為不分大小寫（`EF.Functions.ILike`）、最少字數、分頁。
+4. `UpdateUserBookDto` 欄位命名一致（`bookCondition` 小駝峰）、價格範圍驗證（≥0）。
+5. 驗證補齊：貼文標題/內容長度、留言內容長度與空白、`Rating 1–5`（目前 `Range` 只在 Model，DTO 需也驗證）、帳號 ID 格式規則（`UpdateUserDto`）。
+6. `AppUserService.CreateUserBookAsync`：重複 ISBN 時回報哪些被略過（目前靜默略過）、`Book` 同 ISBN 並發建立（唯一索引 `Book.ISBN`）。
+7. `Cart` 與 `AppUser` 的關係建立明確 FK（`UserId`），移除用 `AccountId` 字串比對的查詢，改用 `UserId`（效能與正確性）。
+8. `Notification` / `UserFollow` / `Comment` 內以 `AccountId` 字串存關聯的欄位：改用 Guid FK，AccountId 僅供顯示。
+9. `FollowerCount` / `FollowingCount`：與追蹤動作同交易更新，或改為動態計數；禁止追蹤自己、重複追蹤冪等。
+10. `OrderItemDto` / `CartItemListingDto` 統一欄位；`OrderMapper` 的快照欄位確認價格、賣家帳號。
+11. 日誌：結構化 log（含 request id）；不記錄 token。
+12. Swagger：只在 Development 啟用（現況已是）；補充錯誤碼說明。
+13. 前端：`PostDetailView`（823 行）、`BookDetailView`（686 行）、`TheNavbar`（632 行）、`BookUploadModal`（544 行）拆分成較小元件（與 UI 調整一起做，避免重工）。
+14. 前端：`demoMocks.ts`（875 行）在 Clerk 與真實 API 穩定後評估是否保留（建議保留一份精簡版供預覽）。
+15. `.env.development` 預設 `VITE_DEMO_MODE=false`、`VITE_API_BASE_URL` 對齊後端 `launchSettings`（`http://localhost:5078`）。
+16. 後端 `CORS` 允許來源、Clerk Issuer、CartOptions 全部走設定檔。
+
+---
+
+## 建議執行順序
+
+```
+Phase 1 清理 ─┬─> Phase 2 錯誤處理/語意 ─> Phase 3 Schema + Neon + Migration
+              │                                   │
+              │                                   ├─> Phase 4 Clerk + 授權
+              │                                   ├─> Phase 5 狀態機 + 並發 ─> Phase 6 Worker
+              │                                   ├─> Phase 7 貼文/按讚/書籍關聯
+              │                                   └─> Phase 8 通知重構 + 多語系
+              └─> Phase 9 測試（跟著 5～8 一起寫，不要最後才補）
+Phase 10 UI（等後端 API 穩定後；服務層可提早做）
+Phase 11 細節優化（穿插或收尾）
+OCR（最後）
+部署與 CI（最後）
+```
+
+建議的工作方式：每個 Phase 一個 commit 群組（或一個 PR），Phase 結束時 `dotnet build` + 該 Phase 測試通過才進下一個。
+
+---
+
+## 尚待討論（不阻擋開工）
+
+1. 部署：Render（後端現況）+ Neon + 前端靜態託管（Netlify / Vercel / Cloudflare Pages），本地穩定後再談。
+2. OCR：之後討論（tessdata 檔案大小、Docker 內安裝、準確率）。
+3. 圖片：書況照片 / 頭像（目前完全沒有）— 是否納入 demo 範圍？
+4. 通知是否需要即時推送（SignalR）還是維持輪詢？
+5. 被取消 / 過期的排隊者能否立即重新排隊（Phase 6-7 預設允許）。
