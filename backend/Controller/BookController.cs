@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -13,7 +14,6 @@ using backend.Mapper;
 using backend.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Identity.Client;
 
 namespace backend.Controller
 {
@@ -40,12 +40,12 @@ namespace backend.Controller
         /// <returns></returns>
         [HttpGet]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<List<UserBookSummaryDto>>> GetAllBooks([FromQuery] int pageNum = 1, int pageSize = 10)
+        public async Task<ActionResult<List<UserBookSummaryDto>>> GetAllBooks([FromQuery] int pageNum = 1, [FromQuery] int pageSize = 10)
         {
-            var books = await _booksRepo.GetAllAsync(pageNum, pageSize);
-            if (books == null) return NotFound("No books listed.");
-            return Ok(books.Select(b => b!.ToUserBookSummaryDto()).ToList());
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            var books = await _booksRepo.GetAllAsync(pageNum, pageSize) ?? [];
+            return Ok(books.Select(b => b.ToUserBookSummaryDto()).ToList());
         }
 
         /// <summary>
@@ -58,8 +58,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<UserBookSummaryDto>>> GetBooksByAccountId([FromRoute] string accountId, [FromQuery] UserBookStatusFilterDto query)
         {
-            var books = await _booksRepo.GetBooksByAccountIdAsync(accountId, query);
-            return Ok(books!.Select(b => b.ToUserBookSummaryDto()).ToList());
+            var books = await _booksRepo.GetBooksByAccountIdAsync(accountId, query) ?? [];
+            return Ok(books.Select(b => b.ToUserBookSummaryDto()).ToList());
         }
 
         /// <summary>
@@ -72,8 +72,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<UserBookListingDetailDto>> GetBookById([FromRoute] Guid id)
         {
-            var book = await _booksRepo.GetBookByIdAsync(id);
-            if (book == null) return NotFound();
+            var book = await _booksRepo.GetBookByIdAsync(id)
+                ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(book.ToUserBookListingDetailDto());
         }
 
@@ -90,8 +90,8 @@ namespace backend.Controller
         public async Task<ActionResult<UserBookListingDetailDto>> EditUserBookById([FromRoute] Guid id, [FromBody] UpdateUserBookDto updateUserBookDto)
         {
             // 不允許更改書本身的內容，因為書籍在上架時就會被放入資料庫（TODO: 加入驗證書籍存在的機制）
-            var userBook = await _booksRepo.EditUserBookById(id, updateUserBookDto);
-            if (userBook == null) return NotFound();
+            var userBook = await _booksRepo.EditUserBookById(id, updateUserBookDto)
+                ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(userBook.ToUserBookListingDetailDto());
         }
 
@@ -103,12 +103,13 @@ namespace backend.Controller
         /// <returns></returns>
         [HttpDelete("{id:guid}")]
         [Authorize]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<UserBookSummaryDto>> DeleteBookById([FromRoute] Guid id, [FromQuery] bool? hard)
         {
-            var book = await _booksRepo.DeleteBookByIdAsync(id, hard);
-            return book == null ? BadRequest() : Ok(book.ToUserBookSummaryDto());
+            var book = await _booksRepo.DeleteBookByIdAsync(id, hard)
+                ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
+            return Ok(book.ToUserBookSummaryDto());
         }
 
         /// <summary>
@@ -121,15 +122,12 @@ namespace backend.Controller
         /// <param name="BookCategory"></param>
         /// <param name="isbn"></param>
         /// <returns></returns>
-        [HttpPost("search")]
+        [HttpGet("search")]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserBookSummaryDto>>> GetBookSearchResult([FromQuery] string? title, string? author, string? sellerAccount, string? sellerDisplayName, BookCategory? BookCategory, string? isbn, string? keyword)
+        public async Task<ActionResult<List<UserBookSummaryDto>>> GetBookSearchResult([FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? sellerAccount, [FromQuery] string? sellerDisplayName, [FromQuery] BookCategory? bookCategory, [FromQuery] string? isbn, [FromQuery] string? keyword)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var resultList = await _booksRepo.GetBookSearchResult(title, author, sellerAccount, sellerDisplayName, BookCategory, isbn, keyword);
-            if (resultList == null) return NotFound("No book satisfied the search query.");
+            var resultList = await _booksRepo.GetBookSearchResult(title, author, sellerAccount, sellerDisplayName, bookCategory, isbn, keyword) ?? [];
             return Ok(resultList.Select(b => b.ToUserBookSummaryDto()));
         }
 
@@ -145,9 +143,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<UserBookSummaryDto>>> UploadBooks([FromBody] List<UploadUserBooksDto> uploadDtos)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
-            if (uploadDtos == null || uploadDtos.Count == 0) return BadRequest("No book to upload.");
+            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+            if (uploadDtos == null || uploadDtos.Count == 0) throw new BadRequestException(ErrorCodes.NoBookToUpload, "No book to upload.");
 
             var uploadedBooksModels = await _userService.CreateUserBookAsync(uploadDtos, appUser);
             return Ok(uploadedBooksModels.Select(u => u.ToUserBookSummaryDto()).ToList());
@@ -168,9 +165,9 @@ namespace backend.Controller
         {
             // 會回傳預填好的 Book 內容，前端填入 UI，等使用者確定要上傳再去打 POST api/books
             var isbn = await _ocrService.ExtractIsbnAsync(ocrIsbnForm.Img);
-            if (isbn == null) return BadRequest("isbn can not be extracted.");
-            var googleResult = await _googleService.GetByIsbnAsync(isbn);
-            if (googleResult == null) return NotFound();
+            if (isbn == null) throw new BadRequestException(ErrorCodes.BookIsbnNotExtracted, "ISBN can not be extracted from the image.");
+            var googleResult = await _googleService.GetByIsbnAsync(isbn)
+                ?? throw new NotFoundException(ErrorCodes.BookInfoNotFound, "No book information found for this ISBN.");
             return Ok(googleResult);
         }
     }

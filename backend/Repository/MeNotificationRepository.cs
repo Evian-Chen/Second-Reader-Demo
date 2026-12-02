@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -94,7 +95,7 @@ namespace backend.Repository
         public async Task<NotificationDto> CreateOrderCreatedAsync(AppUser user, Guid? orderId)
         {
             var order = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub.Book).FirstOrDefaultAsync(o => o.Id == orderId);
-            if (order == null) throw new InvalidCastException("Order not exists, can not send notification.");
+            if (order == null) throw new NotFoundException(ErrorCodes.OrderNotFound, "Order not found, can not send notification.");
             var orderBooksName = order.OrderItems.Select(o => o.UserBook!.Book!.Title).ToList();
             var content = $"您的訂單已成立。您訂購的書單如下：{string.Join("、", orderBooksName)}";
 
@@ -180,10 +181,9 @@ namespace backend.Repository
 
         public async Task<List<NotificationDto>?> GetNotificationAsync(bool unReadOnly, AppUser user)
         {
-            var notifications = _context.Notifications.Where(n => n.ReceiverAccountId == user.AccountId).AsQueryable();
-            if (notifications == null) return null;
-            if (unReadOnly) notifications = notifications.Where(n => n.UnRead == unReadOnly);
-            var result = await notifications.ToListAsync();
+            var notifications = _context.Notifications.Where(n => n.ReceiverAccountId == user.AccountId);
+            if (unReadOnly) notifications = notifications.Where(n => n.UnRead);
+            var result = await notifications.OrderByDescending(n => n.CreatedAt).ToListAsync();
             return [.. result.Select(n => n.ToDtoFromModel())];
         }
 
@@ -199,20 +199,16 @@ namespace backend.Repository
 
         public async Task ReadAllAsync(AppUser user)
         {
-            try
+            var now = DateTime.UtcNow;
+            var models = await _context.Notifications
+                .Where(n => n.ReceiverAccountId == user.AccountId && n.UnRead)
+                .ToListAsync();
+            foreach (var m in models)
             {
-                var models = _context.Notifications.Where(n => n.ReceiverAccountId == user.AccountId).AsQueryable();
-                foreach (var m in models)
-                {
-                    m.UnRead = false;
-                    m.ReadAt = DateTime.UtcNow;
-                }
-                await _context.SaveChangesAsync();
+                m.UnRead = false;
+                m.ReadAt = now;
             }
-            catch (Exception ex)
-            {
-                throw;
-            }
+            await _context.SaveChangesAsync();
 
         }
 
@@ -233,7 +229,7 @@ namespace backend.Repository
         public async Task<NotificationDto> InformPostCreaterNewCommentAsync(AppUser user, Guid postId)
         {
             var post = await _context.ReadingPosts.Include(c => c.AppUser).FirstOrDefaultAsync(c => c.Id == postId)
-                            ?? throw new InvalidOperationException("No such root comment.");
+                            ?? throw new NotFoundException(ErrorCodes.PostNotFound, "No such post.");
             var content = $"{user.AccountId} 在您的貼文底下留言囉！";
 
             var notification = new Notification
@@ -251,7 +247,7 @@ namespace backend.Repository
         public async Task<NotificationDto> InformCommentCreaterNewCommentAsync(AppUser user, Guid rootCommentId)
         {
             var comment = await _context.Comments.Include(c => c.Author).FirstOrDefaultAsync(c => c.Id == rootCommentId)
-                            ?? throw new InvalidOperationException("No such root comment.");
+                            ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such root comment.");
             var content = $"{user.AccountId} 回覆您的留言！";
 
             var notification = new Notification

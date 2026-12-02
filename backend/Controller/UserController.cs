@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -10,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Controller
 {
-    [Route("api")]
+    [Route("api/users")]
     [ApiController]
     [ProducesErrorResponseType(typeof(ApiErrorResponse))]
     public class UserController : ControllerBase

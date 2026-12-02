@@ -26,17 +26,17 @@ export const secondReaderService = {
     return api.get<UserDto>('/api/me')
   },
 
-  /** 公開使用者基本資料（後端 GET /api/{accountId}） */
+  /** 公開使用者基本資料（後端 GET /api/users/{accountId}） */
   getUserByAccountId(accountId: string) {
-    return api.get<UserDto>(`/api/${encodeURIComponent(accountId)}`)
+    return api.get<UserDto>(`/api/users/${encodeURIComponent(accountId)}`)
   },
 
   getUserFollowers(accountId: string) {
-    return api.get<UserFollowDto[]>(`/api/${encodeURIComponent(accountId)}/followers`)
+    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followers`)
   },
 
   getUserFollowings(accountId: string) {
-    return api.get<UserFollowDto[]>(`/api/${encodeURIComponent(accountId)}/followings`)
+    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followings`)
   },
 
   followUser(accountId: string) {
@@ -64,7 +64,7 @@ export const secondReaderService = {
   },
 
   searchBooks(keyword: string) {
-    return api.post<UserBookSummaryDto[]>('/api/books/search', null, { params: { keyword } })
+    return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword } })
   },
 
   getPosts() {
@@ -175,7 +175,7 @@ export const secondReaderService = {
   },
 
   readAllNotifications() {
-    return api.get('/api/me/notification/read-all')
+    return api.post('/api/me/notification/read-all')
   },
 
   getWaitlist(userBookId: string) {

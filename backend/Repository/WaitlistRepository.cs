@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,13 +36,13 @@ namespace backend.Repository
             if (addToWaitlist)
             {
                 var userBook = await _context.UserBooks.Include(ub => ub.AppUser).FirstOrDefaultAsync(ub => ub.Id == userBookId)
-                    ?? throw new InvalidOperationException("UserBook not found");
-                if (userBook.AppUser?.Id == user.Id) throw new InvalidOperationException("Can not wait for your own book");
-                if (userBook.UserBookStatus != UserBookStatus.Listed) throw new InvalidOperationException("Can only wait for listed books");
+                    ?? throw new NotFoundException(ErrorCodes.BookNotFound, "UserBook not found.");
+                if (userBook.AppUser?.Id == user.Id) throw new ConflictException(ErrorCodes.WaitlistOwnBook, "Can not wait for your own book.");
+                if (userBook.UserBookStatus != UserBookStatus.Listed) throw new ConflictException(ErrorCodes.WaitlistBookNotListed, "Can only wait for listed books.");
 
                 // 加入等待清單 
-                if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Waiting) throw new InvalidOperationException("User is already waiting");
-                else if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Rejected) throw new InvalidOperationException("User is rejected");
+                if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Waiting) throw new ConflictException(ErrorCodes.WaitlistAlreadyWaiting, "User is already waiting.");
+                else if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Rejected) throw new ConflictException(ErrorCodes.WaitlistRejected, "User was rejected by the seller.");
                 else if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Canceled) existing.WaitlistStatus = Enums.WaitlistStatus.Waiting;
                 else
                 {
@@ -61,7 +62,7 @@ namespace backend.Repository
             }
             else
             {
-                if (existing == null) throw new InvalidOperationException("Waitlist not found. Can not remove waitlist.");
+                if (existing == null) throw new NotFoundException(ErrorCodes.WaitlistNotFound, "Waitlist entry not found.");
                 existing.WaitlistStatus = Enums.WaitlistStatus.Canceled;
                 await _context.SaveChangesAsync();
                 return existing;

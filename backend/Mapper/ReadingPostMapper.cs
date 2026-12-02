@@ -33,7 +33,7 @@ namespace backend.Mapper
                 Rating = dto.Rating,
                 CommentCount = 0,
                 CreatedAt = DateTime.UtcNow,
-                UpdatedAt = dto.UpdatedAt,
+                UpdatedAt = DateTime.UtcNow,
             };
         }
     }

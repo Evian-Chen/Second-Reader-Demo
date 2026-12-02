@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,7 +31,7 @@ namespace backend.Repository
             // 賣家接受買家的訂單 => 更改orderItem狀態、userbook狀態、發送站內通知
             var item = await _context.OrderItems.Include(o => o.UserBook).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == user.AccountId);
             if (item == null) return null;
-            if (item.OrderItemStatus != OrderItemStatus.Pending) throw new InvalidOperationException("Item not allow to be proccessed");
+            if (item.OrderItemStatus != OrderItemStatus.Pending) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Order item is not pending.");
 
             using var tx = await _context.Database.BeginTransactionAsync();
 
@@ -62,7 +63,7 @@ namespace backend.Repository
 
             try
             {
-                if (item.OrderItemStatus != OrderItemStatus.Accepted) throw new InvalidOperationException("Seller should accept the orderItem first.");
+                if (item.OrderItemStatus != OrderItemStatus.Accepted) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should accept the order item first.");
                 item.OrderItemStatus = OrderItemStatus.SellerSent;  // 賣家確認寄出書本
                 var buyer = item.Order!.Buyer;
                 await _notiRepo.CompleteOrderItemFromSellerAsync(buyer!, item.UserBookId);  // 發送訊息給買家，已成功訂購

@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -35,7 +36,6 @@ namespace backend.Controller
         public async Task<ActionResult<List<WaitlistDto>>> GetAll([FromRoute] Guid userBookId)
         {
             var waitlist = await _waitRepo.GetAllByBookIdAsync(userBookId);
-            if (waitlist == null) return NotFound();
             return Ok(waitlist.Select(w => w.ToWaitlistDto()).ToList());
         }
 
@@ -54,10 +54,9 @@ namespace backend.Controller
         public async Task<ActionResult<WaitlistDto>> AddOrRemoveWaitlist([FromRoute] Guid userBookId, [FromQuery] bool addToWaitlist)
         {
             // 排某本書或取消排隊
-            if (!ModelState.IsValid) return BadRequest();
-            var user = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
-            var waitlist = await _waitRepo.AddOrRemoveWaitlistAsync(userBookId, addToWaitlist, user);
-            if (waitlist == null) return StatusCode(500, "unable to add or remove waitlist");
+            var user = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+            var waitlist = await _waitRepo.AddOrRemoveWaitlistAsync(userBookId, addToWaitlist, user)
+                ?? throw new InvalidOperationException("Unable to add or remove waitlist.");
             return Ok(waitlist.ToWaitlistDto());
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -14,7 +15,6 @@ using backend.Mapper;
 using backend.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Identity.Client;
 
 namespace backend.Controller
 {
@@ -29,7 +29,7 @@ namespace backend.Controller
             _commRepo = commRepo;            
         }
 
-        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
         /// <summary>
         /// 新增一筆留言
@@ -43,7 +43,6 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<CommentDto>> CreateComment([FromBody] CreateCommentDto createCommentDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
             var comment = await _commRepo.CreateCommentAsync(createCommentDto, user);
             return Ok(comment);
         }
@@ -60,7 +59,6 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> DeleteComment([FromRoute] Guid commentId)
         {
-            if (!ModelState.IsValid) return BadRequest();
             await _commRepo.DeleteCommentAsync(commentId, user);
             return NoContent();
         }
@@ -71,7 +69,6 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<CommentDto>>> GetChildCommentsByRootId([FromRoute] Guid rootId)
         {
-            if (!ModelState.IsValid) return BadRequest();
             var comments = await _commRepo.GetChildCommentsByRootIdAsync(rootId);
             return Ok(comments);
         }

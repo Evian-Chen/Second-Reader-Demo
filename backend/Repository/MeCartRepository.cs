@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,22 +54,22 @@ namespace backend.Repository
         {
             // 確認要加入購物車的書籍存在
             var bookExists = await _context.UserBooks.Include(ub => ub.Book).Include(c => c.AppUser).FirstOrDefaultAsync(ub => ub.Id == userBookId)
-                                    ?? throw new InvalidOperationException("Can not add book that does not exists in databse to cart.");
-            if (bookExists.AppUser!.Id == user.Id) throw new InvalidOperationException("User can not add their listed book to their own carts.");
-            if (bookExists.UserBookStatus != Enums.UserBookStatus.Listed) throw new InvalidOperationException("Can not add book that is not listed.");
+                                    ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
+            if (bookExists.AppUser!.Id == user.Id) throw new ConflictException(ErrorCodes.CartCannotAddOwnBook, "User can not add their own book to the cart.");
+            if (bookExists.UserBookStatus != Enums.UserBookStatus.Listed) throw new ConflictException(ErrorCodes.CartBookNotListed, "Can not add a book that is not listed.");
 
             if (!fromWaitlistOrPromotion)
             {
                 var anyoneWaiting = await _context.Waitlists.AnyAsync(w =>
                     w.UserBookId == userBookId && w.WaitlistStatus == WaitlistStatus.Waiting);
                 if (anyoneWaiting)
-                    throw new InvalidOperationException("Can not add to cart while others are in the waitlist.");
+                    throw new ConflictException(ErrorCodes.CartWaitlistInProgress, "Can not add to cart while others are in the waitlist.");
             }
 
             // abort: 已經有背景 worker 定期檢查所有購物車裡的item是否過期
             // 如果在其他購物車找到，代表此書在其他購物車尚未過期
             var inOtherCart = await _context.CartItems.Include(c => c.UserBook).FirstOrDefaultAsync(c => c.UserBookId == bookExists.Id);
-            if (inOtherCart != null) throw new InvalidOperationException("Book is reserved by others");
+            if (inOtherCart != null) throw new ConflictException(ErrorCodes.CartBookReservedByOthers, "Book is reserved by others.");
 
             var cartModel = await _context.Carts.FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
             if (cartModel == null)  // 此使用者沒有建立購物車
@@ -167,8 +168,8 @@ namespace backend.Repository
             {
                 var cart = await CartQueryForDisplay().FirstOrDefaultAsync(c => c.AppUser!.Id == user.Id);
 
-                if (cart == null || cart.CartItems.Count == 0) throw new InvalidOperationException("cart is empty.");
-                if (cart.CartItems.Any(c => c.ExpiredAt < DateTime.UtcNow)) throw new InvalidOperationException("Book(s) is expired.");
+                if (cart == null || cart.CartItems.Count == 0) throw new ConflictException(ErrorCodes.CartEmpty, "Cart is empty.");
+                if (cart.CartItems.Any(c => c.ExpiredAt < DateTime.UtcNow)) throw new ConflictException(ErrorCodes.CartItemExpired, "Cart item(s) expired.");
 
                 // 建立 order
                 var order = new Order
@@ -185,11 +186,13 @@ namespace backend.Repository
                     orderItem.OrderItemStatus = Enums.OrderItemStatus.Pending;
 
                     // 買家選擇付款與收費方式
-                    var paymethod = checkoutDto.BookMethodsPair[item.UserBookId].PaymentMethod;
-                    var deliveryMethod = checkoutDto.BookMethodsPair[item.UserBookId].DeliveryMethod;
+                    if (!checkoutDto.BookMethodsPair.TryGetValue(item.UserBookId, out var methods))
+                        throw new BadRequestException(ErrorCodes.CheckoutMethodMissing, $"Pay/delivery method is missing for book {item.UserBookId}.");
+                    var paymethod = methods.PaymentMethod;
+                    var deliveryMethod = methods.DeliveryMethod;
 
-                    if (!item.UserBook!.SellerPayMethods.Any(pm => pm.PayMethod == paymethod)) throw new InvalidOperationException("buyer paymethod not in seller paymethod");
-                    if (!item.UserBook!.SellerDeliveryMethods.Any(dm => dm.DeliveryMethod == deliveryMethod)) throw new InvalidOperationException("buyer deliverymethod not in seller deliverymethod");
+                    if (!item.UserBook!.SellerPayMethods.Any(pm => pm.PayMethod == paymethod)) throw new BadRequestException(ErrorCodes.CheckoutPayMethodNotAllowed, "Pay method is not offered by the seller.");
+                    if (!item.UserBook!.SellerDeliveryMethods.Any(dm => dm.DeliveryMethod == deliveryMethod)) throw new BadRequestException(ErrorCodes.CheckoutDeliveryMethodNotAllowed, "Delivery method is not offered by the seller.");
 
                     // 設定買家付費與收書方式
                     orderItem.BuyerPayMethodSnapshot = paymethod;

@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -37,9 +38,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<List<ReadingPostDto>?>> GetAll()
         {
-            var posts = await _postRepo.GetAllAsync();
-            if (posts == null) return NotFound();
-            return posts;
+            var posts = await _postRepo.GetAllAsync() ?? [];
+            return Ok(posts);
         }
 
         /// <summary>
@@ -52,8 +52,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<ReadingPostDto>>> GetAllByAccountId([FromRoute] string accountId)
         {
-            var posts = await _postRepo.GetAllByAccountIdAsync(accountId);
-            if (posts == null) return NotFound("No reading posts found in this account.");
+            var posts = await _postRepo.GetAllByAccountIdAsync(accountId) ?? [];
             return Ok(posts);
         }
 
@@ -67,8 +66,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<ReadingPostDto>> GetPostById([FromRoute] Guid id)
         {
-            var post = await _postRepo.GetPostByIdAsync(id);
-            if (post == null) return NotFound();
+            var post = await _postRepo.GetPostByIdAsync(id)
+                ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Post not found.");
             return Ok(post.ToReadingPostDto());
         }
 
@@ -84,9 +83,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<ReadingPostDto>> LikePostById([FromRoute] Guid id, [FromBody] LikePostDto likePostDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var addedPost = await _postRepo.LikePostByIdAsync(id, likePostDto);
-            if (addedPost == null) return NotFound("no such post to like");
+            var addedPost = await _postRepo.LikePostByIdAsync(id, likePostDto)
+                ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Post not found.");
             return Ok(addedPost.ToReadingPostDto());
         }
 
@@ -103,11 +101,10 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<ReadingPostDto>> CreatePost([FromBody] CreateReadingPostDto postDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
 
-            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
-            var createdPost = await _postRepo.CreatePostAsync(postDto, appUser);
-            if (createdPost == null) return StatusCode(500, "add new post to database failed");
+            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+            var createdPost = await _postRepo.CreatePostAsync(postDto, appUser)
+                ?? throw new InvalidOperationException("Failed to create the post.");
             return Ok(createdPost.ToReadingPostDto());
         }
 
@@ -122,8 +119,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> DeletePostById([FromRoute] Guid id)
         {
-            var post = await _postRepo.DeletePostByIdAsync(id);
-            if (post == null) return NotFound("no such post to delete");
+            _ = await _postRepo.DeletePostByIdAsync(id)
+                ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Post not found.");
             return Ok();
         }
 
@@ -141,10 +138,10 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<ReadingPostDto>> UpdatePostById([FromRoute] Guid id, [FromBody] CreateReadingPostDto postDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
-            var updated = await _postRepo.UpdatePostByIdAsync(id, postDto, appUser!);
-            return Ok(updated!.ToReadingPostDto());
+            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+            var updated = await _postRepo.UpdatePostByIdAsync(id, postDto, appUser)
+                ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Post not found.");
+            return Ok(updated.ToReadingPostDto());
         }
 
         /// <summary>
@@ -158,9 +155,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<ReadingPostDto>>> SearchPostsByKeyWords([FromQuery] string keyword)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var posts = await _postRepo.SearchByKeyWordsAsync(keyword);
-            if (posts == null) return NotFound();
+            var posts = await _postRepo.SearchByKeyWordsAsync(keyword) ?? [];
             return Ok(posts);
         }
 

@@ -1,21 +1,18 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using backend.Dto.Error;
-using Microsoft.AspNetCore.Mvc;
+using backend.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Service
 {
     /// <summary>
-    /// 將錯誤輸出格式化，方便與前端溝通
-    /// 通用格式: ApiErrorResponse
+    /// 將例外統一轉成 <see cref="ApiErrorResponse"/>，方便與前端溝通。
+    /// <see cref="AppException"/> 依其類型回對應狀態碼；其餘未預期例外記錄 log 並回 500。
     /// </summary>
     public class ApiExceptionMiddleware
     {
         private readonly ILogger<ApiExceptionMiddleware> _logger;
         private readonly RequestDelegate _next;
+
         public ApiExceptionMiddleware(ILogger<ApiExceptionMiddleware> logger, RequestDelegate next)
         {
             _logger = logger;
@@ -28,35 +25,47 @@ namespace backend.Service
             {
                 await _next(context);
             }
-            catch (InvalidOperationException ex)
+            catch (AppException ex)
             {
-                context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await WriteJson(context, new ApiErrorResponse(ex.Message, "InvalidOperationException"));
+                await WriteError(context, ex.StatusCode, new ApiErrorResponse(ex.Message, ex.Code));
             }
             catch (UnauthorizedAccessException ex)
             {
-                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await WriteJson(context, new ApiErrorResponse(ex.Message, "UnauthorizedAccessException"));
+                // 相容舊程式碼（HttpContext 取不到 AppUser 等情況）
+                await WriteError(context, StatusCodes.Status401Unauthorized, new ApiErrorResponse(ex.Message, ErrorCodes.Unauthorized));
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger.LogWarning(ex, "Concurrency conflict.");
+                await WriteError(context, StatusCodes.Status409Conflict,
+                    new ApiErrorResponse("The resource was modified by another request. Please retry.", ErrorCodes.Conflict));
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // 客戶端中斷連線，不需回應
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Unhandled exception");
-
-                if (ex.InnerException != null)
-                    _logger.LogError(ex.InnerException, "Inner exception");
-
-                // 如果是 EF 的 DbUpdateException，印出更詳細
-                if (ex is DbUpdateException dbEx && dbEx.InnerException != null)
+                if (ex is DbUpdateException { InnerException: not null } dbEx)
                     _logger.LogError(dbEx.InnerException, "DbUpdateException inner");
 
+                // 不把內部錯誤訊息洩漏給客戶端
+                await WriteError(context, StatusCodes.Status500InternalServerError,
+                    new ApiErrorResponse("An unexpected error occurred.", ErrorCodes.InternalError));
             }
-
         }
 
-        private static Task WriteJson(HttpContext context, ApiErrorResponse payload)
+        private async Task WriteError(HttpContext context, int statusCode, ApiErrorResponse payload)
         {
-            context.Response.ContentType = "application/json";
-            return context.Response.WriteAsJsonAsync(payload);
+            if (context.Response.HasStarted)
+            {
+                _logger.LogWarning("Response already started; cannot write error body.");
+                return;
+            }
+            context.Response.Clear();
+            context.Response.StatusCode = statusCode;
+            await context.Response.WriteAsJsonAsync(payload);
         }
     }
 }

@@ -14,7 +14,7 @@ namespace backend.Mapper
     {
         public static UserBookListingDetailDto ToUserBookListingDetailDto(this UserBook userBook)
         {
-            if (userBook.Book == null) throw new InvalidOperationException("userBook.Book is null");
+            if (userBook.Book == null) throw new InvalidOperationException("userBook.Book must be loaded (missing Include(Book)).");
             return new UserBookListingDetailDto
             {
                 UserBookId = userBook.Id,
@@ -42,7 +42,7 @@ namespace backend.Mapper
 
         public static UserBookSummaryDto ToUserBookSummaryDto(this UserBook userBook)
         {
-            if (userBook.Book == null) throw new InvalidOperationException("userBook.Book is null");
+            if (userBook.Book == null) throw new InvalidOperationException("userBook.Book must be loaded (missing Include(Book)).");
             return new UserBookSummaryDto
             {
                 UserBookId = userBook.Id,

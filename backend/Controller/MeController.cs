@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -27,7 +28,7 @@ namespace backend.Controller
             _savedRepo = saveRepo;
             _waitlistRepo = waitlistRepo;
         }
-        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
         /// <summary>
         /// 取得此使用者的個人資料
@@ -59,7 +60,6 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<ActionResult<UserDto>> UpdateMe([FromBody] UpdateUserDto updateUserDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
 
             AppUser? newUser;
             if (user.UserProfile == null)  // 初次登入，尚未設定使用者資料，強制使用者更新資料
@@ -71,7 +71,7 @@ namespace backend.Controller
                 newUser = await _meRepo.UpdateUserInfoAsync(user, updateUserDto);
             }
 
-            if (newUser == null) return Conflict(new { message = "AccountId already exists." });
+            if (newUser == null) throw new ConflictException(ErrorCodes.AccountIdTaken, "AccountId already exists.");
             return Ok(newUser.ToUserDto());
         }
 
@@ -85,7 +85,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult> GetSavedPosts()
         {
-            var posts = await _savedRepo.GetAllSavedPostsAsync(user);
+            var posts = await _savedRepo.GetAllSavedPostsAsync(user) ?? [];
             return Ok(posts);
         }
 
@@ -101,7 +101,7 @@ namespace backend.Controller
         public async Task<ActionResult> SavePostById([FromRoute] Guid postId)
         {
             await _savedRepo.SavedPostById(user, postId);
-            return Created();
+            return StatusCode(StatusCodes.Status201Created);
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace backend.Controller
         public async Task<ActionResult> RemovePostById([FromRoute] Guid postId)
         {
             var success = await _savedRepo.RemovePostById(user, postId);
-            if (!success) return NotFound("該收藏紀錄不存在");
+            if (!success) throw new NotFoundException(ErrorCodes.SavedNotFound, "Saved record not found.");
 
             return NoContent();
         }
@@ -133,7 +133,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult> GetSavedBooks()
         {
-            var books = await _savedRepo.GetAllSavedBooksAsync(user);
+            var books = await _savedRepo.GetAllSavedBooksAsync(user) ?? [];
             return Ok(books);
         }
 
@@ -165,7 +165,7 @@ namespace backend.Controller
         public async Task<ActionResult> RemoveBookById([FromRoute] Guid bookId)
         {
             var success = await _savedRepo.RemoveBookById(user, bookId);
-            if (!success) return NotFound("該收藏紀錄不存在");
+            if (!success) throw new NotFoundException(ErrorCodes.SavedNotFound, "Saved record not found.");
 
             return NoContent();
         }
@@ -189,7 +189,7 @@ namespace backend.Controller
             return Ok(followed);
         }
 
-        [HttpDelete("{followedId}/follow")]
+        [HttpDelete("{accountId}/follow")]
         [Authorize]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<ActionResult> UnfollowByUserId([FromRoute] string accountId)

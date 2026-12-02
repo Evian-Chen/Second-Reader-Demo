@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,7 @@ namespace backend.Repository
             var item = await _context.OrderItems.Include(o => o.UserBook).ThenInclude(ub => ub.AppUser).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == orderItemId && o.Order!.Buyer!.Id == user.Id);
             if (item == null) return null;
 
-            if (item.OrderItemStatus != Enums.OrderItemStatus.SellerSent) throw new InvalidOperationException("Seller should sned the item first. Status should be SellerSent");
+            if (item.OrderItemStatus != Enums.OrderItemStatus.SellerSent) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should send the item first (status must be SellerSent).");
             item.OrderItemStatus = Enums.OrderItemStatus.Completed;
             item.UserBook!.UserBookStatus = Enums.UserBookStatus.Completed;
             await _notiRepo.CompleteOrderItemFromBuyerAsync(user, item.UserBookId);

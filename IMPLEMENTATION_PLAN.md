@@ -24,7 +24,7 @@
 
 ---
 
-> Phase 1 完成。備註：本機沒有 `dotnet`，後端變更尚未編譯驗證；前端 `type-check` 與 `build` 已通過。
+> Phase 1 完成（後端 `dotnet build` 與前端 `type-check` / `build` 皆通過）。
 
 ---
 
@@ -41,17 +41,26 @@
 | `UnauthorizedAccessException` | 401 | 未登入 |
 | 其餘未預期 | 500 | 記錄 log，回通用 `ApiErrorResponse`（修掉目前「吞掉例外回空 200」） |
 
-- [ ] 改寫 `ApiExceptionMiddleware`；`InvalidOperationException` 不再一律當 409，全面改丟明確例外類型。
-- [ ] `ApiErrorResponse.Code` 改為穩定常數（如 `CART_ITEM_RESERVED`、`WAITLIST_ALREADY_WAITING`），集中於 `ErrorCodes`，前端 i18n 對照翻譯。
-- [ ] 修所有 Controller 回傳語意（逐一檢視）：
+- [x] 改寫 `ApiExceptionMiddleware`；`InvalidOperationException` 不再一律當 409，全面改丟明確例外類型。
+- [x] `ApiErrorResponse.Code` 改為穩定常數（如 `CART_ITEM_RESERVED`、`WAITLIST_ALREADY_WAITING`），集中於 `ErrorCodes`，前端 i18n 對照翻譯。
+- [x] 修所有 Controller 回傳語意（逐一檢視）：
   - 列表一律回 200 + 空陣列（不再用 404 表示「沒有資料」）：books、posts、notifications、orders、sales、reading-posts search。
   - `MeController.UnfollowByUserId`：路由參數名稱修正（`{accountId}`）。
-  - `DeleteBookById` 找不到應 404（現在 400）；`DeletePost` / `UpdatePost` 找不到 404、非作者 403（現在可能 NRE）。
+  - `DeleteBookById` 找不到應 404（現在 400）；`DeletePost` / `UpdatePost` 找不到 404（現在可能 NRE）；「非作者 403」屬於授權，留到 Phase 4。
   - `read-all` 改為 `POST`（會改資料不應用 GET）；`/books/search` 改為 `GET`。
   - `SavePostById` / `SaveBookById` 的 201、重複收藏的處理（冪等或 409）統一。
   - `UserController` 的 `api/{accountId}` 改為 `api/users/{accountId}`（避免吃掉其他路由 / 帳號叫 `books`）。前端 service 同步修改。
-- [ ] 找出並修 NRE：`CommentRepository.CreateCommentAsync` 的 `rootComment.Author` 未 Include、`Update/Delete` 的 `updated!`、`GoogleBookService` 的 `GetProperty` 缺欄位等。
-- [ ] 後端統一 UTC 時間；`ReadingPost.UpdatedAt` 改伺服器設定（不再信任客戶端）。
+- [x] 找出並修 NRE：`CommentRepository.CreateCommentAsync` 的 `rootComment.Author` 未 Include、`Update/Delete` 的 `updated!`、`GoogleBookService` 的 `GetProperty` 缺欄位等。
+- [x] 後端統一 UTC 時間；`ReadingPost.UpdatedAt` 改伺服器設定（不再信任客戶端）。
+
+---
+
+> Phase 2 完成。實作補充：
+> - 例外類別在 `backend/Exceptions/`（`AppException` 家族、`ErrorCodes`）；另加 `ExternalServiceException`（502，Google Books 失敗）。
+> - 所有 `ModelState.IsValid` 的死碼（`[ApiController]` 已自動處理）已移除；列表端點一律回 200 + 空陣列。
+> - 另修：留言回覆列表原本會連主留言一起回傳；回覆須與父留言同一貼文；軟刪除留言不回傳內容；按讚後回傳貼文會 NRE（缺 `Include(AppUser)`）；`ReadAll` 通知改為非同步查詢；追蹤自己 / 未建立個人資料的追蹤會 NRE 改為 409；結帳缺少付款/收貨方式改回 400。
+> - 前端同步：`api/users/...` 路由、`GET /api/books/search`、`POST .../read-all`、`ErrorResponseDTO` 改為 `{ error, code, errors? }`。
+> - 尚未處理（留給後續 Phase）：擁有者 403 檢查、通知內容多語系（Phase 8）、各 DTO 長度驗證（Phase 11）。
 
 ---
 

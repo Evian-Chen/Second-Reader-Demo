@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -21,7 +22,7 @@ namespace backend.Controller
         {
             _orderRepo = orderRepo;
         }
-        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
         /// <summary>
         /// 取得所有歷史訂單
@@ -34,8 +35,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<OrderDto>?>> GetAll()
         {
-            var orderDtos = await _orderRepo.GetAllOrderAsync(user);
-            if (orderDtos == null) return NotFound();
+            var orderDtos = await _orderRepo.GetAllOrderAsync(user) ?? [];
             return Ok(orderDtos);
         }
 
@@ -51,8 +51,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<OrderDto>> GetOrderById([FromRoute] Guid id)
         {
-            var orderDto = await _orderRepo.GetOrderByIdAsync(user, id);
-            if (orderDto == null) return NotFound();
+            var orderDto = await _orderRepo.GetOrderByIdAsync(user, id)
+                ?? throw new NotFoundException(ErrorCodes.OrderNotFound, "Order not found.");
             return Ok(orderDto);
         }
 
@@ -63,8 +63,8 @@ namespace backend.Controller
         public async Task<ActionResult<OrderItemDto>> CompleteOrderItemById([FromRoute] Guid orderItemId)
         {
             // 已經拿到麥加出貨的書了
-            var item = await _orderRepo.CompleteOrderItemByIdAsync(user, orderItemId);
-            if (item == null) return NotFound();
+            var item = await _orderRepo.CompleteOrderItemByIdAsync(user, orderItemId)
+                ?? throw new NotFoundException(ErrorCodes.OrderItemNotFound, "Order item not found.");
             return Ok(item);
         }
 
@@ -74,8 +74,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<OrderItemDto>> GetOrderItemById([FromRoute] Guid orderItemId)
         {
-            var item = await _orderRepo.GetOrderItemByIdAsync(orderItemId);
-            if (item == null) return NotFound();
+            var item = await _orderRepo.GetOrderItemByIdAsync(orderItemId)
+                ?? throw new NotFoundException(ErrorCodes.OrderItemNotFound, "Order item not found.");
             return Ok(item);
         }
     }

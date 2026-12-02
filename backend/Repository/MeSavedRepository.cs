@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,7 +50,7 @@ namespace backend.Repository
             // 檢查是否已收藏，避免重複
             var alreadySaved = await _context.SavedBooks
                 .AnyAsync(s => s.UserId == user.Id && s.UserBookId == bookId);
-            var existing = await _context.UserBooks.FirstOrDefaultAsync(r => r.Id == bookId) ?? throw new Exception("Reading Post not exists");
+            var existing = await _context.UserBooks.FirstOrDefaultAsync(r => r.Id == bookId) ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
 
             if (alreadySaved) return;
 
@@ -81,7 +82,7 @@ namespace backend.Repository
             var alreadySaved = await _context.SavedPosts
                 .AnyAsync(s => s.UserId == user.Id && s.PostId == postId);
 
-            var existing = await _context.ReadingPosts.FirstOrDefaultAsync(r => r.Id == postId) ?? throw new Exception("Reading Post not exists");
+            var existing = await _context.ReadingPosts.FirstOrDefaultAsync(r => r.Id == postId) ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Reading post not found.");
             if (alreadySaved) return;
 
             var savedPost = new SavedPosts

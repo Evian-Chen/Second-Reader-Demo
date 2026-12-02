@@ -14,7 +14,7 @@ namespace backend.Mapper
             return new CommentDto
             {
                 Id = model.Id,
-                Content = model.Content,
+                Content = model.IsDeleted ? string.Empty : model.Content,  // 軟刪除的留言不回傳內容
                 IsDeleted = model.IsDeleted,
                 CreatedAt = model.CreatedAt,
                 PostId = model.PostId,

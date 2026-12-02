@@ -1,4 +1,5 @@
 using System;
+using backend.Exceptions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ namespace backend.Controller
         {
             _cartRepo = cartRepo;
         }
-        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedAccessException();
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
         /// <summary>
         /// 取得使用者購物車中所有商品
@@ -53,8 +54,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<CartItemListingDto>> AddItemToCartById([FromQuery] Guid userBookId)
         {
-            var item = await _cartRepo.AddItemToCartByIdAsync(user, userBookId);
-            if (item == null) return NotFound();
+            var item = await _cartRepo.AddItemToCartByIdAsync(user, userBookId)
+                ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(item);
         }
 
@@ -71,9 +72,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> DeleteItemFromCartById([FromRoute] Guid userBookId)
         {
-            if (!ModelState.IsValid) return BadRequest();
-            var item = await _cartRepo.DeleteItemFromCartByIdAsync(user!, userBookId);
-            if (item == null) return NotFound();
+            _ = await _cartRepo.DeleteItemFromCartByIdAsync(user, userBookId)
+                ?? throw new NotFoundException(ErrorCodes.CartItemNotFound, "Cart item not found.");
             return NoContent();
         }
 
@@ -89,7 +89,6 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         public async Task<ActionResult<OrderDto>> CreateOrder([FromBody] CheckoutCartDto checkoutDto)
         {
-            if (!ModelState.IsValid) return BadRequest();
             // 每個使用者只會有一個購物車，建立訂單後刪除購物車
             var orderDto = await _cartRepo.CreateOrderAsync(user, checkoutDto);
             return Ok(orderDto);
@@ -105,8 +104,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteCart()
         {
-            var deletedCart = await _cartRepo.DeleteAllCartAsync(user);
-            if (deletedCart == null) return NotFound("No item in cart.");
+            _ = await _cartRepo.DeleteAllCartAsync(user)
+                ?? throw new NotFoundException(ErrorCodes.CartEmpty, "No item in cart.");
             return NoContent();
         }
     }

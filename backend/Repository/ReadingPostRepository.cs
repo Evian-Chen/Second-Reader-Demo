@@ -39,14 +39,13 @@ namespace backend.Repository
 
         public async Task<List<ReadingPostDto>?> GetAllAsync()
         {
-            var posts = await _context.ReadingPosts.Include(p => p.AppUser).ToListAsync();
-            if (posts == null) return null;
+            var posts = await _context.ReadingPosts.Include(p => p.AppUser).OrderByDescending(p => p.CreatedAt).ToListAsync();
             return [.. posts.Select(p => p.ToReadingPostDto())];
         }
 
         public async Task<List<ReadingPostDto>?> GetAllByAccountIdAsync(string accountId)
         {
-            var posts = await _context.ReadingPosts.Include(p => p.AppUser).Where(p => p.AppUser!.AccountId == accountId).ToListAsync();
+            var posts = await _context.ReadingPosts.Include(p => p.AppUser).Where(p => p.AppUser!.AccountId == accountId).OrderByDescending(p => p.CreatedAt).ToListAsync();
             return posts.Select(p => p.ToReadingPostDto()).ToList();
         }
 
@@ -58,17 +57,20 @@ namespace backend.Repository
 
         public async Task<ReadingPost?> LikePostByIdAsync(Guid id, LikePostDto likePostDto)
         {
-            var model = await _context.ReadingPosts.FirstOrDefaultAsync(p => p.Id == id);
+            var model = await _context.ReadingPosts.Include(p => p.AppUser).FirstOrDefaultAsync(p => p.Id == id);
             if (model == null) return null;
-            model.Likes += likePostDto.likeCount;
+            model.Likes = Math.Max(0, model.Likes + likePostDto.likeCount);
             await _context.SaveChangesAsync();
             return model;
         }
 
         public async Task<List<ReadingPostDto>?> SearchByKeyWordsAsync(string keyword)
         {
-            var model = await _context.ReadingPosts.Include(p => p.AppUser).Where(p => p.Content.Contains(keyword)).ToListAsync();
-            if (model == null) return null;
+            if (string.IsNullOrWhiteSpace(keyword)) return [];
+            var model = await _context.ReadingPosts.Include(p => p.AppUser)
+                .Where(p => p.Content.Contains(keyword) || p.Title.Contains(keyword))
+                .OrderByDescending(p => p.CreatedAt)
+                .ToListAsync();
             return [.. model.Select(m => m.ToReadingPostDto())];
         }
 
@@ -79,7 +81,7 @@ namespace backend.Repository
             model.Title = dto.Title;
             model.Content = dto.Content;
             model.Rating = dto.Rating;
-            model.UpdatedAt = dto.UpdatedAt;
+            model.UpdatedAt = DateTime.UtcNow;  // 時間由伺服器決定，不信任客戶端
             await _context.SaveChangesAsync();
             return model;
         }

@@ -28,7 +28,7 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 
         var payload = new ApiErrorResponse(
             Error: "Validation failed.",
-            Code: "VALIDATION_ERROR",
+            Code: backend.Exceptions.ErrorCodes.ValidationError,
             Errors: errors
         );
 

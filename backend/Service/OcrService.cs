@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +27,7 @@ namespace backend.Service
 
         public async Task<string> ExtractTextAsync(IFormFile img)
         {
-            if (img == null || img.Length == 0) throw new Exception("img is required.");
+            if (img == null || img.Length == 0) throw new BadRequestException(ErrorCodes.ImageRequired, "Image is required.");
 
             byte[] bytes;
             await using (var ms = new MemoryStream())

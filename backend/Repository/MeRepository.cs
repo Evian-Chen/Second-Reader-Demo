@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,7 +34,7 @@ namespace backend.Repository
             {
                 Bio = updateUserDto.UserProfile.Bio,
                 DisplayName = updateUserDto.UserProfile.DisplayName,
-                UpdatedAt = updateUserDto.UserProfile.UpdatedAt
+                UpdatedAt = DateTime.UtcNow
             };
             user.UserProfile = userProfile;
             user.AccountId = updateUserDto.AccountId;
@@ -47,7 +48,9 @@ namespace backend.Repository
 
         public async Task<UserFollowDto> FollowByUserIdAsync(AppUser user, string accountId)
         {
-            var follwed = await _context.AppUsers.Include(u => u.UserProfile).FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new InvalidOperationException("No such account id exists.");
+            var follwed = await _context.AppUsers.Include(u => u.UserProfile).FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
+            if (follwed.Id == user.Id) throw new ConflictException(ErrorCodes.CannotFollowSelf, "Can not follow yourself.");
+            if (user.UserProfile == null || follwed.UserProfile == null) throw new ConflictException(ErrorCodes.ProfileRequired, "Both users must complete their profile first.");
             var existing = await _context.UserFollows.FirstOrDefaultAsync(uf => uf.FollowerId == user.Id && uf.FollowedId == follwed.Id);
             if (existing == null)
             {
@@ -73,13 +76,12 @@ namespace backend.Repository
 
         public async Task UnfollowByUserIdAsync(AppUser user, string accountId)
         {
-            var following = await _context.AppUsers.Include(u => u.UserProfile).FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new InvalidOperationException("No such account id exists.");
+            var following = await _context.AppUsers.Include(u => u.UserProfile).FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
             var existing = await _context.UserFollows.FirstOrDefaultAsync(uf => uf.FollowerId == user.Id && uf.FollowedId == following.Id)
-                            ?? throw new InvalidOperationException("Following or follower not exists.");
+                            ?? throw new NotFoundException(ErrorCodes.FollowNotFound, "Follow relationship not found.");
 
-            user.UserProfile!.FollowingCount--;
-
-            following.UserProfile!.FollowerCount--;
+            if (user.UserProfile != null) user.UserProfile.FollowingCount = Math.Max(0, user.UserProfile.FollowingCount - 1);
+            if (following.UserProfile != null) following.UserProfile.FollowerCount = Math.Max(0, following.UserProfile.FollowerCount - 1);
 
             _context.UserFollows.Remove(existing);
             await _context.SaveChangesAsync();
@@ -97,7 +99,7 @@ namespace backend.Repository
             {
                 user.UserProfile.Bio = updateUserDto.UserProfile.Bio;
                 user.UserProfile.DisplayName = updateUserDto.UserProfile.DisplayName;
-                user.UserProfile.UpdatedAt = updateUserDto.UserProfile.UpdatedAt;
+                user.UserProfile.UpdatedAt = DateTime.UtcNow;
             }
             user.AccountId = updateUserDto.AccountId;
             user.Email = updateUserDto.Email;
