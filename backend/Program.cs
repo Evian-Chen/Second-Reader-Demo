@@ -18,29 +18,6 @@ EnvFile.LoadFromParents(Directory.GetCurrentDirectory());
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<ApiBehaviorOptions>(options =>
-{
-    options.InvalidModelStateResponseFactory = context =>
-    {
-        // 如果是 modelState validation 的問題，需要轉通用格式
-        var errors = context.ModelState
-            .Where(kvp => kvp.Value?.Errors.Count > 0)
-            .ToDictionary(
-                kvp => kvp.Key,
-                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray()
-            );
-
-        var payload = new ApiErrorResponse(
-            Error: "Validation failed.",
-            Code: backend.Exceptions.ErrorCodes.ValidationError,
-            Errors: errors
-        );
-
-        return new BadRequestObjectResult(payload); // StatusCodes.Status400BadRequest
-    };
-});
-
-
 // Add services to the container.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -119,36 +96,29 @@ builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 // builder.Services.AddHostedService<CartReservationCleanUpWorker>();
 
-// Auth switch
-var useDevFakeAuth = builder.Configuration.GetValue<bool>("Auth:UseDevFakeAuth");
-
-if (useDevFakeAuth)  // dev
+// 注意：必須在 AddControllers 之後設定，否則會被 MVC 預設的 ValidationProblemDetails 覆蓋
+builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
-    builder.Services
-        .AddAuthentication("Dev")
-        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthHandler>("Dev", _ => { });
-}
-else  // production
-{
-    var issuer = builder.Configuration["Clerk:Issuer"];
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        // 如果是 modelState validation 的問題，需要轉通用格式
+        var errors = context.ModelState
+            .Where(kvp => kvp.Value?.Errors.Count > 0)
+            .ToDictionary(
+                kvp => kvp.Key,
+                kvp => kvp.Value!.Errors.Select(e => e.ErrorMessage).ToArray()
+            );
 
-    builder.Services
-        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
-        {
-            options.Authority = issuer;
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = issuer,
-                ValidateAudience = false,
-                ValidateLifetime = true,
-                NameClaimType = "sub",
-            };
-        });
-}
+        var payload = new ApiErrorResponse(
+            Error: "Validation failed.",
+            Code: backend.Exceptions.ErrorCodes.ValidationError,
+            Errors: errors
+        );
 
-builder.Services.AddAuthorization();
+        return new BadRequestObjectResult(payload); // StatusCodes.Status400BadRequest
+    };
+});
+
 
 // CORS：允許的前端 origin 從設定檔讀取（Cors:AllowedOrigins）
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
@@ -160,6 +130,62 @@ builder.Services.AddCors(options =>
               .AllowAnyHeader()
               .AllowAnyMethod());
 });
+
+// Auth：正式環境使用 Clerk JWT；本機開發可切換成假驗證（Bearer <任意字串> 當作使用者 ID）
+var useDevFakeAuth = builder.Configuration.GetValue<bool>("Auth:UseDevFakeAuth");
+
+if (useDevFakeAuth)
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Auth:UseDevFakeAuth can only be enabled in the Development environment.");
+
+    builder.Services
+        .AddAuthentication("Dev")
+        .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, DevAuthHandler>("Dev", _ => { });
+}
+else
+{
+    var issuer = builder.Configuration["Clerk:Issuer"];
+    if (string.IsNullOrWhiteSpace(issuer))
+        throw new InvalidOperationException("Clerk:Issuer is not configured (e.g. https://your-app.clerk.accounts.dev).");
+
+    // Clerk session token 的 azp 為前端網址，限制只接受我們自己的前端（預設沿用 CORS 允許清單）
+    var authorizedParties = builder.Configuration.GetSection("Clerk:AuthorizedParties").Get<string[]>() is { Length: > 0 } configured
+        ? configured
+        : allowedOrigins;
+
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.Authority = issuer;
+            options.MapInboundClaims = false;  // 保留原始 claim 名稱（sub、email、azp）
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = issuer,
+                ValidateAudience = false,  // Clerk session token 沒有 aud
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.FromSeconds(30),
+                NameClaimType = "sub",
+            };
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = context =>
+                {
+                    var azp = context.Principal?.FindFirst("azp")?.Value;
+                    if (!string.IsNullOrEmpty(azp) &&
+                        !authorizedParties.Contains(azp.TrimEnd('/'), StringComparer.OrdinalIgnoreCase))
+                    {
+                        context.Fail("Token was issued for an unauthorized party.");
+                    }
+                    return Task.CompletedTask;
+                }
+            };
+        });
+}
+
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 

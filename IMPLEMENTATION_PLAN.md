@@ -96,20 +96,31 @@
 ## Phase 4：登入與權限
 
 **Clerk 整合**
-- [ ] 前端：安裝 Clerk 的 Vue SDK（實作時查最新套件名稱與用法，如 `@clerk/vue`），新增登入 / 登出 UI，Axios interceptor 改為從 Clerk 取得 session token（取代 `localStorage` 貼 token）。
-- [ ] 後端：Clerk 預設的 session token 不含 email。做法：在 Clerk Dashboard 自訂 session token claims 加入 `email`，後端直接讀 claim；移除未使用的 `Clerk.BackendAPI` 套件。
-- [ ] 改寫 `UserProvisioningMiddleware`：讀 `email` claim；`AccountId` 由伺服器產生唯一隨機字串（碰撞重試）；以 `ClerkUserId` 唯一索引 + 捕捉唯一衝突處理並發首次請求。
-- [ ] Email 變更同步策略（登入時若 claim 不同則更新）。
-- [ ] `DevAuthHandler`：僅在 `IsDevelopment()` **且** `Auth:UseDevFakeAuth=true` 時註冊，否則啟動時拋錯；README 寫明。
-- [ ] 前端 `isDemoMode`：保留作為離線預覽，但預設改為 false；正式流程不再受其影響。
-- [ ] 路由守衛與 401 處理：token 過期自動登出 / 導向登入。
+- [x] 前端：安裝 Clerk 的 Vue SDK（實作時查最新套件名稱與用法，如 `@clerk/vue`），新增登入 / 登出 UI，Axios interceptor 改為從 Clerk 取得 session token（取代 `localStorage` 貼 token）。
+- [x] 後端：Clerk 預設的 session token 不含 email。做法：在 Clerk Dashboard 自訂 session token claims 加入 `email`，後端直接讀 claim；移除未使用的 `Clerk.BackendAPI` 套件。
+- [x] 改寫 `UserProvisioningMiddleware`：讀 `email` claim；`AccountId` 由伺服器產生唯一隨機字串（碰撞重試）；以 `ClerkUserId` 唯一索引 + 捕捉唯一衝突處理並發首次請求。
+- [x] Email 變更同步策略（登入時若 claim 不同則更新）。
+- [x] `DevAuthHandler`：僅在 `IsDevelopment()` **且** `Auth:UseDevFakeAuth=true` 時註冊，否則啟動時拋錯；README 寫明。
+- [x] 前端 `isDemoMode`：保留作為離線預覽，但預設改為 false；正式流程不再受其影響。
+- [x] 路由守衛與 401 處理：token 過期自動登出 / 導向登入。
 
 **授權（擁有者檢查）**
-- [ ] 書籍編輯/刪除：僅擁有者；且編輯**不得直接寫入 `UserBookStatus`**，狀態只能經由狀態機動作（上架、下架）改變。
-- [ ] 貼文編輯/刪除：僅作者。
-- [ ] 訂單 / 訂單項目讀取：僅買家（買家訂單）或賣家（銷售端 API 已檢查）。
-- [ ] 通知單筆讀取：僅收件人（確認現況）。
-- [ ] 留言刪除：作者（現況已有）+ 更新 `CommentCount` / `ChildCommentCount`。
+- [x] 書籍編輯/刪除：僅擁有者；且編輯**不得直接寫入 `UserBookStatus`**，狀態只能經由狀態機動作（上架、下架）改變。
+- [x] 貼文編輯/刪除：僅作者。
+- [x] 訂單 / 訂單項目讀取：僅買家（買家訂單）或賣家（銷售端 API 已檢查）。
+- [x] 通知單筆讀取：僅收件人（確認現況）。
+- [ ] **（CommentCount 計數部分移到 Phase 7 與貼文一起處理）** 留言刪除：作者（現況已有）+ 更新 `CommentCount` / `ChildCommentCount`。
+
+---
+
+> Phase 4 程式完成（後端 build、前端 type-check / build 通過；**Clerk 實際登入流程尚未用真實 token 驗證**，需要你完成下面的 Clerk 設定後一起測）。實作補充：
+> - **AccountId 規則**（已與你確認）：系統先產生隨機小寫英數字串；第一次設定個人資料時可選擇改成自己的（小寫英數、底線、點，3–30 字，唯一，不可用保留字如 `search`、`me`、`system`），**改了或沒改，設定完成後一律鎖定**（之後更改回 409 `ACCOUNT_ID_LOCKED`）。第一次改名時，通知、留言作者、追蹤、訂單賣家快照等以 AccountId 字串關聯的欄位會在同一交易中一併轉移。
+> - **Email**：只來自 Clerk session token 的 `email` claim，不再接受客戶端傳入（`UpdateUserDto` 已移除 `Email`）；claim 變動時同步；若 claim 缺少則使用佔位 email（`<clerkId>@no-email.invalid`）。
+> - **JWT 驗證**：Issuer 設定移到 `appsettings.json`（`Clerk:Issuer`）；額外檢查 `azp` 必須在 `Clerk:AuthorizedParties`（預設沿用 `Cors:AllowedOrigins`）；`Auth:UseDevFakeAuth=true` 在非 Development 環境會直接拒絕啟動（已驗證）。
+> - **授權**：書籍編輯 / 刪除限擁有者（403 `BOOK_NOT_OWNER`），且賣家只能在草稿 / 上架 / 下架間切換，被預約 / 交易中 / 已完成的書不可編輯或刪除（完整的下架連動處理留給 Phase 5）；貼文編輯 / 刪除限作者（403 `POST_NOT_OWNER`）；訂單只有買家本人能看，訂單項目只有買家或賣家能看（其他人一律 404）；價格限制 0–1,000,000。
+> - **修正**：模型驗證錯誤原本被 MVC 預設格式蓋掉，現在統一回 `{ error, code, errors }`。
+> - **前端**：`VITE_AUTH_MODE=clerk`（預設）使用 Clerk 的 `<SignIn />`（Google 登入在 Clerk Dashboard 開啟）；`VITE_AUTH_MODE=dev` 為本機貼 token 假登入（`.env.development` 目前預設 dev，且 `VITE_DEMO_MODE=false`、API 指向 `http://localhost:5078`）。第一次登入沒有個人資料時會自動跳出設定視窗（可選擇是否更改帳號）；401 會自動登出並回登入頁。
+> - 資料庫裡有一個測試帳號 `newbie_01`（驗證首次設定流程時建立），可忽略或手動刪除。
 
 ---
 
@@ -117,6 +128,7 @@
 
 **5-1 狀態機**
 - [ ] 把 `UserBookStatus` / `OrderItemStatus` / `OrderStatus` / `WaitlistStatus` 的合法轉換集中到 `Domain/StateMachines`（純函式，易於 unit test），所有 Repository 透過它轉換並在非法轉換時丟 `ConflictException`。
+- [ ] 賣家「接受」時同交易寫入 `ContactGrant`（見 Phase 7B 聯絡方式規則）。
 - [ ] 補缺漏檢查：`Reject` 需驗證 `Pending`；`Accept` / `Complete` 驗證；買家確認收貨驗證；已取消訂單不可再操作。
 
 **5-2 並發（條件式 UPDATE + `UserBook` 並發權杖）**
@@ -158,6 +170,45 @@
 - [ ] 貼文列表與詳情：提供 `AuthorId` 關聯、避免 N+1（`AsNoTracking` + Select 投影）；留言列表分頁、排除或標記軟刪除留言。
 - [ ] 貼文搜尋涵蓋標題與內容；排序與分頁（`pageNum/pageSize`，穩定排序）。
 - [ ] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位（歸在 UI 工作線，見 Phase 10）。
+
+---
+
+## Phase 7B：使用者搜尋
+
+現況：後端與前端都**沒有**搜尋使用者的功能；個人頁 `UserProfileView` 已存在，且只有「貼文」「書籍」兩個分頁（收藏僅在 `/me` 底下，其他人看不到），可直接沿用。
+
+**後端**
+- [ ] 新增 `GET /api/users/search?q=&pageNum=&pageSize=`（公開，不需登入）：
+  - 以 `q` 比對 `AccountId` **或** `UserProfile.DisplayName`，substring、不分大小寫（`EF.Functions.ILike(x, '%' + escaped + '%')`；需跳脫 `%`、`_`、`\\`，避免使用者輸入萬用字元影響結果）。
+  - `q` 去除前後空白；空字串回 200 + 空陣列；長度上限（例如 50）。
+  - 排序：完全相符 > 前綴相符 > 其他；同級再依 `AccountId` 排序（穩定分頁）；預設每頁 20、上限 100。
+  - 沒有建立個人資料（`UserProfile == null`）的使用者也可用 `AccountId` 搜到，顯示名稱為空（已確認）。
+  - 回傳 `UserSearchResultDto`：`accountId`、`displayName`、`bio`、`followerCount`、`followingCount`、（登入時）`isFollowing`。**不回傳 email、Instagram / Threads 等聯絡資訊**。
+  - 路由注意：`api/users/search` 為字面路由，需放在 `api/users/{accountId}` 之前或確認字面路由優先；同時規定 `AccountId` 不可為 `search`（保留字），在 Phase 4 的帳號驗證中加入保留字清單。
+- [ ] 公開資料範圍確認（不新增 API，只需確認並加測試）：他人可看 `GET /api/reading-posts/{accountId}`、`GET /api/books/{accountId}`（只回 `Listed`，Phase 11 已列）、追蹤者 / 追蹤中；收藏貼文 / 收藏書籍維持只有 `/api/me/saved/*`（本人才能存取）。
+- [ ] **聯絡方式可見性（Instagram / Threads）**：預設不公開；買賣成立後**雙方互相公開，且一旦成立過就永久保持**（之後訂單被取消、完成、書被下架都不會關閉）。
+  - 「成立」定義：賣家**接受**某筆訂單項目（`OrderItemStatus.Accepted`）的當下。（買家只是結帳、賣家拒絕，都不算成立。如果你想改成「訂單完成才算」，只要改觸發點。）
+  - 資料表：新增 `ContactGrant`（`UserAId`、`UserBId`、`CreatedAt`；兩者以 Guid 大小排序存成固定順序，`(UserAId, UserBId)` 複合主鍵 → 每對使用者只有一列、天然冪等）。**採用獨立資料表而非即時從訂單推算**，這樣永久性不會受訂單 / 書籍資料異動影響。此為 Phase 3 之後的新 migration（與 Phase 8 的通知 migration 可合併）。
+  - 寫入時機：Phase 5 狀態機的「賣家接受」動作內，與狀態更新同一個交易，`INSERT ... ON CONFLICT DO NOTHING`。
+  - 讀取規則：`GET /api/users/{accountId}`（`PublicUserDto`）只有在「本人」或「與對方有 `ContactGrant`」時才包含 `instagramAccount`、`threadsAccount`，否則這兩欄為 `null`（未登入一律 `null`）；**email 任何情況都不對他人公開**。
+  - 訂單 / 銷售明細（`OrderItemDto`）也在雙方成立後附帶對方的聯絡方式，方便當下交易；多語系與 UI 顯示放 Phase 10。
+  - 無解除機制（你要求永久）；使用者自己修改或清空聯絡欄位時，對方看到的是最新值（不做快照）。
+- [ ] 公開使用者資料 DTO 拆分：`PublicUserDto`（`accountId`、顯示名稱、簡介、追蹤數、建立時間、受上述規則控制的聯絡欄位）；`/api/me` 仍回完整 `UserDto`（含自己的 email）。
+
+**前端**（UI 由你調整設計，我先做可用版本）
+- [ ] `secondReaderService.searchUsers(q, pageNum, pageSize)`。
+- [ ] 導覽列加入搜尋入口（輸入框或搜尋圖示），按 Enter 導向 `/search/users?q=...`。
+- [ ] 新頁面 `UserSearchView`（路由 `search/users`）：
+  - 條列所有結果（頭像占位、顯示名稱、`@accountId`、簡介、追蹤者數）；
+  - 點擊整列導向 `user/:accountId`（既有個人頁）；
+  - 輸入 debounce（300ms）或僅在送出時查詢；載入中、無結果、錯誤狀態；分頁或「載入更多」；
+  - `q` 同步在網址 query，重新整理與分享連結可還原結果。
+- [ ] 個人頁確認行為：看他人時只顯示「貼文」「書籍」；看自己時（`/me`）才有收藏分頁；未登入也能瀏覽他人個人頁。
+- [ ] i18n：搜尋框 placeholder、空狀態、錯誤訊息加入中英文語系檔（Phase 8）。
+- [ ] Demo 模式：`demoMocks` 加入少量使用者，讓離線預覽也能搜尋。
+
+**測試（Phase 9）**
+- [ ] 大小寫不敏感、substring 比對（帳號與顯示名稱）、`%` / `_` 跳脫、空字串 / 超長、排序與分頁、無個人資料的使用者、不洩漏 email；聯絡方式在「未登入 / 無關係 / 賣家接受後雙方 / 之後訂單取消或書下架仍可見 / 重複接受不重複寫入」各情境下的可見性；保留字帳號。
 
 ---
 
@@ -229,6 +280,7 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 - 通知：依 type 顯示、導向訂單/銷售/貼文。
 - 留言：刪除、分頁。
 - 登入 / 登出 / 語言切換。
+- 使用者搜尋入口與結果頁（見 Phase 7B）。
 - 空狀態與錯誤狀態（目前列表回 404 的地方改為空狀態）。
 
 ---
@@ -261,7 +313,7 @@ Phase 1 清理 ─┬─> Phase 2 錯誤處理/語意 ─> Phase 3 Schema + Neon
               │                                   │
               │                                   ├─> Phase 4 Clerk + 授權
               │                                   ├─> Phase 5 狀態機 + 並發 ─> Phase 6 Worker
-              │                                   ├─> Phase 7 貼文/按讚/書籍關聯
+              │                                   ├─> Phase 7 貼文/按讚/書籍關聯 ─> Phase 7B 使用者搜尋
               │                                   └─> Phase 8 通知重構 + 多語系
               └─> Phase 9 測試（跟著 5～8 一起寫，不要最後才補）
 Phase 10 UI（等後端 API 穩定後；服務層可提早做）

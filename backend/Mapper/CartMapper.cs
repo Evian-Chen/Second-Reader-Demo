@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using backend.Dto.Cart;
 using backend.Enums;
 using backend.Model;
-using Clerk.BackendAPI.Models.Components;
 
 namespace backend.Mapper
 {

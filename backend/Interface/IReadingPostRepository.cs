@@ -12,7 +12,7 @@ namespace backend.Interface
         Task<List<ReadingPostDto>?> GetAllByAccountIdAsync(string accountId);
         Task<ReadingPost?> CreatePostAsync(CreateReadingPostDto postDto, AppUser appUser);
         Task<ReadingPost?> GetPostByIdAsync(Guid id);
-        Task<ReadingPost?> DeletePostByIdAsync(Guid id);
+        Task<ReadingPost?> DeletePostByIdAsync(Guid id, AppUser appUser);
         Task<ReadingPost?> UpdatePostByIdAsync(Guid id, CreateReadingPostDto dto, AppUser appUser);
         Task<ReadingPost?> LikePostByIdAsync(Guid id, LikePostDto likePostDto);
         Task<List<ReadingPostDto>?> GetAllAsync();

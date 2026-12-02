@@ -13,7 +13,7 @@ namespace backend.Util
         private readonly static System.Random random = new System.Random();
         public static string RandomStringGenerator(int len)
         {
-            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+            const string chars = "abcdefghijklmnopqrstuvwxyz0123456789";
             return new string(Enumerable.Repeat(chars, len)
                 .Select(s => s[random.Next(s.Length)]).ToArray());
         }

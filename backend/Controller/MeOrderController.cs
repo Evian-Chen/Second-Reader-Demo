@@ -74,7 +74,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<OrderItemDto>> GetOrderItemById([FromRoute] Guid orderItemId)
         {
-            var item = await _orderRepo.GetOrderItemByIdAsync(orderItemId)
+            var item = await _orderRepo.GetOrderItemByIdAsync(user, orderItemId)
                 ?? throw new NotFoundException(ErrorCodes.OrderItemNotFound, "Order item not found.");
             return Ok(item);
         }

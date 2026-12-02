@@ -140,8 +140,8 @@ export interface UploadUserBookPayload {
 }
 
 export interface UpdateMePayload {
+  /** 首次設定可自選（小寫英數、底線、點，3–30 字）；設定後鎖定，之後須與目前的 accountId 相同 */
   accountId: string
-  email: string
   instagramAccount: string
   threadsAccount: string
   userProfile: {

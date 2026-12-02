@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,10 +30,12 @@ namespace backend.Repository
             return model;
         }
 
-        public async Task<ReadingPost?> DeletePostByIdAsync(Guid id)
+        public async Task<ReadingPost?> DeletePostByIdAsync(Guid id, AppUser appUser)
         {
             var model = await _context.ReadingPosts.Include(p => p.AppUser).FirstOrDefaultAsync(p => p.Id == id);
             if (model == null) return null;
+            if (model.AuthorId != appUser.Id)
+                throw new ForbiddenException(ErrorCodes.PostNotOwner, "You are not the author of this post.");
             _context.ReadingPosts.Remove(model);
             await _context.SaveChangesAsync();
             return model;
@@ -79,6 +82,8 @@ namespace backend.Repository
         {
             var model = await _context.ReadingPosts.Include(p => p.AppUser).FirstOrDefaultAsync(p => p.Id == id);
             if (model == null) return null;
+            if (model.AuthorId != appUser.Id)
+                throw new ForbiddenException(ErrorCodes.PostNotOwner, "You are not the author of this post.");
             model.Title = dto.Title;
             model.Content = dto.Content;
             model.Rating = dto.Rating;

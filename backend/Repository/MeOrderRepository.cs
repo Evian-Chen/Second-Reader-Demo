@@ -57,14 +57,19 @@ namespace backend.Repository
 
         public async Task<OrderDto?> GetOrderByIdAsync(AppUser user, Guid orderId)
         {
-            var order = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub.AppUser).FirstOrDefaultAsync(o => o.Id == orderId);
+            // 只有買家本人能看自己的訂單；不是自己的一律當作不存在，避免洩漏資源是否存在
+            var order = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser)
+                .FirstOrDefaultAsync(o => o.Id == orderId && o.BuyerId == user.Id);
             if (order == null) return null;
             return order.ToOrderDtoFromOrder();
         }
 
-        public async Task<OrderItemDto?> GetOrderItemByIdAsync(Guid orderItemId)
+        public async Task<OrderItemDto?> GetOrderItemByIdAsync(AppUser user, Guid orderItemId)
         {
-            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub.AppUser).FirstOrDefaultAsync(oi => oi.Id == orderItemId);
+            // 訂單項目只有買家或賣家本人能看
+            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Include(oi => oi.Order)
+                .FirstOrDefaultAsync(oi => oi.Id == orderItemId &&
+                    (oi.Order!.BuyerId == user.Id || oi.SellerAccountIdSnapshot == user.AccountId));
             if (item == null) return null;
             return item.ToOrderItemDtoFromOrderItem();
         }

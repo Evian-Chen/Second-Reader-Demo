@@ -5,7 +5,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using backend.Interface;
-using Clerk.BackendAPI.Models.Components;
 using TesseractOCR;
 using TesseractOCR.Enums;
 

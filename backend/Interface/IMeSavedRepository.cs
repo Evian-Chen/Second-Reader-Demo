@@ -6,7 +6,6 @@ using backend.Dto.ReadingPost;
 using backend.Dto.Saved;
 using backend.Dto.UserBook;
 using backend.Model;
-using Clerk.BackendAPI.Models.Components;
 
 namespace backend.Interface
 {

@@ -47,10 +47,10 @@ const navigateTo = (path: string) => {
   showProfileMenu.value = false
 }
 
-const handleLogout = () => {
+const handleLogout = async () => {
   closeSidebar()
   uiStore.setNotificationDropdown(false)
-  authStore.logout()
+  await authStore.logout()
   void router.push('/login')
 }
 

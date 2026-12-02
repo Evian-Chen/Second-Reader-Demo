@@ -6,7 +6,6 @@ using backend.Dto.Book;
 using backend.Dto.UserBook;
 using backend.Enums;
 using backend.Model;
-using Clerk.BackendAPI.Models.Components;
 
 namespace backend.Mapper
 {

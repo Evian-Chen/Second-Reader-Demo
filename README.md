@@ -38,6 +38,7 @@ dotnet watch run
   若本機只裝了較新的 .NET（例如 11），執行 `dotnet ef` 時需加上環境變數 `DOTNET_ROLL_FORWARD=Major`，或另外安裝 .NET 10 SDK。
 - 種子資料：`appsettings.Development.json` 的 `Seed:Enabled=true` 時，資料庫沒有使用者就會自動建立測試資料（帳號 alice / bob / carol，Dev auth token 為 `user_dev_001` / `002` / `003`）。
 - 允許的前端網域：`Cors:AllowedOrigins`（預設 `http://localhost:5173`）。
+- 登入（Clerk）：`Clerk:Issuer` 設定在 `appsettings.json`。Clerk Dashboard 需到 **Sessions → Customize session token** 加入 `{ "email": "{{user.primary_email_address}}" }`，後端才能取得 email。本機要測 Clerk 登入時，以環境變數 `Auth__UseDevFakeAuth=false` 關閉假驗證，前端在 `frontend/.env.local` 設 `VITE_AUTH_MODE=clerk` 與 `VITE_CLERK_PUBLISHABLE_KEY`。
 - 開發環境設定 `Auth:UseDevFakeAuth=true` 時，`Authorization: Bearer <任意字串>` 會被當成使用者 ID（如 `user_dev_001`），方便在 Swagger 測試需登入的 API。
 
 ### OCR（Tesseract）

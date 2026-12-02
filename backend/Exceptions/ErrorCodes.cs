@@ -21,9 +21,16 @@ namespace backend.Exceptions
         public const string FollowNotFound = "FOLLOW_NOT_FOUND";
         public const string CannotFollowSelf = "CANNOT_FOLLOW_SELF";
         public const string ProfileRequired = "PROFILE_REQUIRED";
+        public const string AccountIdLocked = "ACCOUNT_ID_LOCKED";
+        public const string AccountIdReserved = "ACCOUNT_ID_RESERVED";
+        public const string AccountProvisionFailed = "ACCOUNT_PROVISION_FAILED";
 
         // 書籍
         public const string BookNotFound = "BOOK_NOT_FOUND";
+        public const string BookNotEditable = "BOOK_NOT_EDITABLE";
+        public const string BookStatusTransitionNotAllowed = "BOOK_STATUS_TRANSITION_NOT_ALLOWED";
+        public const string BookNotDeletable = "BOOK_NOT_DELETABLE";
+        public const string BookNotOwner = "BOOK_NOT_OWNER";
         public const string BookIsbnNotExtracted = "BOOK_ISBN_NOT_EXTRACTED";
         public const string BookInfoNotFound = "BOOK_INFO_NOT_FOUND";
         public const string NoBookToUpload = "NO_BOOK_TO_UPLOAD";
@@ -53,6 +60,7 @@ namespace backend.Exceptions
 
         // 貼文 / 留言
         public const string PostNotFound = "POST_NOT_FOUND";
+        public const string PostNotOwner = "POST_NOT_OWNER";
         public const string CommentNotFound = "COMMENT_NOT_FOUND";
         public const string CommentNotOwner = "COMMENT_NOT_OWNER";
         public const string SavedNotFound = "SAVED_NOT_FOUND";

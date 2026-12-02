@@ -1,3 +1,4 @@
+using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +10,6 @@ using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
-using Clerk.BackendAPI.Models.Components;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
@@ -24,44 +24,76 @@ namespace backend.Repository
             _waitRepo = waitRepo;
         }
 
-        public async Task<UserBook?> DeleteBookByIdAsync(Guid id, bool? hard)
+        // 賣家可自行編輯 / 下架的狀態；其他狀態（已被預約、等待確認、交易中、已完成）屬於交易流程，不可直接修改。
+        private static readonly UserBookStatus[] SellerEditableStatuses =
+            [UserBookStatus.Drafted, UserBookStatus.Listed, UserBookStatus.Delisted];
+
+        private static void EnsureOwner(UserBook userBook, AppUser user)
         {
-            // TODO: 如果賣家刪除書本，則所有在cart裡面或者排隊中的人都要被通知，並將cartitem刪除
-            var book = await _context.UserBooks.Include(ub => ub.Book).FirstOrDefaultAsync(u => u.Id == id);
+            if (userBook.AppUser?.Id != user.Id)
+                throw new ForbiddenException(ErrorCodes.BookNotOwner, "You do not own this book listing.");
+        }
+
+        public async Task<UserBook?> DeleteBookByIdAsync(Guid id, AppUser user, bool? hard)
+        {
+            // TODO(Phase 5): 賣家下架「被預約 / 交易中」的書時，需處理購物車、排隊與訂單並通知相關人。目前先禁止。
+            var book = await _context.UserBooks.Include(ub => ub.Book).Include(ub => ub.AppUser).FirstOrDefaultAsync(u => u.Id == id);
             if (book == null) return null;
+            EnsureOwner(book, user);
+
+            if (!SellerEditableStatuses.Contains(book.UserBookStatus))
+                throw new ConflictException(ErrorCodes.BookNotDeletable, "This book is part of an ongoing or completed transaction and can not be removed.");
+
             if (hard == true)
             {
+                var hasOrders = await _context.OrderItems.AnyAsync(oi => oi.UserBookId == id);
+                if (hasOrders)
+                    throw new ConflictException(ErrorCodes.BookNotDeletable, "This book has order history and can only be delisted.");
                 _context.UserBooks.Remove(book);
             }
             else
             {
                 book.UserBookStatus = UserBookStatus.Delisted;  // 下架書籍
+                book.UpdatedAt = DateTime.UtcNow;
             }
             await _waitRepo.RemoveWaitlistAsync(id);  // 通知並移除所有等待這本書的使用者
             await _context.SaveChangesAsync();
             return book;
         }
 
-        public async Task<UserBook?> EditUserBookById(Guid id, UpdateUserBookDto updateUserBookDto)
+        public async Task<UserBook?> EditUserBookById(Guid id, AppUser user, UpdateUserBookDto updateUserBookDto)
         {
             var userBook = await _context.UserBooks
                     .Include(ub => ub.SellerPayMethods)
                     .Include(ub => ub.SellerDeliveryMethods)
+                    .Include(ub => ub.AppUser)
                     .Include(b => b.Book).FirstOrDefaultAsync(b => b.Id == id);
             if (userBook == null) return null;
+            EnsureOwner(userBook, user);
+
+            if (!SellerEditableStatuses.Contains(userBook.UserBookStatus))
+                throw new ConflictException(ErrorCodes.BookNotEditable, "This book is part of an ongoing or completed transaction and can not be edited.");
+            // 賣家只能在 草稿 / 上架 / 下架 之間切換，其餘狀態由購物車與訂單流程決定
+            if (!SellerEditableStatuses.Contains(updateUserBookDto.UserBookStatus))
+                throw new ConflictException(ErrorCodes.BookStatusTransitionNotAllowed, "Status can only be set to Drafted, Listed or Delisted.");
+
+            var wasListed = userBook.UserBookStatus == UserBookStatus.Listed;
             userBook.BookCondition = updateUserBookDto.bookCondition;
             userBook.Price = updateUserBookDto.Price;
             userBook.UserBookStatus = updateUserBookDto.UserBookStatus;
+            userBook.UpdatedAt = DateTime.UtcNow;
             userBook.SellerDeliveryMethods.Clear();
             userBook.SellerPayMethods.Clear();
-            foreach (var d in updateUserBookDto.SellerDeliveryMethods)
+            foreach (var d in updateUserBookDto.SellerDeliveryMethods.Distinct())
             {
                 userBook.SellerDeliveryMethods.Add(new UserBookDeliveryMethod { DeliveryMethod = d });
             }
-            foreach (var p in updateUserBookDto.SellerPayMethods)
+            foreach (var p in updateUserBookDto.SellerPayMethods.Distinct())
             {
                 userBook.SellerPayMethods.Add(new UserBookPayMethod { PayMethod = p });
             }
+            if (wasListed && userBook.UserBookStatus != UserBookStatus.Listed)
+                await _waitRepo.RemoveWaitlistAsync(id);  // 不再上架 → 取消排隊並通知
             await _context.SaveChangesAsync();
             return userBook;
         }

@@ -18,6 +18,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@clerk/vue": "^2.5.29",
     "@heroicons/vue": "^2.2.0",
     "@vuepic/vue-datepicker": "^12.1.0",
     "axios": "^1.13.5",

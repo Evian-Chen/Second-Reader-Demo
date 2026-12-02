@@ -26,6 +26,8 @@ namespace backend.Controller
         private readonly IAppUserService _userService;
         private readonly IOcrService _ocrService;
         private readonly IGoogleBookService _googleService;
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+
         public BookController(IBooksRepository booksRepo, IAppUserService userService, IOcrService ocrService, IGoogleBookService googleService)
         {
             _booksRepo = booksRepo;
@@ -85,12 +87,13 @@ namespace backend.Controller
         /// <returns></returns>
         [HttpPut("{id:guid}")]
         [Authorize]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<UserBookListingDetailDto>> EditUserBookById([FromRoute] Guid id, [FromBody] UpdateUserBookDto updateUserBookDto)
         {
             // 不允許更改書本身的內容，因為書籍在上架時就會被放入資料庫（TODO: 加入驗證書籍存在的機制）
-            var userBook = await _booksRepo.EditUserBookById(id, updateUserBookDto)
+            var userBook = await _booksRepo.EditUserBookById(id, user, updateUserBookDto)
                 ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(userBook.ToUserBookListingDetailDto());
         }
@@ -107,7 +110,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<UserBookSummaryDto>> DeleteBookById([FromRoute] Guid id, [FromQuery] bool? hard)
         {
-            var book = await _booksRepo.DeleteBookByIdAsync(id, hard)
+            var book = await _booksRepo.DeleteBookByIdAsync(id, user, hard)
                 ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(book.ToUserBookSummaryDto());
         }
@@ -143,7 +146,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<UserBookSummaryDto>>> UploadBooks([FromBody] List<UploadUserBooksDto> uploadDtos)
         {
-            var appUser = HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+            var appUser = user;
             if (uploadDtos == null || uploadDtos.Count == 0) throw new BadRequestException(ErrorCodes.NoBookToUpload, "No book to upload.");
 
             var uploadedBooksModels = await _userService.CreateUserBookAsync(uploadDtos, appUser);

@@ -38,11 +38,11 @@ namespace backend.Auth
                 return Task.FromResult(AuthenticateResult.Fail("Empty token"));
             }
 
-            var claims = new List<Claim>
-            {
-                new Claim("sub", fakeClerkUserId),
-                new Claim("email", "dev@example.com"),
-            };
+            var claims = new List<Claim> { new Claim("sub", fakeClerkUserId) };
+
+            // 可選：用 X-Dev-Email 模擬 Clerk 的 email claim
+            if (Request.Headers.TryGetValue("X-Dev-Email", out var devEmail) && !string.IsNullOrWhiteSpace(devEmail))
+                claims.Add(new Claim("email", devEmail.ToString()));
 
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var principal = new ClaimsPrincipal(identity);

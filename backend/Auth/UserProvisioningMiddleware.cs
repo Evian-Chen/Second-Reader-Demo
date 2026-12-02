@@ -26,16 +26,11 @@ namespace backend.Auth
 
             var clerkUserId = context.User.FindFirstValue("sub");
             if (string.IsNullOrWhiteSpace(clerkUserId))
-            {
-                throw new UnauthorizedAccessException("Missing sub claim.");
-                // context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                // await context.Response.WriteAsync("Missing sub claim.");
-                // return;
-            }
+                throw new Exceptions.UnauthorizedException("Missing sub claim.");
 
-            var accountIdTemp = Util.Random.RandomStringGenerator(15);
-            var email = $"{Util.Random.RandomStringGenerator(15)}@gmail.com";
-            var appUser = await userService.EnsureLocalUserAsync(clerkUserId, email, accountIdTemp);
+            // email 來自 Clerk session token 的自訂 claim（Clerk Dashboard → Sessions → Customize session token）
+            var email = context.User.FindFirstValue("email");
+            var appUser = await userService.EnsureLocalUserAsync(clerkUserId, email);
 
             // 給 controller 拿
             context.Items["AppUser"] = appUser;

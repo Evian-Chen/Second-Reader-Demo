@@ -1,20 +1,20 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace backend.Dto.Me
 {
     public class UpdateUserDto
     {
+        /// <summary>
+        /// 首次設定個人資料時可自選（小寫英數、底線、點，3–30 字）；設定完成後鎖定，之後必須與目前的 AccountId 相同。
+        /// </summary>
         [Required]
-        [MaxLength(50)]
+        [RegularExpression(Util.Accounts.AccountIdPattern, ErrorMessage = "AccountId must be 3-30 characters: lowercase letters, digits, '_' or '.'.")]
         public string AccountId { get; set; } = string.Empty;
-        [Required]
-        [EmailAddress]
-        public string Email { get; set; } = string.Empty;
+
+        [MaxLength(100)]
         public string InstagramAccount { get; set; } = string.Empty;
+        [MaxLength(100)]
         public string ThreadsAccount { get; set; } = string.Empty;
         public UserProfileDto UserProfile { get; set; } = new UserProfileDto();
     }

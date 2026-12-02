@@ -44,6 +44,8 @@ npm run dev
 | 變數 | 說明 |
 |------|------|
 | `VITE_API_BASE_URL` | 後端 API 根位址（例如 `https://localhost:7xxx`），傳給 `src/api/axiosInstance.ts` 的 `baseURL` |
+| `VITE_AUTH_MODE` | `clerk`（預設，Clerk 登入）或 `dev`（本機貼 token，需後端 `Auth:UseDevFakeAuth=true`） |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk Dashboard → API keys 的 Publishable key；`clerk` 模式必填，建議放 `.env.local` |
 | `VITE_DEMO_MODE` | 設為 `true` 時：不強制登入、部分畫面使用本機假資料，方便離線預覽（見 `src/config/demoMode.ts`） |
 
 請在專案根目錄建立 `.env`、`.env.local` 或各環境的 `.env.*`；勿將含敏感資訊的檔案提交至版本庫。
@@ -79,7 +81,7 @@ npm run dev
 ## 與後端溝通
 
 - **基礎路徑**：`axios` 的 `baseURL` = `VITE_API_BASE_URL`。
-- **驗證**：登入後將 token 存於 `localStorage` 的 `second_reader_token`，`axiosInstance` 會自動附加 `Authorization` 標頭。
+- **驗證**：`src/api/authToken.ts` 依 `VITE_AUTH_MODE` 取得 token（Clerk 的 session token，或 dev 模式 `localStorage` 的 `second_reader_token`），`axiosInstance` 會自動附加 `Authorization` 標頭；後端回 401 時會自動登出並導向登入頁。
 - **JSON**：多數 `POST/PUT` 使用 JSON body，與後端 Newtonsoft 慣例之 camelCase 屬性名對應即可。
 - **檔案上傳**（`multipart/form-data`）：需使用 `FormData`。本專案在 request interceptor 中對 `FormData` **刪除**預設的 `Content-Type: application/json`，讓瀏覽器自行帶上正確的 boundary。新增上傳 API 時請沿用此模式。
 

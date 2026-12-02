@@ -1,16 +1,33 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
-import { onMounted } from 'vue'
+import { RouterView, useRouter } from 'vue-router'
+import { onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from './stores/auth.ts'
+import { authMode } from '@/config/auth'
+import { isDemoMode } from '@/config/demoMode'
+import { UNAUTHORIZED_EVENT } from '@/api/axiosInstance'
+import ClerkAuthSync from '@/components/auth/ClerkAuthSync.vue'
 
 const authStore = useAuthStore()
+const router = useRouter()
+
+// token 失效或過期：清除登入狀態並回到登入頁
+const onUnauthorized = async () => {
+  if (isDemoMode || !authStore.isLoggedIn) return
+  await authStore.logout()
+  void router.push('/login')
+}
 
 onMounted(async () => {
-  await authStore.checkAuth()
+  window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
+  // Clerk 模式由 ClerkAuthSync 在 Clerk 載入完成後呼叫 checkAuth
+  if (authMode === 'dev' || isDemoMode) await authStore.checkAuth()
 })
+
+onUnmounted(() => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized))
 </script>
 
 <template>
+  <ClerkAuthSync v-if="authMode === 'clerk' && !isDemoMode" />
   <div v-if="!authStore.isInitialized" class="loading-wrapper">
     <div class="loader"></div>
   </div>

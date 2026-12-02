@@ -23,6 +23,8 @@ namespace backend.Controller
     {
         private readonly IReadingPostRepository _postRepo;
         private readonly ICommentRepository _commentRepo;
+        private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
+
         public ReadingPostController(IReadingPostRepository postRepo, ICommentRepository commentRepo)
         {
             _postRepo = postRepo;
@@ -119,7 +121,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> DeletePostById([FromRoute] Guid id)
         {
-            _ = await _postRepo.DeletePostByIdAsync(id)
+            _ = await _postRepo.DeletePostByIdAsync(id, user)
                 ?? throw new NotFoundException(ErrorCodes.PostNotFound, "Post not found.");
             return Ok();
         }

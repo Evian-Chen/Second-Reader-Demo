@@ -11,8 +11,6 @@ using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
-using Clerk.BackendAPI;
-using Clerk.BackendAPI.Models.Components;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository

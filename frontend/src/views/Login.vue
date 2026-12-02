@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { SignIn } from '@clerk/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
+import { authMode } from '@/config/auth'
 
 const authStore = useAuthStore()
 const router = useRouter()
 
-const token = ref(authStore.token)
+// ---- dev 模式（VITE_AUTH_MODE=dev）：貼上任意字串當 Bearer token，需後端 Auth:UseDevFakeAuth=true ----
+const token = ref(authStore.getDevToken())
 const isLoading = ref(false)
 const errorMessage = ref('')
 
-const login = async () => {
+const devLogin = async () => {
   if (!token.value.trim()) return alert('請貼上 Bearer token')
 
   isLoading.value = true
   errorMessage.value = ''
   try {
-    authStore.setToken(token.value)
+    authStore.setDevToken(token.value)
     await authStore.checkAuth()
     if (!authStore.isLoggedIn) {
       errorMessage.value = 'Token 驗證失敗，請確認是否有效。'
@@ -33,17 +36,20 @@ const login = async () => {
 
 <template>
   <div class="login-page">
-    <div class="login-card">
+    <!-- Clerk：Google 與其他登入方式在 Clerk Dashboard 設定；登入成功後由 ClerkAuthSync 同步到 store 並導向 -->
+    <SignIn v-if="authMode === 'clerk'" routing="hash" fallback-redirect-url="/books" force-redirect-url="/books" />
+
+    <div v-else class="login-card">
       <div class="login-header">
         <h2>SecondReader</h2>
       </div>
 
       <div class="form-group">
-        <label>Bearer Token</label>
+        <label>Bearer Token（開發模式）</label>
         <textarea
           v-model="token"
-          placeholder="請貼上 JWT token（不需含 Bearer 前綴）"
-          @keyup.ctrl.enter="login"
+          placeholder="例如 user_dev_001（不需含 Bearer 前綴）"
+          @keyup.ctrl.enter="devLogin"
         />
       </div>
 
@@ -51,7 +57,7 @@ const login = async () => {
         {{ errorMessage }}
       </div>
 
-      <button :disabled="isLoading" @click="login">
+      <button :disabled="isLoading" @click="devLogin">
         {{ isLoading ? 'Verifying...' : 'Continue' }}
       </button>
     </div>

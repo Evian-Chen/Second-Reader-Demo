@@ -1,5 +1,6 @@
 using backend.Exceptions;
 using System;
+using Npgsql;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -8,7 +9,6 @@ using backend.Dto.Me;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
-using Clerk.BackendAPI.Models.Components;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,11 +24,21 @@ namespace backend.Repository
 
         public async Task<AppUser?> FirstTimeUpdateUserInfoAsync(AppUser user, UpdateUserDto updateUserDto)
         {
-            var existing = await _context.AppUsers.FirstOrDefaultAsync(x => x.AccountId == updateUserDto.AccountId && x.Id != user.Id);
-            if (existing != null)  // 已經存在有相同的 accountId, accountId 不可重複
+            // 首次設定：可保留系統產生的隨機 AccountId，或改成自己的；設定完成後 AccountId 鎖定。
+            var oldAccountId = user.AccountId;
+            var newAccountId = updateUserDto.AccountId;
+            var accountIdChanged = !string.Equals(oldAccountId, newAccountId, StringComparison.Ordinal);
+
+            if (accountIdChanged)
             {
-                return null;
+                if (Util.Accounts.Reserved.Contains(newAccountId))
+                    throw new BadRequestException(ErrorCodes.AccountIdReserved, "This AccountId is reserved.");
+
+                var taken = await _context.AppUsers.AnyAsync(x => x.AccountId == newAccountId && x.Id != user.Id);
+                if (taken) return null;  // controller 轉成 409 ACCOUNT_ID_TAKEN
             }
+
+            await using var tx = await _context.Database.BeginTransactionAsync();
 
             var userProfile = new UserProfile
             {
@@ -37,12 +47,39 @@ namespace backend.Repository
                 UpdatedAt = DateTime.UtcNow
             };
             user.UserProfile = userProfile;
-            user.AccountId = updateUserDto.AccountId;
-            user.Email = updateUserDto.Email;
+            user.AccountId = newAccountId;
             user.InstagramAccount = updateUserDto.InstagramAccount;
             user.ThreadsAccount = updateUserDto.ThreadsAccount;
+            user.UpdatedAt = DateTime.UtcNow;
             await _context.UserProfiles.AddAsync(userProfile);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return null;  // 與別人同時搶同一個 AccountId
+            }
+
+            if (accountIdChanged)
+            {
+                // 其他資料表以 AccountId 字串關聯（例如歡迎通知），第一次改名時一併轉移，避免對不上。
+                await _context.Notifications.Where(n => n.ReceiverAccountId == oldAccountId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReceiverAccountId, newAccountId));
+                await _context.Notifications.Where(n => n.ActorAccountId == oldAccountId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(n => n.ActorAccountId, newAccountId));
+                await _context.Comments.Where(c => c.AuthorId == user.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.AuthorAccountId, newAccountId));
+                await _context.UserFollows.Where(f => f.FollowerId == user.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(f => f.FollowerAccountId, newAccountId));
+                await _context.UserFollows.Where(f => f.FollowedId == user.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(f => f.FollowedAccountId, newAccountId));
+                await _context.OrderItems.Where(o => o.SellerAccountIdSnapshot == oldAccountId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(o => o.SellerAccountIdSnapshot, newAccountId));
+            }
+
+            await tx.CommitAsync();
             return user;
         }
 
@@ -89,22 +126,17 @@ namespace backend.Repository
 
         public async Task<AppUser?> UpdateUserInfoAsync(AppUser user, UpdateUserDto updateUserDto)
         {
-            var existing = await _context.AppUsers.FirstOrDefaultAsync(x => x.AccountId == updateUserDto.AccountId && x.Id != user.Id);
-            if (existing != null)  // 已經存在有相同的 accountId, accountId 不可重複
-            {
-                return null;
-            }
-            // meController 已經檢查 user.UserProfile 不會是 null (非初次登入)
-            if (user.UserProfile != null)
-            {
-                user.UserProfile.Bio = updateUserDto.UserProfile.Bio;
-                user.UserProfile.DisplayName = updateUserDto.UserProfile.DisplayName;
-                user.UserProfile.UpdatedAt = DateTime.UtcNow;
-            }
-            user.AccountId = updateUserDto.AccountId;
-            user.Email = updateUserDto.Email;
+            // AccountId 在首次設定後鎖定
+            if (!string.Equals(user.AccountId, updateUserDto.AccountId, StringComparison.Ordinal))
+                throw new ConflictException(ErrorCodes.AccountIdLocked, "AccountId can not be changed after the initial profile setup.");
+
+            // 呼叫端（MeController）已確認 user.UserProfile 不是 null（非首次設定）
+            user.UserProfile!.Bio = updateUserDto.UserProfile.Bio;
+            user.UserProfile.DisplayName = updateUserDto.UserProfile.DisplayName;
+            user.UserProfile.UpdatedAt = DateTime.UtcNow;
             user.InstagramAccount = updateUserDto.InstagramAccount;
             user.ThreadsAccount = updateUserDto.ThreadsAccount;
+            user.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             return user;
         }
