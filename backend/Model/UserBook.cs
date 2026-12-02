@@ -19,6 +19,10 @@ namespace backend.Model
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+        // 並發權杖（對應 Postgres 系統欄位 xmin，每次更新自動變動）。
+        // 狀態轉換時若資料已被其他請求修改，SaveChanges 會丟 DbUpdateConcurrencyException（→ 409）。
+        public uint Version { get; set; }
+
         public AppUser? AppUser { get; set; }
         public Guid BookId { get; set; }  // FK
         public Book? Book { get; set; }

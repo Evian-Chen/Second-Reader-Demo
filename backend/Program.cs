@@ -4,6 +4,7 @@ using backend.Interface;
 using backend.Model;
 using backend.Repository;
 using backend.Service;
+using backend.Util;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -11,6 +12,9 @@ using Newtonsoft.Json.Converters;
 using Microsoft.OpenApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using backend.Dto.Error;
+
+// 開發便利：載入 repo 根目錄的 .env（已存在的環境變數優先）
+EnvFile.LoadFromParents(Directory.GetCurrentDirectory());
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -93,7 +97,7 @@ builder.Services.AddControllers()
     });
 
 // 使用 PostgreSQL
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+var connectionString = DatabaseUrl.Resolve(builder.Configuration);
 builder.Services.AddDbContext<ApplicationDBContext>(options =>
     options.UseNpgsql(connectionString));
 
@@ -174,5 +178,12 @@ app.UseMiddleware<UserProvisioningMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:Enabled"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDBContext>();
+    await backend.Data.DevDataSeeder.SeedAsync(db, app.Logger);
+}
 
 app.Run();

@@ -23,7 +23,20 @@ dotnet watch run
 ```
 
 - Swagger：<http://localhost:5078/swagger/index.html>
-- 連線字串：`ConnectionStrings:DefaultConnection`（建議用 `dotnet user-secrets` 或環境變數，不要提交到 git）。
+- 資料庫（Neon / 任何 Postgres）：在 repo 根目錄建立 `.env`（已被 git 忽略）：
+  ```
+  DATABASE_URL=postgresql://...        # 直連，migration 使用
+  DATABASE_URL_POOLED=postgresql://... # 連線池，執行時優先使用（可省略）
+  ```
+  也可改用 `dotnet user-secrets` 設定 `ConnectionStrings:DefaultConnection`。
+- Migration（需要 `dotnet tool install -g dotnet-ef --version 10.0.1`）：
+  ```bash
+  cd backend
+  dotnet ef database update          # 套用到資料庫
+  dotnet ef migrations add <Name>    # 新增 migration
+  ```
+  若本機只裝了較新的 .NET（例如 11），執行 `dotnet ef` 時需加上環境變數 `DOTNET_ROLL_FORWARD=Major`，或另外安裝 .NET 10 SDK。
+- 種子資料：`appsettings.Development.json` 的 `Seed:Enabled=true` 時，資料庫沒有使用者就會自動建立測試資料（帳號 alice / bob / carol，Dev auth token 為 `user_dev_001` / `002` / `003`）。
 - 允許的前端網域：`Cors:AllowedOrigins`（預設 `http://localhost:5173`）。
 - 開發環境設定 `Auth:UseDevFakeAuth=true` 時，`Authorization: Bearer <任意字串>` 會被當成使用者 ID（如 `user_dev_001`），方便在 Swagger 測試需登入的 API。
 

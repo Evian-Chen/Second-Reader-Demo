@@ -29,6 +29,7 @@ namespace backend.Data
         public DbSet<SavedPosts> SavedPosts { get; set; }
         public DbSet<UserFollow> UserFollows { get; set; }
         public DbSet<Comment> Comments { get; set; }
+        public DbSet<PostLike> PostLikes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -80,10 +81,6 @@ namespace backend.Data
                 .OnDelete(DeleteBehavior.NoAction);
 
 
-            // 同一個 UserBook 只能被加入 Cart 一次:不可以從同個賣家加入兩本 UserBookId 一樣的書
-            builder.Entity<CartItem>()
-                .HasIndex(ci => new { ci.CartId, ci.UserBookId })
-                .IsUnique();
 
             //  waitlist 會對應到一個 AppUser 作為 FK
             builder.Entity<Waitlist>()
@@ -116,10 +113,90 @@ namespace backend.Data
             builder.Entity<UserFollow>()
                 .HasKey(uf => new { uf.FollowerId, uf.FollowedId });
 
-            // TODO: 可用 HasIndex 建立複合索引，加速查詢
-            // example:
-            // builder.Entity<UserBook>()
-            //     .HasIndex(ub => new { ub.AccountId, ub.UserBookStatus });
+            // ===== 唯一性與索引 =====
+            builder.Entity<AppUser>()
+                .HasIndex(x => x.ClerkUserId).IsUnique();  // 同一個 Clerk 帳號只對應一位本地使用者（並發首次登入時由資料庫擋重複）
+
+            builder.Entity<Book>()
+                .HasIndex(b => b.ISBN).IsUnique();         // 書目以 ISBN 去重
+
+            // 同一本書同時只能存在於一個購物車（取代原本 (CartId, UserBookId) 的唯一索引；
+            // 這同時是購物車並發加入的最後防線）
+            builder.Entity<CartItem>()
+                .HasIndex(ci => ci.UserBookId).IsUnique();
+            builder.Entity<CartItem>()
+                .HasIndex(ci => ci.ExpiredAt);              // 過期清理 worker 使用
+
+            builder.Entity<Cart>()
+                .HasOne(c => c.AppUser)
+                .WithMany()
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<Cart>()
+                .HasIndex(c => c.UserId).IsUnique();        // 每位使用者只有一個購物車
+
+            builder.Entity<Waitlist>()
+                .HasIndex(w => new { w.UserBookId, w.WaiterId }).IsUnique();
+            builder.Entity<Waitlist>()
+                .HasIndex(w => new { w.UserBookId, w.WaitlistStatus, w.CreatedAt });
+
+            builder.Entity<UserBook>()
+                .HasIndex(ub => ub.UserBookStatus);
+
+            builder.Entity<Notification>()
+                .HasIndex(n => new { n.ReceiverAccountId, n.UnRead });
+
+            // ===== 並發權杖：UserBook.Version 對應 Postgres 的 xmin 系統欄位 =====
+            builder.Entity<UserBook>()
+                .Property(ub => ub.Version)
+                .IsRowVersion();  // Npgsql 會對應到 xmin 系統欄位，migration 不會建立實體欄位
+
+            // ===== 貼文 =====
+            builder.Entity<ReadingPost>()
+                .HasOne(p => p.AppUser)
+                .WithMany()
+                .HasForeignKey(p => p.AuthorId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ReadingPost>()
+                .HasOne(p => p.Book)
+                .WithMany()
+                .HasForeignKey(p => p.BookId)
+                .OnDelete(DeleteBehavior.SetNull);          // 書目被刪不影響貼文
+            builder.Entity<ReadingPost>()
+                .HasIndex(p => p.CreatedAt);
+            builder.Entity<ReadingPost>()
+                .HasIndex(p => p.BookId);
+
+            builder.Entity<PostLike>()
+                .HasKey(l => new { l.UserId, l.PostId });
+            builder.Entity<PostLike>()
+                .HasOne(l => l.User).WithMany().HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<PostLike>()
+                .HasOne(l => l.ReadingPost).WithMany().HasForeignKey(l => l.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ===== 留言 =====
+            builder.Entity<Comment>()
+                .HasOne<ReadingPost>()
+                .WithMany()
+                .HasForeignKey(c => c.PostId)
+                .OnDelete(DeleteBehavior.Cascade);           // 刪貼文連帶刪留言
+            builder.Entity<Comment>()
+                .HasOne(c => c.Author)
+                .WithMany()
+                .HasForeignKey(c => c.AuthorId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<Comment>()
+                .HasIndex(c => new { c.PostId, c.RootId });
+
+            // ===== 追蹤 =====
+            builder.Entity<UserFollow>()
+                .HasOne<AppUser>().WithMany().HasForeignKey(uf => uf.FollowerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<UserFollow>()
+                .HasOne<AppUser>().WithMany().HasForeignKey(uf => uf.FollowedId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

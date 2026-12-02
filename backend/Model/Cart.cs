@@ -13,6 +13,7 @@ namespace backend.Model
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+        public Guid UserId { get; set; }  // FK -> AppUser，每位使用者只有一個購物車
         public AppUser? AppUser { get; set; }
         public List<CartItem> CartItems { get; set; } = new List<CartItem>();
     }

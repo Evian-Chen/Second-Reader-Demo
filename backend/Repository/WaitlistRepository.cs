@@ -43,7 +43,12 @@ namespace backend.Repository
                 // 加入等待清單 
                 if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Waiting) throw new ConflictException(ErrorCodes.WaitlistAlreadyWaiting, "User is already waiting.");
                 else if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Rejected) throw new ConflictException(ErrorCodes.WaitlistRejected, "User was rejected by the seller.");
-                else if (existing != null && existing.WaitlistStatus == Enums.WaitlistStatus.Canceled) existing.WaitlistStatus = Enums.WaitlistStatus.Waiting;
+                else if (existing != null)
+                {
+                    // Canceled / Accepted（之前遞補過又離開）：重新排隊，排在隊伍最後
+                    existing.WaitlistStatus = Enums.WaitlistStatus.Waiting;
+                    existing.CreatedAt = DateTime.UtcNow;
+                }
                 else
                 {
                     var waitlist = new Waitlist

@@ -11,7 +11,7 @@ namespace backend.Model
     public class Order
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        public OrderStatus OrderStatus { get; set; }
+        public OrderStatus OrderStatus { get; set; } = OrderStatus.PendingSellerConfirm;
         public int TotalAmount { get; set; } = 0;
         public List<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

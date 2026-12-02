@@ -68,18 +68,28 @@
 
 目前沒有任何 migration，因此**不需要資料搬遷**，把下列變更全部做完後再產生 `InitialCreate`。
 
-- [ ] `AppUser`：`ClerkUserId` 加**唯一索引**（修使用者重複建立）；Email 取自 Clerk。
-- [ ] `ReadingPost`：新增 `AuthorId`（FK → AppUser）、`BookId`（nullable，FK → `Book` 書目，不是 `UserBook`）；`Title` 長度限制。
-- [ ] 新增 `PostLike(UserId, PostId)` 複合主鍵（無 status 欄位）；按讚＝新增、取消＝硬刪除該列；`ReadingPost.Likes` 保留為計數，並在同一交易內更新。
-- [ ] `UserBook`：加並發權杖（Postgres 使用 `xmin` 系統欄位，EF Core `IsRowVersion()` 對應 `uint`）。
-- [ ] `CartItem`：`UserBookId` 加**唯一索引**（同一本書同時只能在一個購物車）；`ExpiredAt` 預設 = 建立時間 + 24 小時（由設定值決定）。
-- [ ] `Notification`：移除 `Title`、`Content`；新增 `ParamsJson`（`bookTitle`、`actorAccountId`、`orderId`、`orderItemId`、`postId`、`commentId` 等）；保留 `ReceiverAccountId` / `ActorAccountId`，並考慮改用 FK（Guid）。
-- [ ] `Order.OrderStatus`：刪除 `Paid`、`Shipping`，只保留 `PendingSellerConfirm / Completed / Canceled`，並讓其隨 OrderItem 狀態**確實更新**（目前從不更新）。
-- [ ] `Comment`：`Content` 長度限制、`Author` FK 一致；新增 `PostId` 索引。
-- [ ] `Book`：`Title` 50 → 200；`BookCategory` 上架時需由使用者選擇或預設 `Undefined` 的呈現規則。
-- [ ] 常用查詢索引（`UserBook(UserBookStatus)`、`Waitlist(UserBookId, Status, CreatedAt)`、`Notification(ReceiverAccountId, UnRead)`）。
-- [ ] 建立 Neon 專案、設定連線字串（user-secrets / 環境變數；`appsettings.*.json` 只留空範本）、執行 `dotnet ef migrations add InitialCreate` 並在 Neon 實測。
-- [ ] 提供開發用 seed（少量書籍 / 使用者 / 貼文），讓前端可不靠 Demo 假資料。
+- [x] `AppUser`：`ClerkUserId` 加**唯一索引**（修使用者重複建立）；Email 取自 Clerk。
+- [x] `ReadingPost`：新增 `AuthorId`（FK → AppUser）、`BookId`（nullable，FK → `Book` 書目，不是 `UserBook`）；`Title` 長度限制。
+- [x] 新增 `PostLike(UserId, PostId)` 複合主鍵（無 status 欄位）；按讚＝新增、取消＝硬刪除該列；`ReadingPost.Likes` 保留為計數，並在同一交易內更新。
+- [x] `UserBook`：加並發權杖（Postgres 使用 `xmin` 系統欄位，EF Core `IsRowVersion()` 對應 `uint`）。
+- [x] `CartItem`：`UserBookId` 加**唯一索引**（同一本書同時只能在一個購物車）；`ExpiredAt` 預設 = 建立時間 + 24 小時（由設定值決定）。
+- [ ] **（改到 Phase 8 一起做，會是第二個 migration）** `Notification`：移除 `Title`、`Content`；新增 `ParamsJson`（`bookTitle`、`actorAccountId`、`orderId`、`orderItemId`、`postId`、`commentId` 等）；保留 `ReceiverAccountId` / `ActorAccountId`，並考慮改用 FK（Guid）。
+- [x] `Order.OrderStatus`：刪除 `Paid`、`Shipping`，只保留 `PendingSellerConfirm / Completed / Canceled`，並讓其隨 OrderItem 狀態**確實更新**（目前從不更新）。
+- [x] `Comment`：`Content` 長度限制、`Author` FK 一致；新增 `PostId` 索引。
+- [x] `Book`：`Title` 50 → 200；`BookCategory` 上架時需由使用者選擇或預設 `Undefined` 的呈現規則。
+- [x] 常用查詢索引（`UserBook(UserBookStatus)`、`Waitlist(UserBookId, Status, CreatedAt)`、`Notification(ReceiverAccountId, UnRead)`）。
+- [x] 建立 Neon 專案、設定連線字串（user-secrets / 環境變數；`appsettings.*.json` 只留空範本）、執行 `dotnet ef migrations add InitialCreate` 並在 Neon 實測。
+- [x] 提供開發用 seed（少量書籍 / 使用者 / 貼文），讓前端可不靠 Demo 假資料。
+
+---
+
+> Phase 3 完成（已套用到 Neon）。實作補充：
+> - 連線：`.env`（repo 根目錄，已被 git 忽略）的 `DATABASE_URL`（直連，migration 用）與 `DATABASE_URL_POOLED`（連線池，執行時用）；`Util/DatabaseUrl.cs` 把 `postgresql://` 網址轉成 Npgsql 連線字串，`Util/EnvFile.cs` 負責載入 `.env`，`Data/DesignTimeDbContextFactory.cs` 給 `dotnet ef` 使用。也可用 `ConnectionStrings:DefaultConnection`（user-secrets）覆蓋。
+> - `UserBook.Version` 使用 `IsRowVersion()`（Postgres xmin）；migration 檔裡會看到 `xmin` 欄位定義，但產生的 SQL 不會建立該欄位（已用 `migrations script` 確認）。
+> - 額外加入：`Cart.UserId` 唯一（每人一個購物車）、`Waitlist(UserBookId, WaiterId)` 唯一、`CartItem.UserBookId` 唯一（取代原本 `(CartId, UserBookId)`）、`Book.ISBN` 唯一、貼文 / 留言 / 追蹤的 FK 與刪除行為。
+> - `Notification` 的重構（移除 `Title` / `Content`、加 `ParamsJson`）移到 Phase 8，因為它牽動所有通知建立程式碼與前端翻譯，拆開做比較安全。
+> - 順手：重新排隊時重置 `CreatedAt`（排到隊尾）並避免唯一索引衝突；上傳書籍不再信任客戶端的 `CreatedAt`；購物車保留時間常數改為 24 小時。
+> - Seed：`Seed:Enabled=true`（僅 Development，且資料庫沒有任何使用者時）會建立 alice / bob / carol 三位使用者、6 本書、3 篇貼文、2 則留言；Dev auth 用 `Bearer user_dev_001`、`002`、`003` 登入。
 
 ---
 

@@ -11,7 +11,8 @@ namespace backend.Model
     public class Comment
     {
         public Guid Id { get; set; }
-        public string Content { get; set; }
+        [MaxLength(2000)]
+        public string Content { get; set; } = string.Empty;
         public bool IsDeleted { get; set; } = false;  // soft delete
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
@@ -22,7 +23,7 @@ namespace backend.Model
         public int ChildCommentCount { get; set; }
 
         public Guid AuthorId { get; set; }
-        public string AuthorAccountId { get; set; }
-        public AppUser Author { get; set; }  // navigation property
+        public string AuthorAccountId { get; set; } = string.Empty;
+        public AppUser Author { get; set; } = null!;  // navigation property
     }
 }

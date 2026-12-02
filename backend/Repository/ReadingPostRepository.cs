@@ -23,6 +23,7 @@ namespace backend.Repository
         {
             var model = postDto.ToReadingPostFromCreate();
             model.AppUser = appUser;
+            model.AuthorId = appUser.Id;
             await _context.ReadingPosts.AddAsync(model);
             await _context.SaveChangesAsync();
             return model;

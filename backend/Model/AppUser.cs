@@ -11,12 +11,15 @@ namespace backend.Model
     public class AppUser
     {
         public Guid Id { get; set; } = Guid.NewGuid();
+        [Required]
+        [MaxLength(100)]
         public string ClerkUserId { get; set; } = string.Empty;  // clerk 自動生成的，作為身分憑證，查詢時使用 accountId
         [Required]
         [MaxLength(50)]
         public string AccountId { get; set; } = string.Empty;
         [Required]
         [EmailAddress]
+        [MaxLength(320)]
         public string Email { get; set; } = string.Empty;
         public bool IsSuspicious { get; set; } = false;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

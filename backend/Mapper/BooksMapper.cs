@@ -70,7 +70,7 @@ namespace backend.Mapper
                     .ToList(),
                 Price = uploadDto.Price,
                 UserBookStatus = uploadDto.UserBookStatus,
-                CreatedAt = uploadDto.CreatedAt,
+                CreatedAt = DateTime.UtcNow,  // 不信任客戶端時間
             };
         }
 

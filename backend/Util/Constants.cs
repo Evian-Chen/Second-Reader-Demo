@@ -7,7 +7,8 @@ namespace backend.Util
 {
     public static class Constants
     {
-        public const int ExpiredTime = 60000;  // sec
+        /// <summary>購物車保留時間（秒）：24 小時。Phase 6 會改為設定檔 CartOptions。</summary>
+        public const int ExpiredTime = 24 * 60 * 60;
     }
 
     public static class Literals
