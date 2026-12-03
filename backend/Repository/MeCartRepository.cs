@@ -292,8 +292,7 @@ namespace backend.Repository
                 await _notiRepo.CreateOrderCreatedAsync(user, order.Id);
                 foreach (var book in orderItems)
                 {
-                    await _notiRepo.CreateOrderRequestAsync(user, book.UserBookId);
-                    // 前端賣家打開通知 => 導到 /sales/items/{orderItemId} 或 /sales?status=Reserved
+                    await _notiRepo.CreateOrderRequestAsync(user, book.UserBookId, book.Id);  // 賣家通知帶 orderItemId，前端導向 /sales
                 }
                 await _context.SaveChangesAsync();
                 return order.ToOrderDtoFromOrder();

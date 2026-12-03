@@ -1,0 +1,26 @@
+export default {
+  notification: {
+    title: '通知',
+    all: '全部',
+    unread: '未讀',
+    readAll: '全部已讀',
+    loading: '載入中...',
+    empty: '目前沒有通知',
+    loadFailed: '載入通知失敗',
+    types: {
+      OrderCreated: '您的訂單已成立。書單：{books}',
+      OrderRequest: '{actor} 下單了您的書《{bookTitle}》，請盡速前往賣場確認。',
+      OrderAccepted: '賣家 {actor} 接受了您訂購的《{bookTitle}》。',
+      OrderRejected: '賣家 {actor} 拒絕了您訂購的《{bookTitle}》。',
+      OrderCompletedBySeller: '賣家 {actor} 已出貨您訂購的《{bookTitle}》。',
+      OrderCompletedByBuyer: '買家 {actor} 已確認收到《{bookTitle}》。',
+      WaitlistAccepted: '您排隊的《{bookTitle}》已輪到您，已加入購物車，請在保留期限內結帳，逾期將遞補給下一位。',
+      WaitlistCanceled: '您排隊的《{bookTitle}》已不在架上，已取消您的排隊。',
+      CartItemExpired: '您放在購物車的《{bookTitle}》逾期未結帳，已自動釋出。',
+      InformPostCreaterNewComment: '{actor} 在您的貼文《{postTitle}》底下留言了。',
+      InformRootCommentCreaterNewComment: '{actor} 回覆了您的留言。',
+      WelcomeMsg: '歡迎加入黑白冊，一起分享對書本的想法，以及買賣書籍吧！',
+      unknown: '您有一則新通知。',
+    },
+  },
+}

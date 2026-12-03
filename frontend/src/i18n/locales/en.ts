@@ -1,0 +1,26 @@
+export default {
+  notification: {
+    title: 'Notifications',
+    all: 'All',
+    unread: 'Unread',
+    readAll: 'Mark all as read',
+    loading: 'Loading...',
+    empty: 'No notifications yet',
+    loadFailed: 'Failed to load notifications',
+    types: {
+      OrderCreated: 'Your order has been placed. Books: {books}',
+      OrderRequest: '{actor} ordered your book "{bookTitle}". Please confirm it soon.',
+      OrderAccepted: 'Seller {actor} accepted your order for "{bookTitle}".',
+      OrderRejected: 'Seller {actor} rejected your order for "{bookTitle}".',
+      OrderCompletedBySeller: 'Seller {actor} has shipped "{bookTitle}".',
+      OrderCompletedByBuyer: 'Buyer {actor} confirmed receiving "{bookTitle}".',
+      WaitlistAccepted: 'It is your turn for "{bookTitle}". It has been added to your cart; check out before the reservation ends or it goes to the next person.',
+      WaitlistCanceled: '"{bookTitle}" is no longer available, so your place in the queue was cancelled.',
+      CartItemExpired: '"{bookTitle}" in your cart was not checked out in time and has been released.',
+      InformPostCreaterNewComment: '{actor} commented on your post "{postTitle}".',
+      InformRootCommentCreaterNewComment: '{actor} replied to your comment.',
+      WelcomeMsg: 'Welcome! Share your thoughts on books and buy or sell second-hand books here.',
+      unknown: 'You have a new notification.',
+    },
+  },
+}

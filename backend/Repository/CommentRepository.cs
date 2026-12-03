@@ -75,9 +75,9 @@ namespace backend.Repository
                         .ExecuteUpdateAsync(s => s.SetProperty(c => c.ChildCommentCount, c => c.ChildCommentCount + 1));
 
                 if (rootComment != null && rootComment.AuthorId != user.Id)
-                    await _notiRepo.InformCommentCreaterNewCommentAsync(user, rootComment.Id);
+                    await _notiRepo.InformCommentCreaterNewCommentAsync(user, rootComment.Id, newComment.Id);
                 if (post.AuthorId != user.Id)
-                    await _notiRepo.InformPostCreaterNewCommentAsync(user, post.Id);
+                    await _notiRepo.InformPostCreaterNewCommentAsync(user, post.Id, newComment.Id);
             });
 
             return newComment.FromCommentModelToCommentDto();

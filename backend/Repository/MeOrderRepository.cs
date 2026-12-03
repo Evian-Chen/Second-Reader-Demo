@@ -42,7 +42,7 @@ namespace backend.Repository
                 await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.SellerSent, OrderItemStatus.Completed);
                 await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.InProgress, UserBookStatus.Completed);
                 await _context.RefreshOrderStatusAsync(item.OrderId);  // 所有項目都結束 → 訂單 Completed
-                await _notiRepo.CompleteOrderItemFromBuyerAsync(user, item.UserBookId);
+                await _notiRepo.CompleteOrderItemFromBuyerAsync(user, item.UserBookId, item.Id);
                 await _context.SaveChangesAsync();
                 return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
             });

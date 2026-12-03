@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { NotificationDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoNotifications } from '@/data/demoMocks'
+import { notificationLink } from '@/utils/notifications'
+import { useUiStore } from '@/stores/ui'
+import NotificationItem from '@/components/NotificationItem.vue'
 
 const props = defineProps<{ open: boolean }>()
+
+const { t } = useI18n()
+const router = useRouter()
+const uiStore = useUiStore()
 
 const notifications = ref<NotificationDto[]>([])
 const unReadOnly = ref(false)
 const loading = ref(false)
+const error = ref(false)
 
 const displayList = computed(() => {
   if (isDemoMode) {
@@ -20,9 +30,12 @@ const displayList = computed(() => {
 
 const fetchRemote = async () => {
   loading.value = true
+  error.value = false
   try {
     const { data } = await secondReaderService.getNotifications(unReadOnly.value)
     notifications.value = data
+  } catch {
+    error.value = true
   } finally {
     loading.value = false
   }
@@ -34,6 +47,23 @@ const readAll = async () => {
   }
   await secondReaderService.readAllNotifications()
   await fetchRemote()
+}
+
+/** 點通知：標記已讀（本地先更新）後導向對應頁面 */
+const openNotification = async (n: NotificationDto) => {
+  if (!isDemoMode && n.unRead) {
+    n.unRead = false
+    try {
+      await secondReaderService.markNotificationRead(n.id)
+    } catch {
+      n.unRead = true
+    }
+  }
+  const link = notificationLink(n)
+  if (link) {
+    uiStore.setNotificationDropdown(false)
+    void router.push(link)
+  }
 }
 
 const setUnReadTab = (value: boolean) => {
@@ -60,20 +90,20 @@ watch(
 <template>
   <div v-if="open" class="panel">
     <div class="head">
-      <h4>通知</h4>
-      <button type="button" @click="readAll" :disabled="isDemoMode">全部已讀</button>
+      <h4>{{ t('notification.title') }}</h4>
+      <button type="button" @click="readAll" :disabled="isDemoMode">{{ t('notification.readAll') }}</button>
     </div>
     <div class="tabs">
-      <button type="button" :class="{ active: !unReadOnly }" @click="setUnReadTab(false)">全部</button>
-      <button type="button" :class="{ active: unReadOnly }" @click="setUnReadTab(true)">未讀</button>
+      <button type="button" :class="{ active: !unReadOnly }" @click="setUnReadTab(false)">{{ t('notification.all') }}</button>
+      <button type="button" :class="{ active: unReadOnly }" @click="setUnReadTab(true)">{{ t('notification.unread') }}</button>
     </div>
-    <p v-if="loading && !isDemoMode" class="loading">載入中...</p>
+    <p v-if="loading && !isDemoMode" class="loading">{{ t('notification.loading') }}</p>
+    <p v-else-if="error" class="loading">{{ t('notification.loadFailed') }}</p>
     <ul v-else>
-      <li v-for="n in displayList" :key="n.id">
-        <p class="title">{{ n.title }}</p>
-        <p class="content">{{ n.content }}</p>
-        <p class="time">{{ new Date(n.createdAt).toLocaleString() }}</p>
+      <li v-for="n in displayList" :key="n.id" class="clickable" @click="openNotification(n)">
+        <NotificationItem :notification="n" />
       </li>
+      <li v-if="displayList.length === 0" class="loading">{{ t('notification.empty') }}</li>
     </ul>
   </div>
 </template>
@@ -96,4 +126,6 @@ li { padding: 10px 12px; border-bottom: 1px solid #f1f1f1; }
 .content { color: #4b5563; }
 .time { color: #9ca3af; font-size: 12px; margin-top: 4px; }
 .loading { padding: 10px 12px; color: #4b5563; }
+.clickable { cursor: pointer; }
+.clickable:hover { background: #f9fafb; }
 </style>

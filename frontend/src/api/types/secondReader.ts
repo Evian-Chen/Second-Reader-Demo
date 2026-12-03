@@ -206,13 +206,12 @@ export interface OrderDto {
   createdAt: string
 }
 
+/** 通知只帶類型與參數；文案與連結由前端依語系組出（見 utils/notifications.ts） */
 export interface NotificationDto {
   id: string
-  title: string
-  content: string
-  receiverAccountId: string
   actorAccountId: string
   notificationType: string
+  params?: Record<string, unknown>
   createdAt: string
   readAt?: string | null
   unRead: boolean

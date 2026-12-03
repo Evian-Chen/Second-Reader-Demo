@@ -58,8 +58,22 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<NotificationDto>> GetNotificationById([FromRoute] Guid id)
         {
-            // 取得特定一筆通知，並且將其改成已讀 
+            // 只讀取，不改變已讀狀態（標記已讀請呼叫 POST {id}/read）
             var notification = await _notiRepo.GetNotificationByIdAsync(user, id)
+                ?? throw new NotFoundException(ErrorCodes.NotificationNotFound, "Notification not found.");
+            return Ok(notification);
+        }
+
+        /// <summary>
+        /// 將單筆通知標記為已讀（冪等）
+        /// </summary>
+        [HttpPost("{id:guid}/read")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<NotificationDto>> MarkRead([FromRoute] Guid id)
+        {
+            var notification = await _notiRepo.MarkReadAsync(user, id)
                 ?? throw new NotFoundException(ErrorCodes.NotificationNotFound, "Notification not found.");
             return Ok(notification);
         }

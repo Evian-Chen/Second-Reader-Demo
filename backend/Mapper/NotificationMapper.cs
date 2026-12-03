@@ -1,9 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using backend.Dto.Notification;
 using backend.Model;
+using Newtonsoft.Json.Linq;
 
 namespace backend.Mapper
 {
@@ -11,14 +8,16 @@ namespace backend.Mapper
     {
         public static NotificationDto ToDtoFromModel(this Notification notification)
         {
+            JObject p;
+            try { p = JObject.Parse(string.IsNullOrWhiteSpace(notification.ParamsJson) ? "{}" : notification.ParamsJson); }
+            catch (Newtonsoft.Json.JsonException) { p = new JObject(); }
+
             return new NotificationDto
             {
                 Id = notification.Id,
-                Title = notification.Title,
-                Content = notification.Content,
-                ReceiverAccountId = notification.ReceiverAccountId,
-                ActorAccountId = notification.ActorAccountId,
                 NotificationType = notification.NotificationType,
+                ActorAccountId = notification.ActorAccountId,
+                Params = p,
                 CreatedAt = notification.CreatedAt,
                 ReadAt = notification.ReadAt,
                 UnRead = notification.UnRead

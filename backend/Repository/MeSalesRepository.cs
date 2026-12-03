@@ -49,7 +49,7 @@ namespace backend.Repository
                 var (a, b) = ContactGrant.Order(user.Id, item.Order.BuyerId);
                 await _context.Database.ExecuteSqlInterpolatedAsync(
                     $@"INSERT INTO ""ContactGrant"" (""UserAId"", ""UserBId"", ""CreatedAt"") VALUES ({a}, {b}, {DateTime.UtcNow}) ON CONFLICT DO NOTHING");
-                await _notiRepo.CreateOrderAcceptedAsync(item.Order.Buyer!, item.UserBookId);
+                await _notiRepo.CreateOrderAcceptedAsync(item.Order.Buyer!, item.UserBookId, item.Id);
                 await _context.SaveChangesAsync();
                 return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
             });
@@ -67,7 +67,7 @@ namespace backend.Repository
             return await _context.RunInTransactionAsync(async () =>
             {
                 await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Accepted, OrderItemStatus.SellerSent);
-                await _notiRepo.CompleteOrderItemFromSellerAsync(item.Order.Buyer!, item.UserBookId);  // 通知買家
+                await _notiRepo.CompleteOrderItemFromSellerAsync(item.Order.Buyer!, item.UserBookId, item.Id);  // 通知買家
                 await _waitRepo.RemoveWaitlistAsync(item.UserBookId);  // 通知等待這本書的使用者，取消排隊
                 await _context.SaveChangesAsync();
                 return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
@@ -107,7 +107,7 @@ namespace backend.Repository
                 await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Pending, OrderItemStatus.Rejected);
                 await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.WaitForConfirmation, UserBookStatus.Listed);
                 await _context.RefreshOrderStatusAsync(item.OrderId);  // 全部項目都被拒絕 → 訂單 Canceled
-                await _notiRepo.CreateOrderRejectedAsync(item.Order.Buyer!, item.UserBookId);
+                await _notiRepo.CreateOrderRejectedAsync(item.Order.Buyer!, item.UserBookId, item.Id);
 
                 // 書回到架上，如果有人排隊就遞補（會加入目前的交易）
                 await _waitRepo.ProcessNextInWaitlistAsync(user, item.UserBook!.AppUser!, item.UserBookId);

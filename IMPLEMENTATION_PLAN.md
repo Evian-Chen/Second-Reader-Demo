@@ -269,28 +269,38 @@
 
 ---
 
-## Phase 8：通知重構與多語系
+## Phase 8：通知重構與多語系（分兩段：8A 通知 ✅ 程式完成、8B 全站多語系 待做）
+
+### 8A：通知重構（已完成，尚未對真實資料庫跑過）
 
 **後端**
-- [ ] 通知建立改為 `Notify(type, receiver, actor, params)`，不再組中文字串；刪除 `Util.Literals` 中文標題常數。
-- [ ] `NotificationDto` 回傳 `type`、`params`、`createdAt`、`unRead`；前端用 `type` 對應翻譯與導向連結。
-- [ ] 補齊通知與連結所需參數：訂單項目通知帶 `orderItemId`（賣家通知可直接導向 `/sales`）、貼文留言通知帶 `postId` / `commentId`。
-- [ ] **補完通知情境**（目前測試還沒做，內容可能不完整，逐一核對）：
-  - 買家結帳（買家：訂單成立；賣家：每本書各一則含 `orderItemId`）
-  - 賣家接受 / 拒絕 / 出貨；買家確認收貨（賣家也要收到）
-  - 排隊遞補成功 / 排隊取消 / 購物車逾期
-  - 賣家下架、刪除書籍時通知購物車持有人與排隊者
-  - 貼文新留言、回覆留言、（新）貼文被按讚（可選）、（新）被追蹤（可選）
-  - 歡迎訊息（目前在建立使用者「之前」呼叫，需確認順序與資料一致性）
-- [ ] 通知標記已讀 API 整理（單筆已讀 `POST`、全部已讀 `POST`、不要因 `GET` 單筆就改資料？由你決定：預設單筆 GET 不改資料，另提供 `POST /{id}/read`）。
+- [x] 通知只存「類型 + 參數」：`Notification` 移除 `Title`、`Content`，新增 `ParamsJson`（jsonb，camelCase 鍵）；`Util.Literals`（中文標題常數）已刪除。各類型的參數寫在 `MeNotificationRepository` 類別註解（例如 `OrderRequest`：`orderItemId`、`userBookId`、`bookTitle`、`buyerAccountId`）。
+- [x] `NotificationDto`：`id`、`notificationType`、`actorAccountId`、`params`、`createdAt`、`readAt`、`unRead`（不再回 `title`、`content`、`receiverAccountId`）。`actorAccountId` 為真正的觸發者（買家 / 賣家 / 留言者），系統通知為 `System`。
+- [x] 訂單項目通知帶 `orderItemId`（賣家被下單、買家確認收貨、賣家接受 / 拒絕 / 出貨）；留言通知帶 `postId` / `commentId`（回覆通知另帶 `rootCommentId`）。
+- [x] 已讀：`GET /api/me/notification/{id}` **不再**改資料；新增 `POST /api/me/notification/{id}/read`（冪等，已讀的不會改寫 `ReadAt`）；`read-all` 改為單一條件式 UPDATE。通知列表上限 200 筆、排序穩定。
+- [x] 通知情境核對：結帳（買家 1 則、賣家每本書 1 則）、賣家接受 / 拒絕 / 出貨、買家確認收貨（賣家收到）、排隊遞補 / 排隊取消 / 購物車逾期、貼文新留言、回覆留言、歡迎訊息（與建立使用者同一次 `SaveChanges`，第一次改 AccountId 時 `MeRepository` 會一併轉移通知的收件人）。
+- [x] 賣家下架 / 刪書時通知購物車持有人與排隊者：**不需要新增**——賣家只能下架 `Drafted` / `Listed` / `Delisted` 的書，被預約（在購物車裡）的書直接禁止下架；`Listed` 的書沒有排隊者，仍保留的 `RemoveWaitlistAsync` 會通知殘留的排隊者。
+- [x] 後端回應中沒有自然語言：已檢查所有例外 / 回應字串皆為英文訊息 + 錯誤碼，中文只剩程式註解。
+- [ ] 選做未做：貼文被按讚通知、被追蹤通知（要新增 `NotificationType` 值，加在列舉最後以免影響既有資料）。
+
+**前端**
+- [x] 安裝 `vue-i18n`（v11），`src/i18n/`（`zh-TW`、`en` 語系檔，目前只含通知文案；語言依 `localStorage` → 瀏覽器語言 → 預設 zh-TW）；`setLocale()` 已寫好，**語言切換 UI 留 8B**。
+- [x] `utils/notifications.ts`：`type → 翻譯 key / 插值參數 / 導向連結` 對照表（訂單類 → `/orders`、賣家類 → `/sales`、遞補 → `/cart`、取消 / 逾期 → 書籍頁、留言 → 貼文頁、歡迎訊息不導向）；未知類型用通用文案，不會壞掉。
+- [x] `NotificationItem` 共用元件；通知下拉面板與通知頁都改用它，點通知 → 標記已讀（本地先更新、失敗還原）→ 導向；空狀態、錯誤狀態。
+- [x] Demo 模式通知改為新格式（用真實的類型名稱）。
+- [x] 測試：`backend.Tests` 新增通知 DTO 參數解析（共 30 個）；vitest 新增語系 key 完整性（兩份語系 key 必須一致、每個通知類型兩種語言都有文案）。
+
+**⚠️ Migration（併入最後一起跑，**與 Phase 7B 的 `ContactGrant` 同一個**）**
+- `Notification`：**刪除** `Title`、`Content` 欄位（舊通知的文字會遺失，已確認）、**新增** `ParamsJson`（jsonb，預設 `'{}'`；舊通知會變成沒有參數的空物件，前端會顯示類型對應的通用文案，但缺少書名等細節）。
+- 在 migration 套用前，後端與資料庫結構不一致：**所有會寫通知的流程（結帳、接受、拒絕、出貨、收貨、留言、建立新使用者）都會失敗**。請先套用 migration 再測。
+
+### 8B：全站多語系（待做）
 
 **前端 i18n**
-- [ ] 導入 `vue-i18n`，`zh-TW`、`en` 兩份語系檔；語言切換 UI（導覽列），選擇存 `localStorage`，預設依瀏覽器語言。
-- [ ] 把各 View / Component 內寫死的中文文案抽到語系檔（逐頁清單：Login、Navbar、Books、BookDetail、Posts、PostDetail、Cart、Orders、Sales、Notifications、Me*、各 Modal）。
-- [ ] 後端錯誤碼 → 翻譯文字（共用 `errorMessage(code)` 工具）；日期/金額格式依 locale。
-- [ ] 通知文案（12+ 種）翻譯與 `type → 連結` 對應表。
-- [ ] 後端回應中不再含需要翻譯的自然語言（`NotFound("...中文...")` 一律改錯誤碼）。
-- [ ] 語系檔 key 完整性檢查（vitest：兩份語系 key 必須一致）。
+- [ ] 語言切換 UI（導覽列），使用 `setLocale()`；日期 / 金額格式依 locale。
+- [ ] 把各 View / Component 內寫死的中文文案抽到語系檔（逐頁清單：Login、Navbar、Books、BookDetail、Posts、PostDetail、Cart、Orders、Sales、Me*、Search、各 Modal）。
+- [ ] 後端錯誤碼 → 翻譯文字（共用 `errorMessage(code)` 工具）。
+- [ ] 其餘語系檔 key 完整性已有 vitest 守著，新增文案時兩份語系都要補。
 
 ---
 

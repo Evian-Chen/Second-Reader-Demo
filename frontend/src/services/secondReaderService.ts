@@ -192,6 +192,10 @@ export const secondReaderService = {
     return api.get<NotificationDto[]>('/api/me/notification', { params: { unReadOnly } })
   },
 
+  markNotificationRead(id: string) {
+    return api.post<NotificationDto>(`/api/me/notification/${id}/read`)
+  },
+
   readAllNotifications() {
     return api.post('/api/me/notification/read-all')
   },
