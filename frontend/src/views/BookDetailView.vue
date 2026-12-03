@@ -65,14 +65,16 @@ const canAddToCart = computed(() => {
   return true
 })
 
+// 只有書被別人預約（Reserved / WaitForConfirmation）時才能加入排隊；沒人預約（Listed）就直接加入購物車。
+// 已經在排隊的人隨時可以取消排隊。
 const canUseQueue = computed(() => {
   if (!detail.value || !canAct.value || isOwner.value) return false
-  if (detail.value.userBookStatus !== 'Listed') return false
   if (inMyCart.value) return false
-  return true
+  if (imInQueue.value) return true
+  return ['Reserved', 'WaitForConfirmation'].includes(detail.value.userBookStatus)
 })
 
-const queueButtonLabel = computed(() => (imInQueue.value ? '取消排隊' : `加入排隊${waitingCount ? `（${waitingCount}）` : ''}`))
+const queueButtonLabel = computed(() => (imInQueue.value ? '取消排隊' : `加入排隊${waitingCount.value ? `（${waitingCount.value}）` : ''}`))
 
 function conditionLabel(code: string) {
   return conditionLabels[code] ?? code
@@ -357,7 +359,7 @@ watch(userBookId, () => {
               type="button"
               class="btn primary wide"
               :disabled="!canUseQueue || actionBusy"
-              :title="!canAct ? '請先登入' : inMyCart ? '已在購物車' : ''"
+              :title="!canAct ? '請先登入' : inMyCart ? '已在購物車' : !canUseQueue ? '此書目前沒人預約，請直接加入購物車' : ''"
               @click="onToggleQueue"
             >
               {{ queueButtonLabel }}

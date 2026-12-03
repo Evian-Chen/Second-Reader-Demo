@@ -2,9 +2,9 @@ using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Security.Permissions;
 using System.Threading.Tasks;
 using backend.Data;
+using backend.Domain.StateMachines;
 using backend.Dto.Order;
 using backend.Enums;
 using backend.Interface;
@@ -26,63 +26,55 @@ namespace backend.Repository
             _waitRepo = waitRepo;
         }
 
+        /// <summary>賣家自己的訂單項目（含書、買家、所屬訂單）；不是自己的一律當作不存在。</summary>
+        private Task<OrderItem?> LoadOwnSaleItemAsync(AppUser seller, Guid id) =>
+            _context.OrderItems
+                .Include(o => o.UserBook).ThenInclude(ub => ub!.AppUser)
+                .Include(o => o.Order).ThenInclude(o => o!.Buyer)
+                .FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == seller.AccountId);
+
         public async Task<OrderItemDto?> AcceptSaleItemByIdAsync(AppUser user, Guid id)
         {
-            // 賣家接受買家的訂單 => 更改orderItem狀態、userbook狀態、發送站內通知
-            var item = await _context.OrderItems.Include(o => o.UserBook).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == user.AccountId);
+            // 賣家接受買家的訂單 => 更改 orderItem 狀態、userbook 狀態、發送站內通知
+            var item = await LoadOwnSaleItemAsync(user, id);
             if (item == null) return null;
-            if (item.OrderItemStatus != OrderItemStatus.Pending) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Order item is not pending.");
+            OrderStateMachine.EnsureOpen(item.Order!.OrderStatus);
+            OrderItemStateMachine.Instance.EnsureTransition(item.OrderItemStatus, OrderItemStatus.Accepted);
 
-            using var tx = await _context.Database.BeginTransactionAsync();
-
-            try
+            // TODO(Phase 7B): 同一個交易內寫入 ContactGrant（買賣雙方互相公開聯絡方式），需要新的 migration。
+            return await _context.RunInTransactionAsync(async () =>
             {
-                item.OrderItemStatus = OrderItemStatus.Accepted;
-                item.UserBook!.UserBookStatus = UserBookStatus.InProgress;
-                var buyer = item.Order!.Buyer;
-                await _notiRepo.CreateOrderAcceptedAsync(buyer!, item.UserBookId);
+                await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Pending, OrderItemStatus.Accepted);
+                await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.WaitForConfirmation, UserBookStatus.InProgress);
+                await _notiRepo.CreateOrderAcceptedAsync(item.Order.Buyer!, item.UserBookId);
                 await _context.SaveChangesAsync();
-
-                await tx.CommitAsync();
-                return item.ToOrderItemDtoFromOrderItem();
-            }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+                return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
+            });
         }
 
         public async Task<OrderItemDto?> CompleteSaleItemByIdAsync(AppUser user, Guid id)
         {
-            // 賣家的功能，發送站內通知、更改排隊狀態
-            var item = await _context.OrderItems.Include(o => o.UserBook).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == user.AccountId);
+            // 賣家確認出貨 => 通知買家、取消這本書的排隊
+            var item = await LoadOwnSaleItemAsync(user, id);
             if (item == null) return null;
+            OrderStateMachine.EnsureOpen(item.Order!.OrderStatus);
+            if (item.OrderItemStatus != OrderItemStatus.Accepted)
+                throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should accept the order item first.");
 
-            using var tx = await _context.Database.BeginTransactionAsync();
-
-            try
+            return await _context.RunInTransactionAsync(async () =>
             {
-                if (item.OrderItemStatus != OrderItemStatus.Accepted) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should accept the order item first.");
-                item.OrderItemStatus = OrderItemStatus.SellerSent;  // 賣家確認寄出書本
-                var buyer = item.Order!.Buyer;
-                await _notiRepo.CompleteOrderItemFromSellerAsync(buyer!, item.UserBookId);  // 發送訊息給買家，已成功訂購
-                await _waitRepo.RemoveWaitlistAsync(item.UserBookId);  // 發送訊息給等待這本書的使用者，取消排隊
+                await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Accepted, OrderItemStatus.SellerSent);
+                await _notiRepo.CompleteOrderItemFromSellerAsync(item.Order.Buyer!, item.UserBookId);  // 通知買家
+                await _waitRepo.RemoveWaitlistAsync(item.UserBookId);  // 通知等待這本書的使用者，取消排隊
                 await _context.SaveChangesAsync();
-                await tx.CommitAsync();
-                return item.ToOrderItemDtoFromOrderItem();
-            }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+                return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
+            });
         }
 
         public async Task<OrderItemDto?> GetSaleItemByIdAsync(AppUser user, Guid id)
         {
             // return 特定一筆訂購書的資訊，做為顯示用
-            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub.AppUser).FirstOrDefaultAsync(i => i.Id == id && i.SellerAccountIdSnapshot == user.AccountId);
+            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).FirstOrDefaultAsync(i => i.Id == id && i.SellerAccountIdSnapshot == user.AccountId);
             if (item == null) return null;
             return item.ToOrderItemDtoFromOrderItem();
         }
@@ -90,7 +82,7 @@ namespace backend.Repository
         public async Task<List<OrderItemDto>?> GetSaleItemsByStatusAsync(AppUser user, OrderItemStatus? status)
         {
             // 賣家查看別人訂購自己的書訂單，status 篩選狀態
-            var items = _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub.AppUser).Where(oi => oi.SellerAccountIdSnapshot == user.AccountId).AsQueryable();
+            var items = _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Where(oi => oi.SellerAccountIdSnapshot == user.AccountId).AsQueryable();
             if (status != null && Enum.IsDefined(typeof(OrderItemStatus), status))
             {
                 items = items.Where(i => i.OrderItemStatus == status);
@@ -101,31 +93,25 @@ namespace backend.Repository
 
         public async Task<OrderItemDto?> RejectSaleItemByIdAsync(AppUser user, Guid id)
         {
-            // 更改orderItem狀態、userbook狀態、發送站內通知、更改排隊狀態
-            var item = await _context.OrderItems.Include(o => o.UserBook).ThenInclude(oi => oi.AppUser).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == user.AccountId);
+            // 更改 orderItem 狀態、userbook 狀態、發送站內通知、更新訂單狀態、遞補排隊的人
+            var item = await LoadOwnSaleItemAsync(user, id);
             if (item == null) return null;
+            OrderStateMachine.EnsureOpen(item.Order!.OrderStatus);
+            OrderItemStateMachine.Instance.EnsureTransition(item.OrderItemStatus, OrderItemStatus.Rejected);
 
-            using var tx = await _context.Database.BeginTransactionAsync();
-
-            try
+            return await _context.RunInTransactionAsync(async () =>
             {
-                item.OrderItemStatus = OrderItemStatus.Rejected;
-                item.UserBook!.UserBookStatus = UserBookStatus.Listed;
-                var buyer = item.Order!.Buyer;
-                await _notiRepo.CreateOrderRejectedAsync(buyer!, item.UserBookId);
+                await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Pending, OrderItemStatus.Rejected);
+                await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.WaitForConfirmation, UserBookStatus.Listed);
+                await _context.RefreshOrderStatusAsync(item.OrderId);  // 全部項目都被拒絕 → 訂單 Canceled
+                await _notiRepo.CreateOrderRejectedAsync(item.Order.Buyer!, item.UserBookId);
 
-                // 更改排隊狀態
-                await _waitRepo.ProcessNextInWaitlistAsync(user, item.UserBook.AppUser!, item.UserBookId);
+                // 書回到架上，如果有人排隊就遞補（會加入目前的交易）
+                await _waitRepo.ProcessNextInWaitlistAsync(user, item.UserBook!.AppUser!, item.UserBookId);
 
                 await _context.SaveChangesAsync();
-                await tx.CommitAsync();
-                return item.ToOrderItemDtoFromOrderItem();
-            }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+                return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
+            });
         }
     }
 }

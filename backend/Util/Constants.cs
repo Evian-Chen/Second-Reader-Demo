@@ -5,12 +5,6 @@ using System.Threading.Tasks;
 
 namespace backend.Util
 {
-    public static class Constants
-    {
-        /// <summary>購物車保留時間（秒）：24 小時。Phase 6 會改為設定檔 CartOptions。</summary>
-        public const int ExpiredTime = 24 * 60 * 60;
-    }
-
     public static class Literals
     {
         public const string OrderCreatedTitle = "您的訂單已確認！";

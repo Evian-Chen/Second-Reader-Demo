@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using backend.Data;
+using backend.Domain.StateMachines;
 using backend.Dto.Book;
 using backend.Dto.UserBook;
 using backend.Enums;
@@ -25,8 +26,7 @@ namespace backend.Repository
         }
 
         // 賣家可自行編輯 / 下架的狀態；其他狀態（已被預約、等待確認、交易中、已完成）屬於交易流程，不可直接修改。
-        private static readonly UserBookStatus[] SellerEditableStatuses =
-            [UserBookStatus.Drafted, UserBookStatus.Listed, UserBookStatus.Delisted];
+        private static readonly UserBookStatus[] SellerEditableStatuses = UserBookStateMachine.SellerControlledStatuses;
 
         private static void EnsureOwner(UserBook userBook, AppUser user)
         {
@@ -53,6 +53,7 @@ namespace backend.Repository
             }
             else
             {
+                UserBookStateMachine.Instance.EnsureTransition(book.UserBookStatus, UserBookStatus.Delisted);
                 book.UserBookStatus = UserBookStatus.Delisted;  // 下架書籍
                 book.UpdatedAt = DateTime.UtcNow;
             }
@@ -76,6 +77,8 @@ namespace backend.Repository
             // 賣家只能在 草稿 / 上架 / 下架 之間切換，其餘狀態由購物車與訂單流程決定
             if (!SellerEditableStatuses.Contains(updateUserBookDto.UserBookStatus))
                 throw new ConflictException(ErrorCodes.BookStatusTransitionNotAllowed, "Status can only be set to Drafted, Listed or Delisted.");
+
+            UserBookStateMachine.Instance.EnsureTransition(userBook.UserBookStatus, updateUserBookDto.UserBookStatus);
 
             var wasListed = userBook.UserBookStatus == UserBookStatus.Listed;
             userBook.BookCondition = updateUserBookDto.bookCondition;

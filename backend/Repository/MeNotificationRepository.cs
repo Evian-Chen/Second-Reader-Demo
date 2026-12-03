@@ -44,7 +44,7 @@ namespace backend.Repository
         public async Task<NotificationDto> CreateCartItemExpiredAsync(AppUser user, Guid? userBookId)
         {
             var book = await _context.UserBooks.Include(b => b.Book).Include(b => b.AppUser).FirstOrDefaultAsync(b => b.Id == userBookId);
-            var content = $"您放在購物車的書《{book!.Book!.Title}》逾期未結帳，已遞補給下一位排隊的使用者。";
+            var content = $"您放在購物車的書《{book!.Book!.Title}》逾期未結帳，已自動釋出。";
 
             var notification = new Notification
             {
@@ -171,7 +171,7 @@ namespace backend.Repository
             {
                 Title = Util.Literals.WaitlistCanceled,
                 Content = content,
-                ReceiverAccountId = book.AppUser!.AccountId,
+                ReceiverAccountId = user.AccountId,  // 通知被取消排隊的人（不是賣家）
                 ActorAccountId = Util.Accounts.System,
                 NotificationType = NotificationType.WaitlistCanceled
             };

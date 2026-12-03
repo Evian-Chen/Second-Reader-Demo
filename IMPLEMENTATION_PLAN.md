@@ -122,23 +122,39 @@
 > - **前端**：`VITE_AUTH_MODE=clerk`（預設）使用 Clerk 的 `<SignIn />`（Google 登入在 Clerk Dashboard 開啟）；`VITE_AUTH_MODE=dev` 為本機貼 token 假登入（`.env.development` 目前預設 dev，且 `VITE_DEMO_MODE=false`、API 指向 `http://localhost:5078`）。第一次登入沒有個人資料時會自動跳出設定視窗（可選擇是否更改帳號）；401 會自動登出並回登入頁。
 > - 資料庫裡有一個測試帳號 `newbie_01`（驗證首次設定流程時建立），可忽略或手動刪除。
 
+**待辦：Clerk 實際登入驗證（之後再測）**
+- [ ] 用 `Auth__UseDevFakeAuth=false` 啟動後端、`VITE_AUTH_MODE=clerk` 啟動前端，真實登入一次，確認後端收到 token（`sub`、`email` claim）、`UserProvisioningMiddleware` 正確建立使用者、`azp` 檢查通過、首次個人資料設定流程可用。
+- 前置條件：Clerk Dashboard 已完成 publishable key、session token 加 `email` claim、啟用 Google；`Clerk:Issuer` 與 Frontend API URL 一致；本機需 .NET 10 SDK（已安裝）且網路可連 Neon 的 5432 埠（2026-12-03 測試時 5432 逾時，可能被目前網路 / VPN 擋住）。
+
 ---
 
 ## Phase 5：狀態機與並發控制
 
 **5-1 狀態機**
-- [ ] 把 `UserBookStatus` / `OrderItemStatus` / `OrderStatus` / `WaitlistStatus` 的合法轉換集中到 `Domain/StateMachines`（純函式，易於 unit test），所有 Repository 透過它轉換並在非法轉換時丟 `ConflictException`。
-- [ ] 賣家「接受」時同交易寫入 `ContactGrant`（見 Phase 7B 聯絡方式規則）。
-- [ ] 補缺漏檢查：`Reject` 需驗證 `Pending`；`Accept` / `Complete` 驗證；買家確認收貨驗證；已取消訂單不可再操作。
+- [x] 把 `UserBookStatus` / `OrderItemStatus` / `OrderStatus` / `WaitlistStatus` 的合法轉換集中到 `Domain/StateMachines`（純函式，易於 unit test），所有 Repository 透過它轉換並在非法轉換時丟 `ConflictException`。
+- [ ] **（移到 Phase 7B 一起做，需要新 migration）** 賣家「接受」時同交易寫入 `ContactGrant`（見 Phase 7B 聯絡方式規則）。`MeSalesRepository.AcceptSaleItemByIdAsync` 已留 `TODO(Phase 7B)`。
+- [x] 補缺漏檢查：`Reject` 需驗證 `Pending`；`Accept` / `Complete` 驗證；買家確認收貨驗證；已結束（完成 / 取消）的訂單不可再操作。
 
 **5-2 並發（條件式 UPDATE + `UserBook` 並發權杖）**
-- [ ] 加入購物車：改為 `UPDATE UserBook SET Status=Reserved WHERE Id=@id AND Status=Listed`（`ExecuteUpdateAsync`），受影響筆數 0 → `ConflictException`；`CartItem.UserBookId` 唯一索引為最後防線，捕捉唯一衝突轉 409。
-- [ ] 結帳：整個流程放在單一交易；對每個 CartItem 用條件式更新 `Reserved → WaitForConfirmation`，任何一筆失敗整筆回滾；結帳時重新驗證價格、付款/收貨方式、`ExpiredAt`；缺少 `BookMethodsPair` key 回 400。
-- [ ] 排隊遞補（賣家拒絕、買家移除、過期）：同一個「釋放並遞補」方法（見 Phase 6），在交易內條件式更新，只會有一個遞補者成功。
-- [ ] `UserBook` 的 xmin 並發權杖：處理 `DbUpdateConcurrencyException` → 409，必要時有限次重試（讀取類操作除外）。
-- [ ] 建立使用者首次並發（`ClerkUserId` 唯一索引，已在 Phase 3）。
-- [ ] 按讚新增/取消的並發由 `PostLike` 複合主鍵保證冪等。
-- [ ] **unit test 的限制**：真正的並發競爭無法用 InMemory/SQLite 可靠重現，會以「條件式更新影響筆數為 0 時回 409」的邏輯測試涵蓋；真並發驗證靠手動壓測腳本（可選）。
+- [x] 加入購物車：改為條件式 `UPDATE UserBook SET Status=Reserved WHERE Id=@id AND Status=Listed`（`ExecuteUpdateAsync`），受影響筆數 0 → `ConflictException`；`CartItem.UserBookId` 唯一索引為最後防線，捕捉唯一衝突轉 409。
+- [x] 結帳：整個流程放在單一交易；對每個 CartItem 用條件式更新 `Reserved → WaitForConfirmation`，任何一筆失敗整筆回滾；結帳時重新驗證 `ExpiredAt`、書仍為 `Reserved`、付款/收貨方式；缺少 `BookMethodsPair` key 回 400。（價格由伺服器在結帳當下取快照，客戶端不送價格，所以沒有「價格不符」情境。）
+- [x] 排隊遞補（賣家拒絕、買家移除、清空購物車）：集中在 `IMeCartRepository.PromoteNextWaiterAsync`，在交易內條件式更新，只會有一個遞補者成功（Phase 6 的 `ReleaseOrPromoteAsync` 以它為基礎，加入「無人排隊 → 回 Listed」與過期處理）。
+- [x] `UserBook` 的 xmin 並發權杖：`DbUpdateConcurrencyException` → 409（`ApiExceptionMiddleware` 已處理）；賣家編輯書籍時若同時被加入購物車會得到 409。有限次重試未做（目前直接回 409 讓前端重試）。
+- [x] 建立使用者首次並發（`ClerkUserId` 唯一索引，已在 Phase 3）。
+- [ ] 按讚新增/取消的並發由 `PostLike` 複合主鍵保證冪等（Phase 7 一起做）。
+- [x] **unit test 的限制**：真正的並發競爭無法用 InMemory/SQLite 可靠重現；狀態機本身已有 unit test（`backend.Tests`），「條件式更新影響筆數為 0 時回 409」的資料層測試留到 Phase 9。
+
+---
+
+> Phase 5 程式完成（後端 `dotnet build` 通過、`backend.Tests` 23 個狀態機測試通過；**尚未對真實資料庫跑過**——測試當下連不上 Neon 的 5432 埠，條件式更新、交易與 `INSERT ... ON CONFLICT` 的實際行為需要在能連線時驗證）。實作補充：
+> - 狀態機在 `backend/Domain/StateMachines/`（`StateMachineBase` + 4 個狀態機）；同狀態轉換視為 no-op 合法。資料庫端的條件式轉換與交易輔助在 `backend/Data/StateTransitions.cs`（`TransitionUserBookAsync`、`TransitionOrderItemAsync`、`RefreshOrderStatusAsync`、`RunInTransactionAsync`）。
+> - **訂單狀態改為由項目推導**：所有項目都結束且至少一個完成 → `Completed`；全部被拒絕 → `Canceled`；否則 `PendingSellerConfirm`。原本買家確認收貨時 `Order.OrderItems` 沒載入，導致訂單會被誤標成 `Completed`，拒絕時也從不會變 `Canceled`，都已修正。混合「部分完成、部分被拒絕」視為 `Completed`。
+> - **巢狀交易修正**：賣家拒絕且有人排隊時，原本會在交易內再開一個交易（Npgsql 不支援）而 500；現在 `RunInTransactionAsync` 偵測到已有交易就直接加入。
+> - 購物車：`GetOrCreateCartAsync` 用 `INSERT ... ON CONFLICT DO NOTHING` 建立購物車；加入購物車先檢查是否已在自己的購物車（冪等），再檢查狀態；`DeleteAllCartAsync` 原本回傳 DTO 會因 `Book` 沒載入而出錯，已修正。
+> - 排隊：`AddOrRemoveWaitlistAsync` 加入時捕捉 `(UserBookId, WaiterId)` 唯一衝突轉 409；取消排隊只允許 `Waiting → Canceled`（已取消則冪等、已遞補到購物車則 409 `WAITLIST_INVALID_STATUS`）；`RemoveWaitlistAsync` 只處理仍在 `Waiting` 的人，不再對已取消 / 已遞補的人重複通知。
+> - 順手修正：書被下架時「排隊已取消」通知原本寄給**賣家**，現在寄給被取消排隊的人。
+> - 新增錯誤碼：`ORDER_INVALID_STATUS`、`BOOK_STATUS_CHANGED`、`WAITLIST_INVALID_STATUS`。
+> - **排隊規則（已與你確認並修正）**：只有書被別人預約（`Reserved` / `WaitForConfirmation`）時才能排隊；`Listed` 沒人預約時排隊回 409 `WAITLIST_BOOK_AVAILABLE`（應直接加入購物車）；草稿 / 下架 / 交易中 / 已完成回 409 `WAITLIST_BOOK_NOT_LISTED`。已在排隊的人隨時可取消。前端 `BookDetailView` 的排隊按鈕條件同步調整，並修掉排隊人數標籤永遠顯示的小錯誤（少了 `.value`）。
 
 ---
 
@@ -146,16 +162,26 @@
 
 目前問題 → 修正：
 
-1. 沒有排隊者時直接 `continue` → 過期項目**永遠不釋放**。 ➜ 無排隊者：移除 CartItem、`UserBook` 改回 `Listed`、通知原買家「已逾期」。
-2. `continue` 跳過 `SaveChanges/Commit`，且整批一個交易，單筆失敗拖累全部。 ➜ **每個過期項目各自一個交易**，失敗只記 log 並跳過。
-3. 通知順序與 `AddItemToCart` 在同一個 DbContext 內互相依賴，易出錯。 ➜ 抽出共用的 `ReleaseOrPromoteAsync(userBookId)`，被 worker、購物車移除、清空購物車、賣家拒絕共用，行為一致。
-4. 取下一位排隊者時需過濾 `Waiting`（`DeleteAllCartAsync` 也漏了），並按 `CreatedAt` 排序。
-5. 遞補者獲得**新的 24 小時**期限；若遞補者也過期，繼續往下遞補；沒有人時回到 `Listed`。
-6. `ExpiredTime` 常數（錯用「秒」）改為 `CartOptions.ReservationDuration`（設定檔，預設 24 小時）。
-7. 過期且被遞補的原買家，其排隊紀錄（如果他是排隊來的）標記為 `Canceled` 並不得立即重新排隊（規則由你決定，預設允許）。
-8. `PeriodicTimer` 需 `using` 釋放；執行間隔改為設定值（預設 10 分鐘，可調）。
-9. 用注入的 `TimeProvider` 取時間，便於 unit test。
-10. 加 `Cart:EnableExpiryWorker` 開關（預設關），完成測試後再開。
+1. [x] 沒有排隊者時直接 `continue` → 過期項目**永遠不釋放**。 ➜ 無排隊者：移除 CartItem、`UserBook` 改回 `Listed`、通知原買家「已逾期」。
+2. [x] `continue` 跳過 `SaveChanges/Commit`，且整批一個交易，單筆失敗拖累全部。 ➜ **每個過期項目各自一個交易**，失敗只記 log 並跳過。
+3. [x] 通知順序與 `AddItemToCart` 在同一個 DbContext 內互相依賴，易出錯。 ➜ 抽出共用的 `ReleaseOrPromoteAsync(userBookId)`，被 worker、購物車移除、清空購物車、賣家拒絕共用，行為一致。
+4. [x] 取下一位排隊者時需過濾 `Waiting`（`DeleteAllCartAsync` 也漏了），並按 `CreatedAt` 排序。
+5. [x] 遞補者獲得**新的 24 小時**期限；若遞補者也過期，繼續往下遞補；沒有人時回到 `Listed`。
+6. [x] `ExpiredTime` 常數（錯用「秒」）改為 `CartOptions.ReservationDuration`（設定檔，預設 24 小時）。
+7. [x] 過期且被遞補的原買家，其排隊紀錄（如果他是排隊來的）標記為 `Canceled`，**可以立即重新排隊**（已與你確認）。
+8. [x] `PeriodicTimer` 需 `using` 釋放；執行間隔改為設定值（預設 10 分鐘，可調）。
+9. [x] 用注入的 `TimeProvider` 取時間，便於 unit test。
+10. [x] 加 `Cart:EnableExpiryWorker` 開關（預設關），完成測試後再開。
+
+---
+
+> Phase 6 程式完成（後端 `dotnet build` 通過、`backend.Tests` 共 26 個測試通過；**worker 與各流程尚未對真實資料庫跑過**，且 worker 預設關閉）。實作補充：
+> - 設定在 `appsettings.json` 的 `Cart` 區段（`CartOptions`）：`ReservationDuration`（`"1.00:00:00"`＝1 天；注意 `"24:00:00"` 會被解析成 24 **天**）、`ExpiryCheckInterval`、`EnableExpiryWorker`、`ExpiryBatchSize`（每輪最多處理筆數，預設 200）。
+> - `ICartExpiryService` / `CartExpiryService.ProcessExpiredAsync` 負責實際邏輯（每筆逾期項目：交易內重新確認仍逾期且書仍是 `Reserved` → `ReleaseOrPromoteAsync` → 通知原買家）；`CartReservationCleanUpWorker` 只負責定時呼叫，且只有 `EnableExpiryWorker=true` 才會註冊。要開啟請設 `Cart__EnableExpiryWorker=true`。
+> - `IMeCartRepository.ReleaseOrPromoteAsync` 取代 Phase 5 的 `PromoteNextWaiterAsync`（改為私有）：若書還在購物車就先釋放（轉回 `Listed`、結束持有人的 `Accepted` 排隊紀錄），書在 `Listed` 時有人排隊就遞補，否則維持 `Listed`。買家移除、清空購物車、逾期、賣家拒絕都走它。
+> - 逾期通知文字改為中性的「已自動釋出」（原本寫「已遞補給下一位」，但沒人排隊時不成立）；通知內容的多語系重構仍在 Phase 8。
+> - 與買家結帳同時發生的競爭：worker 與結帳都用條件式 `Reserved → …` 更新，後到的一方得到 409（worker 只記 log 跳過）。
+> - 測試：`CartOptionsTests`（預設值、設定綁定、出貨的 `appsettings.json` 維持 worker 關閉與 1 天保留）。worker 與遞補流程的資料層測試留到 Phase 9（需 SQLite in-memory 與 `FakeTimeProvider`）。
 
 ---
 

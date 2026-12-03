@@ -94,7 +94,12 @@ builder.Services.AddScoped<IMeSalesRepository, MeSalesRepository>();
 builder.Services.AddScoped<IMeSavedRepository, MeSavedRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
-// builder.Services.AddHostedService<CartReservationCleanUpWorker>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<CartOptions>(builder.Configuration.GetSection(CartOptions.SectionName));
+builder.Services.AddScoped<ICartExpiryService, CartExpiryService>();
+// 逾期購物車清理 worker：預設關閉（Cart:EnableExpiryWorker=false），測試完成後再開
+if (builder.Configuration.GetValue<bool>($"{CartOptions.SectionName}:EnableExpiryWorker"))
+    builder.Services.AddHostedService<CartReservationCleanUpWorker>();
 
 // 注意：必須在 AddControllers 之後設定，否則會被 MVC 預設的 ValidationProblemDetails 覆蓋
 builder.Services.Configure<ApiBehaviorOptions>(options =>

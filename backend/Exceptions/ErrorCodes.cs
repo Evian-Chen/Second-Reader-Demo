@@ -50,13 +50,17 @@ namespace backend.Exceptions
         public const string OrderNotFound = "ORDER_NOT_FOUND";
         public const string OrderItemNotFound = "ORDER_ITEM_NOT_FOUND";
         public const string OrderItemInvalidStatus = "ORDER_ITEM_INVALID_STATUS";
+        public const string OrderInvalidStatus = "ORDER_INVALID_STATUS";
+        public const string BookStatusChanged = "BOOK_STATUS_CHANGED";
 
         // 排隊
         public const string WaitlistNotFound = "WAITLIST_NOT_FOUND";
         public const string WaitlistOwnBook = "WAITLIST_OWN_BOOK";
-        public const string WaitlistBookNotListed = "WAITLIST_BOOK_NOT_LISTED";
+        public const string WaitlistBookNotListed = "WAITLIST_BOOK_NOT_LISTED";  // 書不在可排隊的狀態（草稿 / 下架 / 交易中 / 已完成）
+        public const string WaitlistBookAvailable = "WAITLIST_BOOK_AVAILABLE";  // 書上架中沒人預約，應直接加入購物車
         public const string WaitlistAlreadyWaiting = "WAITLIST_ALREADY_WAITING";
         public const string WaitlistRejected = "WAITLIST_REJECTED";
+        public const string WaitlistInvalidStatus = "WAITLIST_INVALID_STATUS";
 
         // 貼文 / 留言
         public const string PostNotFound = "POST_NOT_FOUND";

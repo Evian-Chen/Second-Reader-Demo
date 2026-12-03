@@ -4,13 +4,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using backend.Data;
+using backend.Domain.StateMachines;
 using backend.Dto.Cart;
 using backend.Dto.Order;
 using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
+using backend.Service;
 using backend.Model;
+using backend.Util;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace backend.Repository
 {
@@ -18,15 +22,22 @@ namespace backend.Repository
     {
         private readonly ApplicationDBContext _context;
         private readonly IMeNotificationRepository _notiRepo;
-        public MeCartRepository(ApplicationDBContext context, IMeNotificationRepository notiRepo)
+        private readonly TimeProvider _time;
+        private readonly CartOptions _options;
+        public MeCartRepository(ApplicationDBContext context, IMeNotificationRepository notiRepo, TimeProvider time, IOptions<CartOptions> options)
         {
             _context = context;
             _notiRepo = notiRepo;
+            _time = time;
+            _options = options.Value;
         }
+
+        private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
         private IQueryable<Cart> CartQueryForDisplay()
         {
             return _context.Carts
+                .Include(c => c.AppUser)
                 .Include(c => c.CartItems)
                     .ThenInclude(ci => ci.UserBook)
                         .ThenInclude(ub => ub!.AppUser)
@@ -50,13 +61,44 @@ namespace backend.Repository
                 .Include(ci => ci.UserBook).ThenInclude(ub => ub!.SellerDeliveryMethods);
         }
 
+        /// <summary>
+        /// 取得使用者的購物車，沒有就建立（每位使用者只有一個，由 Cart.UserId 唯一索引保證）。
+        /// 用 INSERT ... ON CONFLICT DO NOTHING，兩個請求同時建立也不會丟唯一衝突
+        /// （在交易裡丟錯會讓整個 Postgres 交易失效，所以不能靠 catch）。
+        /// </summary>
+        private async Task<Cart> GetOrCreateCartAsync(AppUser user)
+        {
+            var cart = await _context.Carts.FirstOrDefaultAsync(c => c.UserId == user.Id);
+            if (cart != null) return cart;
+
+            var now = DateTime.UtcNow;
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $@"INSERT INTO ""Cart"" (""Id"", ""CreatedAt"", ""UpdatedAt"", ""UserId"") VALUES ({Guid.NewGuid()}, {now}, {now}, {user.Id}) ON CONFLICT (""UserId"") DO NOTHING");
+            return await _context.Carts.FirstAsync(c => c.UserId == user.Id);
+        }
+
         public async Task<CartItemListingDto?> AddItemToCartByIdAsync(AppUser user, Guid userBookId, bool fromWaitlistOrPromotion = false)
         {
-            // 確認要加入購物車的書籍存在
-            var bookExists = await _context.UserBooks.Include(ub => ub.Book).Include(c => c.AppUser).FirstOrDefaultAsync(ub => ub.Id == userBookId)
+            // 重新從資料庫讀（不追蹤），確保檢查用的是最新狀態
+            var userBook = await _context.UserBooks.AsNoTracking()
+                                    .Include(ub => ub.AppUser)
+                                    .FirstOrDefaultAsync(ub => ub.Id == userBookId)
                                     ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
-            if (bookExists.AppUser!.Id == user.Id) throw new ConflictException(ErrorCodes.CartCannotAddOwnBook, "User can not add their own book to the cart.");
-            if (bookExists.UserBookStatus != Enums.UserBookStatus.Listed) throw new ConflictException(ErrorCodes.CartBookNotListed, "Can not add a book that is not listed.");
+            if (userBook.AppUser!.Id == user.Id) throw new ConflictException(ErrorCodes.CartCannotAddOwnBook, "User can not add their own book to the cart.");
+
+            var cart = await GetOrCreateCartAsync(user);
+
+            // 防重複加入（idempotent）：已經在自己的購物車就直接回傳
+            var existing = await CartItemForDisplay().FirstOrDefaultAsync(ci => ci.CartId == cart.Id && ci.UserBookId == userBookId);
+            if (existing != null) return existing.ToCartItemListingFromCartItem();
+
+            if (userBook.UserBookStatus != UserBookStatus.Listed)
+            {
+                var reserved = userBook.UserBookStatus is UserBookStatus.Reserved or UserBookStatus.WaitForConfirmation;
+                throw reserved
+                    ? new ConflictException(ErrorCodes.CartBookReservedByOthers, "Book is reserved by others.")
+                    : new ConflictException(ErrorCodes.CartBookNotListed, "Can not add a book that is not listed.");
+            }
 
             if (!fromWaitlistOrPromotion)
             {
@@ -66,112 +108,141 @@ namespace backend.Repository
                     throw new ConflictException(ErrorCodes.CartWaitlistInProgress, "Can not add to cart while others are in the waitlist.");
             }
 
-            // abort: 已經有背景 worker 定期檢查所有購物車裡的item是否過期
-            // 如果在其他購物車找到，代表此書在其他購物車尚未過期
-            var inOtherCart = await _context.CartItems.Include(c => c.UserBook).FirstOrDefaultAsync(c => c.UserBookId == bookExists.Id);
-            if (inOtherCart != null) throw new ConflictException(ErrorCodes.CartBookReservedByOthers, "Book is reserved by others.");
-
-            var cartModel = await _context.Carts.FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            if (cartModel == null)  // 此使用者沒有建立購物車
+            return await _context.RunInTransactionAsync(async () =>
             {
-                var newCart = new Cart
+                // 條件式更新 Listed → Reserved：同時兩個人加入時，只有一個會成功，另一個得到 409
+                await _context.TransitionUserBookAsync(userBookId, UserBookStatus.Listed, UserBookStatus.Reserved);
+
+                var now = UtcNow;
+                var cartItem = new CartItem
                 {
-                    AppUser = user
+                    CartId = cart.Id,
+                    UserBookId = userBookId,
+                    LockedAt = now,
+                    ExpiredAt = now + _options.ReservationDuration  // 對商品上鎖（遞補者也是全新的保留期限）
                 };
-                await _context.Carts.AddAsync(newCart);
-                await _context.SaveChangesAsync();
-                cartModel = await _context.Carts.FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            }
+                _context.CartItems.Add(cartItem);
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+                {
+                    // CartItem.UserBookId 唯一索引：最後一道防線
+                    throw new ConflictException(ErrorCodes.CartBookReservedByOthers, "Book is reserved by others.");
+                }
 
-            // 防重複加入（idempotent）
-            var existing = await CartItemForDisplay().FirstOrDefaultAsync(ci => ci.CartId == cartModel!.Id && ci.UserBookId == userBookId);
+                // 回傳 listing dto（再查一次把 navigation 載齊）
+                var created = await CartItemForDisplay().FirstAsync(ci => ci.Id == cartItem.Id);
+                return (CartItemListingDto?)created.ToCartItemListingFromCartItem();
+            });
+        }
 
-            if (existing != null)  // 如果已經存在就直接回傳已經存在的
-                return existing.ToCartItemListingFromCartItem();
+        /// <summary>
+        /// 把一個購物車項目放回架上：移除項目、書 Reserved → Listed，並結束持有人因遞補而取得的排隊紀錄
+        /// （狀態變成 Canceled，之後可以立即重新排隊）。不負責遞補下一位。
+        /// </summary>
+        private async Task ReleaseCartItemAsync(CartItem item)
+        {
+            var fromStatus = item.UserBook!.UserBookStatus;
+            var userBookId = item.UserBookId;
+            var holderId = item.Cart!.UserId;
 
-            var cartItem = new CartItem
-            {
-                CartId = cartModel!.Id,
-                UserBookId = bookExists.Id,
-                LockedAt = DateTime.UtcNow,
-                ExpiredAt = DateTime.UtcNow.AddSeconds(Util.Constants.ExpiredTime)  // 對商品上鎖
-            };
-            bookExists.UserBookStatus = Enums.UserBookStatus.Reserved;
-            _context.CartItems.Add(cartItem);
+            _context.CartItems.Remove(item);
             await _context.SaveChangesAsync();
+            await _context.TransitionUserBookAsync(userBookId, fromStatus, UserBookStatus.Listed);
 
-            // 回傳 listing dto（再查一次把 navigation 載齊）
-            var created = await CartItemForDisplay().FirstOrDefaultAsync(ci => ci.CartId == cartModel.Id && ci.UserBookId == userBookId);
+            var holderEntry = await _context.Waitlists.FirstOrDefaultAsync(w => w.UserBookId == userBookId && w.WaiterId == holderId);
+            if (holderEntry != null && holderEntry.WaitlistStatus == WaitlistStatus.Accepted)
+            {
+                WaitlistStateMachine.Instance.EnsureTransition(holderEntry.WaitlistStatus, WaitlistStatus.Canceled);
+                holderEntry.WaitlistStatus = WaitlistStatus.Canceled;
+                await _context.SaveChangesAsync();
+            }
+        }
 
-            return created!.ToCartItemListingFromCartItem();
+        public async Task<CartItemListingDto?> ReleaseOrPromoteAsync(Guid userBookId)
+        {
+            return await _context.RunInTransactionAsync(async () =>
+            {
+                // 1. 如果這本書還在某個購物車裡（買家移除 / 清空 / 逾期），先釋放它
+                var item = await CartItemForDisplay().Include(ci => ci.Cart)
+                    .FirstOrDefaultAsync(ci => ci.UserBookId == userBookId);
+                if (item != null) await ReleaseCartItemAsync(item);
+
+                // 2. 書必須已經在架上（Listed）才能遞補；賣家拒絕的情況在呼叫前就已轉回 Listed
+                var status = await _context.UserBooks.AsNoTracking()
+                    .Where(ub => ub.Id == userBookId)
+                    .Select(ub => (UserBookStatus?)ub.UserBookStatus)
+                    .FirstOrDefaultAsync();
+                if (status != UserBookStatus.Listed) return null;
+
+                // 3. 有人排隊就遞補；沒人排隊就維持 Listed
+                return await PromoteNextWaiterAsync(userBookId);
+            });
+        }
+
+        private async Task<CartItemListingDto?> PromoteNextWaiterAsync(Guid userBookId)
+        {
+            return await _context.RunInTransactionAsync(async () =>
+            {
+                // 依排隊時間取第一位仍在等待的人
+                var waitlist = await _context.Waitlists.Include(w => w.AppUser)
+                    .Where(w => w.UserBookId == userBookId && w.WaitlistStatus == WaitlistStatus.Waiting)
+                    .OrderBy(w => w.CreatedAt)
+                    .FirstOrDefaultAsync();
+                if (waitlist == null) return null;
+
+                // 1. 加入等待者的購物車（條件式更新，只有一個遞補者會成功；保留期限重新計算）
+                // 2. 通知等待者
+                var nextBuyer = waitlist.AppUser!;
+                var listing = await AddItemToCartByIdAsync(nextBuyer, userBookId, fromWaitlistOrPromotion: true);
+                await _notiRepo.CreateWaitlistAcceptedAsync(nextBuyer, userBookId);
+
+                WaitlistStateMachine.Instance.EnsureTransition(waitlist.WaitlistStatus, WaitlistStatus.Accepted);
+                waitlist.WaitlistStatus = WaitlistStatus.Accepted;
+                await _context.SaveChangesAsync();
+                return listing;
+            });
         }
 
         public async Task<CartItemListingDto?> DeleteItemFromCartByIdAsync(AppUser user, Guid userBookId)
         {
-            var cartModel = await _context.Carts.Include(c => c.CartItems).FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            if (cartModel == null) return null;
-
-            var item = await CartItemForDisplay().FirstOrDefaultAsync(i => i.UserBookId == userBookId && i.CartId == cartModel.Id);
-            if (item == null) return null;
-
-            item.UserBook!.UserBookStatus = Enums.UserBookStatus.Listed;
-            _context.CartItems.Remove(item);
-
-            // 檢查要移除的這本書是否是排隊排來的
-            var waiter = await _context.Waitlists.FirstOrDefaultAsync(w => w.UserBookId == userBookId && w.AppUser!.Id == user.Id);
-            waiter?.WaitlistStatus = Enums.WaitlistStatus.Canceled;
-            await _context.SaveChangesAsync();  // 先存，後面 AddItemToCartByIdAsync 才抓得到
-
-            // 檢查移出後，有沒有人在排隊，可能如果有排隊的話要用通知
-            var waitlist = await _context.Waitlists.Include(w => w.AppUser).Where(w => w.UserBookId == userBookId && w.WaitlistStatus == Enums.WaitlistStatus.Waiting).OrderBy(w => w.CreatedAt).FirstOrDefaultAsync();
-            if (waitlist != null)
+            return await _context.RunInTransactionAsync(async () =>
             {
-                // 1. 加入等待者的 cart 中
-                // 2. 通知買家
-                try
-                {
-                    var nextBuyer = waitlist.AppUser;
-                    var cartItemListing = await AddItemToCartByIdAsync(nextBuyer!, waitlist.UserBookId, fromWaitlistOrPromotion: true);
-                    await _notiRepo.CreateWaitlistAcceptedAsync(nextBuyer!, userBookId);  // 買家
-                    waitlist.WaitlistStatus = Enums.WaitlistStatus.Accepted;
-                    await _context.SaveChangesAsync();
-                }
-                catch
-                {
-                    throw;
-                }
-            }
-            return item.ToCartItemListingFromCartItem();
+                var cart = await _context.Carts.FirstOrDefaultAsync(c => c.UserId == user.Id);
+                if (cart == null) return null;
+
+                var item = await CartItemForDisplay().FirstOrDefaultAsync(i => i.UserBookId == userBookId && i.CartId == cart.Id);
+                if (item == null) return null;
+
+                var dto = item.ToCartItemListingFromCartItem();
+
+                // 釋放這本書；移出後如果有人在排隊，遞補給下一位
+                await ReleaseOrPromoteAsync(userBookId);
+                return dto;
+            });
         }
 
         public async Task<CartDto> GetCartAsync(AppUser user)
         {
-            var cart = await _context.Carts.Include(c => c.AppUser).FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            if (cart == null)  // 此使用者沒有建立購物車
-            {
-                var newCart = new Cart
-                {
-                    AppUser = user
-                };
-                await _context.Carts.AddAsync(newCart);
-                await _context.SaveChangesAsync();
-            }
-            var cartModel = await CartQueryForDisplay().FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            return cartModel!.ToCartDtoFromCart();
+            await GetOrCreateCartAsync(user);
+            var cartModel = await CartQueryForDisplay().FirstAsync(c => c.UserId == user.Id);
+            return cartModel.ToCartDtoFromCart();
         }
 
         public async Task<OrderDto> CreateOrderAsync(AppUser user, CheckoutCartDto checkoutDto)
         {
-            using var tx = await _context.Database.BeginTransactionAsync();
-
-            try
+            // 整個結帳在單一交易內：任何一筆失敗整筆回滾
+            return await _context.RunInTransactionAsync(async () =>
             {
-                var cart = await CartQueryForDisplay().FirstOrDefaultAsync(c => c.AppUser!.Id == user.Id);
+                var cart = await CartQueryForDisplay().FirstOrDefaultAsync(c => c.UserId == user.Id);
 
                 if (cart == null || cart.CartItems.Count == 0) throw new ConflictException(ErrorCodes.CartEmpty, "Cart is empty.");
-                if (cart.CartItems.Any(c => c.ExpiredAt < DateTime.UtcNow)) throw new ConflictException(ErrorCodes.CartItemExpired, "Cart item(s) expired.");
+                var now = UtcNow;
+                if (cart.CartItems.Any(c => c.ExpiredAt < now)) throw new ConflictException(ErrorCodes.CartItemExpired, "Cart item(s) expired.");
 
-                // 建立 order
+                // 建立 order，並先驗證所有項目（價格、付款 / 收貨方式在這一刻取快照）
                 var order = new Order
                 {
                     Buyer = user,
@@ -181,9 +252,11 @@ namespace backend.Repository
                 var orderItems = new List<OrderItem>();
                 foreach (var item in cart.CartItems)
                 {
-                    // 建立 order item
+                    if (item.UserBook!.UserBookStatus != UserBookStatus.Reserved)
+                        throw new ConflictException(ErrorCodes.BookStatusChanged, $"Book {item.UserBookId} is no longer reserved for this cart.");
+
                     var orderItem = item.ToOrderItemFromCartItem();
-                    orderItem.OrderItemStatus = Enums.OrderItemStatus.Pending;
+                    orderItem.OrderItemStatus = OrderItemStatus.Pending;
 
                     // 買家選擇付款與收費方式
                     if (!checkoutDto.BookMethodsPair.TryGetValue(item.UserBookId, out var methods))
@@ -191,30 +264,28 @@ namespace backend.Repository
                     var paymethod = methods.PaymentMethod;
                     var deliveryMethod = methods.DeliveryMethod;
 
-                    if (!item.UserBook!.SellerPayMethods.Any(pm => pm.PayMethod == paymethod)) throw new BadRequestException(ErrorCodes.CheckoutPayMethodNotAllowed, "Pay method is not offered by the seller.");
-                    if (!item.UserBook!.SellerDeliveryMethods.Any(dm => dm.DeliveryMethod == deliveryMethod)) throw new BadRequestException(ErrorCodes.CheckoutDeliveryMethodNotAllowed, "Delivery method is not offered by the seller.");
+                    if (!item.UserBook.SellerPayMethods.Any(pm => pm.PayMethod == paymethod)) throw new BadRequestException(ErrorCodes.CheckoutPayMethodNotAllowed, "Pay method is not offered by the seller.");
+                    if (!item.UserBook.SellerDeliveryMethods.Any(dm => dm.DeliveryMethod == deliveryMethod)) throw new BadRequestException(ErrorCodes.CheckoutDeliveryMethodNotAllowed, "Delivery method is not offered by the seller.");
 
-                    // 設定買家付費與收書方式
                     orderItem.BuyerPayMethodSnapshot = paymethod;
                     orderItem.BuyerDeliveryMethodSnapshot = deliveryMethod;
 
                     order.OrderItems.Add(orderItem);
                     orderItems.Add(orderItem);
                     order.TotalAmount += orderItem.Price;
-
-                    item.UserBook.UserBookStatus = Enums.UserBookStatus.WaitForConfirmation;
                 }
 
-                // 將 order 加入資料庫並移除目前的購物車
                 await _context.Orders.AddAsync(order);
-                await _context.SaveChangesAsync(); // 先存，這樣才能發送通知
+                await _context.SaveChangesAsync();
 
-                // 明確刪除所有購物車項目
-                foreach (var cartItem in cart.CartItems)
+                // 條件式更新 Reserved → WaitForConfirmation；任何一本失敗就丟 409，整筆交易回滾
+                foreach (var item in cart.CartItems)
                 {
-                    _context.CartItems.Remove(cartItem);
+                    await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.Reserved, UserBookStatus.WaitForConfirmation);
                 }
 
+                // 移除目前的購物車
+                _context.CartItems.RemoveRange(cart.CartItems);
                 _context.Carts.Remove(cart);
 
                 // 寄送通知給買家和賣家
@@ -225,42 +296,27 @@ namespace backend.Repository
                     // 前端賣家打開通知 => 導到 /sales/items/{orderItemId} 或 /sales?status=Reserved
                 }
                 await _context.SaveChangesAsync();
-                await tx.CommitAsync();
                 return order.ToOrderDtoFromOrder();
-            }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+            });
         }
 
         public async Task<CartDto?> DeleteAllCartAsync(AppUser user)
         {
-            var cart = await _context.Carts.Include(c => c.CartItems).ThenInclude(ci => ci.UserBook).FirstOrDefaultAsync(c => c.AppUser!.AccountId == user.AccountId);
-            if (cart == null) return null;
-
-            List<Guid> bookIds = [];
-            foreach (var item in cart.CartItems)
+            return await _context.RunInTransactionAsync(async () =>
             {
-                item.UserBook!.UserBookStatus = Enums.UserBookStatus.Listed;
-                _context.CartItems.Remove(item);
-                bookIds.Add(item.UserBookId);
-            }
-            cart.CartItems = [];
+                var cart = await CartQueryForDisplay().FirstOrDefaultAsync(c => c.UserId == user.Id);
+                if (cart == null) return null;
 
-            foreach (var id in bookIds)
-            { // 檢查是否有人在等待這些書，有的話發送通知並直接加入那人的購物車
-                var nextWaiter = await _context.Waitlists.Include(w => w.AppUser).FirstOrDefaultAsync(w => w.UserBookId == id);
-                if (nextWaiter != null)
+                var dto = cart.ToCartDtoFromCart();  // 清空前的內容
+                var items = cart.CartItems.ToList();
+
+                // 逐本釋放；有人在等待的書會通知並直接加入那人的購物車
+                foreach (var item in items)
                 {
-                    await _notiRepo.CreateWaitlistAcceptedAsync(nextWaiter.AppUser!, id);
-                    await AddItemToCartByIdAsync(nextWaiter.AppUser!, id, fromWaitlistOrPromotion: true);
+                    await ReleaseOrPromoteAsync(item.UserBookId);
                 }
-            }
-
-            await _context.SaveChangesAsync();
-            return cart.ToCartDtoFromCart();
+                return dto;
+            });
         }
     }
 }

@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using backend.Data;
+using backend.Domain.StateMachines;
 using backend.Dto.Order;
+using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
@@ -24,34 +26,31 @@ namespace backend.Repository
 
         public async Task<OrderItemDto?> CompleteOrderItemByIdAsync(AppUser user, Guid orderItemId)
         {
-            // 買家的功能，更改orderItem狀態、userbook狀態、發送站內通知、看狀況更改整個 order 狀態
-            var item = await _context.OrderItems.Include(o => o.UserBook).ThenInclude(ub => ub.AppUser).Include(o => o.Order).ThenInclude(o => o.Buyer).FirstOrDefaultAsync(o => o.Id == orderItemId && o.Order!.Buyer!.Id == user.Id);
+            // 買家確認收貨：更改 orderItem 狀態、userbook 狀態、發送站內通知、重新推導整張訂單狀態
+            var item = await _context.OrderItems
+                .Include(o => o.UserBook).ThenInclude(ub => ub!.AppUser)
+                .Include(o => o.Order).ThenInclude(o => o!.Buyer)
+                .FirstOrDefaultAsync(o => o.Id == orderItemId && o.Order!.BuyerId == user.Id);
             if (item == null) return null;
 
-            if (item.OrderItemStatus != Enums.OrderItemStatus.SellerSent) throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should send the item first (status must be SellerSent).");
-            item.OrderItemStatus = Enums.OrderItemStatus.Completed;
-            item.UserBook!.UserBookStatus = Enums.UserBookStatus.Completed;
-            await _notiRepo.CompleteOrderItemFromBuyerAsync(user, item.UserBookId);
-            await _context.SaveChangesAsync();
+            OrderStateMachine.EnsureOpen(item.Order!.OrderStatus);
+            if (item.OrderItemStatus != OrderItemStatus.SellerSent)
+                throw new ConflictException(ErrorCodes.OrderItemInvalidStatus, "Seller should send the item first (status must be SellerSent).");
 
-            foreach (var oi in item.Order!.OrderItems)
+            return await _context.RunInTransactionAsync(async () =>
             {
-                if (oi.OrderItemStatus != Enums.OrderItemStatus.Completed)
-                {
-                    return item.ToOrderItemDtoFromOrderItem();
-                }
-            }
-            // 全部的 orderItem 都完成了
-            item.Order.OrderStatus = Enums.OrderStatus.Completed;
-            await _context.SaveChangesAsync();
-            return item.ToOrderItemDtoFromOrderItem();
+                await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.SellerSent, OrderItemStatus.Completed);
+                await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.InProgress, UserBookStatus.Completed);
+                await _context.RefreshOrderStatusAsync(item.OrderId);  // 所有項目都結束 → 訂單 Completed
+                await _notiRepo.CompleteOrderItemFromBuyerAsync(user, item.UserBookId);
+                await _context.SaveChangesAsync();
+                return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();
+            });
         }
 
         public async Task<List<OrderDto>?> GetAllOrderAsync(AppUser user)
         {
-            var orderList = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub.AppUser).Where(o => o.Buyer!.Id == user.Id).ToListAsync();
-            if (orderList == null) return null;
-
+            var orderList = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Where(o => o.Buyer!.Id == user.Id).ToListAsync();
             return [.. orderList.Select(o => o.ToOrderDtoFromOrder())];  // ToList()
         }
 

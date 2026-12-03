@@ -1,72 +1,52 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using backend.Data;
-using backend.Dto.Cart;
 using backend.Interface;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace backend.Service
 {
+    /// <summary>
+    /// 定期呼叫 <see cref="ICartExpiryService"/> 清理逾期購物車。
+    /// 只有 <c>Cart:EnableExpiryWorker=true</c> 時才會註冊（見 Program.cs）。
+    /// </summary>
     public class CartReservationCleanUpWorker : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly TimeProvider _time;
+        private readonly CartOptions _options;
         private readonly ILogger<CartReservationCleanUpWorker> _logger;
-        public CartReservationCleanUpWorker(IServiceScopeFactory scopeFactory, ILogger<CartReservationCleanUpWorker> logger)
+
+        public CartReservationCleanUpWorker(
+            IServiceScopeFactory scopeFactory,
+            TimeProvider time,
+            IOptions<CartOptions> options,
+            ILogger<CartReservationCleanUpWorker> logger)
         {
             _scopeFactory = scopeFactory;
+            _time = time;
+            _options = options.Value;
             _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            var timer = new PeriodicTimer(TimeSpan.FromMinutes(10));  // 10分鐘跑一次
+            var interval = _options.ExpiryCheckInterval > TimeSpan.Zero ? _options.ExpiryCheckInterval : TimeSpan.FromMinutes(10);
+            _logger.LogInformation("Cart expiry worker started; checking every {Interval}.", interval);
 
+            using var timer = new PeriodicTimer(interval, _time);
             while (await timer.WaitForNextTickAsync(stoppingToken))
             {
                 try
                 {
                     using var scope = _scopeFactory.CreateScope();
-                    var _context = scope.ServiceProvider.GetRequiredService<ApplicationDBContext>();
-                    var _notiRepo = scope.ServiceProvider.GetRequiredService<IMeNotificationRepository>();
-                    var _cartRepo = scope.ServiceProvider.GetRequiredService<IMeCartRepository>();
-
-                    using var tx = await _context.Database.BeginTransactionAsync(stoppingToken);
-
-                    var now = DateTime.UtcNow;
-
-                    var expiredItems = await _context.CartItems.Include(c => c.UserBook)
-                                                                .Include(c => c.Cart).ThenInclude(ci => ci.AppUser)
-                                                                .Where(ci => ci.UserBook!.UserBookStatus == Enums.UserBookStatus.Reserved && ci.ExpiredAt < now)
-                                                                .ToListAsync(stoppingToken);
-                    if (expiredItems.Count == 0) continue;
-
-                    foreach (var item in expiredItems)
-                    {
-                        // 找出排隊這本書的下一個遞補
-                        var waitlist = await _context.Waitlists.Include(w => w.AppUser)
-                                                                .Where(w => w.UserBookId == item.UserBookId && w.WaitlistStatus == Enums.WaitlistStatus.Waiting)
-                                                                .OrderBy(w => w.CreatedAt).FirstOrDefaultAsync(stoppingToken);
-                        if (waitlist == null) continue;
-
-                        // 1. 通知前買家和遞補的人
-                        // 2. 移除前買家的購物車
-                        // 3. 加入遞補人的購物車
-                        await _notiRepo.CreateWaitlistAcceptedAsync(waitlist.AppUser!, waitlist.UserBookId);
-                        await _notiRepo.CreateCartItemExpiredAsync(item.Cart!.AppUser!, item.UserBookId);
-                        _context.CartItems.Remove(item);
-                        await _cartRepo.AddItemToCartByIdAsync(waitlist.AppUser!, waitlist.UserBookId, fromWaitlistOrPromotion: true);
-                        waitlist.WaitlistStatus = Enums.WaitlistStatus.Accepted;
-                    }
-
-                    await _context.SaveChangesAsync(stoppingToken);
-                    await tx.CommitAsync(stoppingToken);
+                    var service = scope.ServiceProvider.GetRequiredService<ICartExpiryService>();
+                    await service.ProcessExpiredAsync(stoppingToken);
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "CartReservationCleanUpWorker failed.");
+                    _logger.LogError(ex, "CartReservationCleanUpWorker iteration failed.");
                 }
             }
         }
