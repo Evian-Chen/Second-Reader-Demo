@@ -67,8 +67,8 @@ export const secondReaderService = {
     return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword } })
   },
 
-  getPosts() {
-    return api.get<ReadingPostDto[]>('/api/reading-posts')
+  getPosts(pageNum = 1, pageSize = 20) {
+    return api.get<ReadingPostDto[]>('/api/reading-posts', { params: { pageNum, pageSize } })
   },
 
   /** 單則貼文（路徑為 Guid，勿與帳號列表混淆） */
@@ -115,7 +115,10 @@ export const secondReaderService = {
   },
 
   likePost(postId: string, delta: 1 | -1) {
-    return api.put<ReadingPostDto>(`/api/reading-posts/${postId}/like`, { likeCount: delta })
+    // 後端改為冪等：PUT = 按讚、DELETE = 取消讚（不再傳增減量）
+    return delta === 1
+      ? api.put<ReadingPostDto>(`/api/reading-posts/${postId}/like`)
+      : api.delete<ReadingPostDto>(`/api/reading-posts/${postId}/like`)
   },
 
   getCart() {

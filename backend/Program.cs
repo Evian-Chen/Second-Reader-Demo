@@ -86,6 +86,7 @@ builder.Services.AddScoped<IBooksRepository, BooksRepository>();
 builder.Services.AddScoped<IOcrService, OcrService>();
 builder.Services.AddHttpClient<IGoogleBookService, GoogleBookService>();
 builder.Services.AddScoped<IReadingPostRepository, ReadingPostRepository>();
+builder.Services.AddScoped<IBookCatalogService, BookCatalogService>();
 builder.Services.AddScoped<IMeCartRepository, MeCartRepository>();
 builder.Services.AddScoped<IMeNotificationRepository, MeNotificationRepository>();
 builder.Services.AddScoped<IWaitlistRepository, WaitlistRepository>();

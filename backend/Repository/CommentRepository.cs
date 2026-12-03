@@ -1,10 +1,10 @@
-using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using backend.Data;
 using backend.Dto.Comment;
+using backend.Exceptions;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
@@ -24,89 +24,105 @@ namespace backend.Repository
 
         public async Task<CommentDto> CreateCommentAsync(CreateCommentDto createCommentDto, AppUser user)
         {
-            var commentId = Guid.NewGuid();
-            Guid rootId = commentId;
-            var depth = 0;
-            var childCommentCount = 0;
-            // 先假設只有 root comment 需要 child comment count
-
-            var post = await _context.ReadingPosts.Include(r => r.AppUser).FirstOrDefaultAsync(r => r.Id == createCommentDto.PostId)
+            var post = await _context.ReadingPosts.AsNoTracking().FirstOrDefaultAsync(r => r.Id == createCommentDto.PostId)
                             ?? throw new NotFoundException(ErrorCodes.PostNotFound, "No such post.");
+
+            var commentId = Guid.NewGuid();
+            var rootId = commentId;
+            var depth = 0;
+            Comment? rootComment = null;
 
             if (createCommentDto.ParentId != null)  // 非第一筆留言
             {
-                var parentComment = await _context.Comments.FirstOrDefaultAsync(c => c.Id == createCommentDto.ParentId)
+                var parentComment = await _context.Comments.AsNoTracking().FirstOrDefaultAsync(c => c.Id == createCommentDto.ParentId)
                                         ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such parent comment.");
                 if (parentComment.PostId != createCommentDto.PostId)
                     throw new BadRequestException(ErrorCodes.ValidationError, "Parent comment does not belong to this post.");
                 rootId = parentComment.RootId;
                 depth = parentComment.Depth + 1;
 
-                var rootComment = await _context.Comments.FirstOrDefaultAsync(c => c.Id == rootId)
-                                        ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such root comment.");
-                rootComment.ChildCommentCount++;
-
-                if (rootComment.AuthorId != user.Id)
-                {
-                    await _notiRepo.InformCommentCreaterNewCommentAsync(user, rootComment.Id);
-                }
+                rootComment = await _context.Comments.AsNoTracking().FirstOrDefaultAsync(c => c.Id == rootId)
+                                  ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such root comment.");
             }
 
             var newComment = new Comment
             {
                 Id = commentId,
-                Content = createCommentDto.Content,
+                Content = createCommentDto.Content.Trim(),
                 IsDeleted = false,
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow,  // 時間由伺服器決定
 
                 PostId = createCommentDto.PostId,
                 ParentId = createCommentDto.ParentId,
                 RootId = rootId,
                 Depth = depth,
-                ChildCommentCount = childCommentCount,
+                ChildCommentCount = 0,
 
                 AuthorId = user.Id,
                 AuthorAccountId = user.AccountId,
-                Author = user
             };
 
-            if (user.Id != post.AppUser!.Id)
+            // 留言、計數與通知放同一個交易；計數用資料庫端原子更新，避免同時留言互相覆蓋
+            await _context.RunInTransactionAsync(async () =>
             {
-                await _notiRepo.InformPostCreaterNewCommentAsync(user, post.Id);
-            }
+                _context.Comments.Add(newComment);
+                await _context.SaveChangesAsync();
 
-            var result = await _context.Comments.AddAsync(newComment);
-            post.CommentCount++;
-            await _context.SaveChangesAsync();
-            return result.Entity.FromCommentModelToCommentDto();
+                await _context.ReadingPosts.Where(p => p.Id == post.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.CommentCount, p => p.CommentCount + 1));
+                if (rootComment != null)
+                    await _context.Comments.Where(c => c.Id == rootComment.Id)
+                        .ExecuteUpdateAsync(s => s.SetProperty(c => c.ChildCommentCount, c => c.ChildCommentCount + 1));
+
+                if (rootComment != null && rootComment.AuthorId != user.Id)
+                    await _notiRepo.InformCommentCreaterNewCommentAsync(user, rootComment.Id);
+                if (post.AuthorId != user.Id)
+                    await _notiRepo.InformPostCreaterNewCommentAsync(user, post.Id);
+            });
+
+            return newComment.FromCommentModelToCommentDto();
         }
 
         public async Task DeleteCommentAsync(Guid commentId, AppUser user)
         {
-            var existing = await _context.Comments.FirstOrDefaultAsync(c => c.Id == commentId)
+            var existing = await _context.Comments.AsNoTracking().FirstOrDefaultAsync(c => c.Id == commentId)
                                 ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such comment.");
             if (existing.AuthorId != user.Id)
                 throw new ForbiddenException(ErrorCodes.CommentNotOwner, "This user does not own this comment.");
-            existing.IsDeleted = true;
-            await _context.SaveChangesAsync();
-            return;
+
+            await _context.RunInTransactionAsync(async () =>
+            {
+                // 條件式軟刪除：只有第一次刪除才會調整計數（重複刪除是冪等的）
+                var changed = await _context.Comments.Where(c => c.Id == commentId && !c.IsDeleted)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.IsDeleted, true));
+                if (changed == 0) return;
+
+                await _context.ReadingPosts.Where(p => p.Id == existing.PostId && p.CommentCount > 0)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.CommentCount, p => p.CommentCount - 1));
+                if (existing.Depth > 0)
+                    await _context.Comments.Where(c => c.Id == existing.RootId && c.ChildCommentCount > 0)
+                        .ExecuteUpdateAsync(s => s.SetProperty(c => c.ChildCommentCount, c => c.ChildCommentCount - 1));
+            });
         }
 
         public async Task<List<CommentDto>> GetChildCommentsByRootIdAsync(Guid rootId)
         {
             // 回覆列表不含主留言本身（主留言的 RootId == Id）
-            var comments = await _context.Comments
+            var comments = await _context.Comments.AsNoTracking()
                                 .Where(c => c.RootId == rootId && c.Id != rootId)
-                                .OrderBy(c => c.CreatedAt)
+                                .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                                 .ToListAsync();
             return [.. comments.Select(c => c.FromCommentModelToCommentDto())];
         }
 
-        public async Task<List<CommentDto>> GetRootCommentsByPostIdAsync(Guid postId)
+        public async Task<List<CommentDto>> GetRootCommentsByPostIdAsync(Guid postId, int pageNum, int pageSize)
         {
-            var comments = await _context.Comments
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            var comments = await _context.Comments.AsNoTracking()
                                 .Where(c => c.PostId == postId && c.Id == c.RootId)
-                                .OrderBy(c => c.CreatedAt)
+                                .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+                                .Skip((pageNum - 1) * pageSize).Take(pageSize)
                                 .ToListAsync();
             return [.. comments.Select(c => c.FromCommentModelToCommentDto())];
         }

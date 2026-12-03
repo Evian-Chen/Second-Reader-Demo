@@ -185,21 +185,43 @@
 
 ---
 
-## Phase 7：貼文、按讚、書籍關聯
+## Phase 7：貼文、按讚、書籍關聯（後端完成，前端 UI 留 Phase 10）
 
-- [ ] 按讚改為 `PUT /reading-posts/{id}/like`、`DELETE /reading-posts/{id}/like`（需登入、冪等）；回傳最新 `likes` 與 `likedByMe`。
-- [ ] `ReadingPostDto` 增加：`likedByMe`、`savedByMe`、`book`（若有關聯：id、title、author、isbn、目前是否有上架）。
-- [ ] `createReadingPostDto` 增加可選 `BookId`；驗證書目存在。
-- [ ] 新增書目搜尋 API（供發文 Modal）：`GET /api/books/catalog?q=`（先查本站 `Book`；可選 `source=google` 以 Google Books 補）。
-- [ ] 貼文「查看書籍」：關聯的 `Book` 目前有上架 → 導向以 ISBN 篩選的上架列表；沒有 → 顯示「目前無人上架」。`BookId` 為可選。
-- [ ] 書目搜尋先查本站 `Book`，找不到再可選用 Google Books 補建書目；`Book.Title` 長度放寬（Phase 3）。
-- [ ] 貼文列表與詳情：提供 `AuthorId` 關聯、避免 N+1（`AsNoTracking` + Select 投影）；留言列表分頁、排除或標記軟刪除留言。
-- [ ] 貼文搜尋涵蓋標題與內容；排序與分頁（`pageNum/pageSize`，穩定排序）。
-- [ ] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位（歸在 UI 工作線，見 Phase 10）。
+- [x] 按讚改為 `PUT /api/reading-posts/{id}/like`、`DELETE /api/reading-posts/{id}/like`（需登入、冪等）；回傳最新貼文（含 `likes`、`likedByMe`）。以 `PostLike` 複合主鍵 `(UserId, PostId)` 為冪等保證：`INSERT ... ON CONFLICT DO NOTHING` 實際新增了一列才 `Likes + 1`（同一交易，資料庫端原子更新）；取消時刪到列才 `Likes - 1`（不會低於 0）。
+- [x] `ReadingPostDto` 增加 `likedByMe`、`bookId`、`book`（id、title、author、isbn）、`createdAt`。（`savedByMe`、「目前是否有上架」**未做**，見下方留待項目。）
+- [x] `CreateReadingPostDto` 增加可選 `BookId`（書目不存在回 404 `BOOK_NOT_FOUND`）；欄位驗證：標題 1–200、內容 1–20000、評分 1–5；更新是全覆蓋，沒帶 `BookId` 代表移除關聯。時間一律由伺服器決定。
+- [x] 書目 API：`GET /api/books/catalog?keyword=&limit=`（本站 `Book`，書名 / 作者 / ISBN，不分大小寫，預設 20、上限 50）；`POST /api/books/catalog`（需登入，body `{ "isbn": "..." }`：本站沒有就向 Google Books 查並建立，冪等，並發時唯一索引衝突會改讀既有那筆）。
+- [x] 新增 `GET /api/reading-posts/book/{bookId}`：提到某本書的貼文。
+- [x] 貼文列表 / 個人貼文 / 搜尋 / 詳情都改用 `AsNoTracking` + `Select` 投影，`likedByMe` 以子查詢計算（無 N+1）；全部分頁（`pageNum` 預設 1、`pageSize` 預設 50、上限 100），排序 `CreatedAt desc, Id`（穩定）。
+- [x] 貼文搜尋涵蓋標題、內容與書名，不分大小寫（`ILike`，跳脫 `%` `_` `\`）。
+- [x] 留言：主留言列表分頁；留言數 / 回覆數改為資料庫端原子增減；刪除留言（軟刪除）時 `CommentCount` 與主留言 `ChildCommentCount` 會減少，重複刪除不會重複扣（條件式更新）；軟刪除留言內容仍不回傳。
+- [x] 順手修正：收藏貼文列表原本沒載入 `AppUser`，`ToReadingPostDto` 會 NRE → 補上 `Include`。
+- [ ] 留待：`savedByMe`、「關聯書目目前是否有上架」旗標（等 Phase 10 UI 需要再加）；Google Books 關鍵字搜尋（目前只支援以 ISBN 補建書目）。
+- [ ] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位、貼文「查看書籍」（歸在 UI 工作線，見 Phase 10）。目前前端只做了最小調整：`likePost(postId, delta)` 內部改成 PUT / DELETE、`ReadingPostDto` 型別補上選填欄位。
+
+> 實作補充：`LikePostDto` 已刪除；`GET /api/reading-posts` 預設只回 50 筆；`PostsView` 已做無限捲動（每頁 20 筆，IntersectionObserver，以 id 去重，按讚就地更新不重載；頁面上方的搜尋框仍只過濾已載入的貼文，改接後端搜尋 API 待 Phase 10）。同樣只通過編譯與既有 26 個單元測試，**未對真實資料庫執行**（`ON CONFLICT`、投影子查詢、ILike 需實跑確認）；資料層測試留到 Phase 9。
 
 ---
 
-## Phase 7B：使用者搜尋
+## Phase 7B：全站搜尋（貼文 / 書籍 / 使用者）與使用者公開資料
+
+**需求（已確認，尚未實作）**：使用者在搜尋框輸入一個字串（例如 `ABC`），系統同時查出三類結果，前端以**三個 Tab** 呈現：
+
+| Tab | 比對規則 | 結果內容 |
+| --- | --- | --- |
+| 貼文 | 標題或內文含 `ABC`（Phase 7 的貼文搜尋已涵蓋；是否連書名一起比對沿用現狀） | 與貼文列表相同的卡片 |
+| 書籍 | 書目 `Book.Title` 含 `ABC` | 書名、作者、ISBN、目前上架數量（點擊導向以 ISBN 篩選的上架列表；沒人上架就顯示「目前無人上架」） |
+| 使用者 | `AccountId` **或** 顯示名稱含 `ABC` | 顯示名稱、`@accountId`、簡介、追蹤者數 |
+
+共通規則：substring、不分大小寫（`ILike`，跳脫 `%` `_` `\`）、字串去除前後空白、空字串回空結果、長度上限 50、各自分頁（`pageNum/pageSize`）且排序穩定。
+
+**後端 API 設計**（三個 Tab 各自一支，Tab 切換才載入，避免一次查三張表又各自分頁）
+- 貼文：沿用 `GET /api/reading-posts/search?keyword=`（Phase 7 已完成）。
+- 書籍：新增 `GET /api/books/catalog/search?q=&pageNum=&pageSize=`，回傳書目 + 目前 `Listed` 上架數（`UserBook` 以 `BookId` 分組計數，避免 N+1）。（Phase 7 已有 `GET /api/books/catalog?keyword=`，供發文選書，最多 50 筆、無分頁；這支是搜尋頁用的分頁版，可共用底層查詢。）
+- 使用者：新增 `GET /api/users/search?q=&pageNum=&pageSize=`（下方細節）。
+- 可選：`GET /api/search/summary?q=` 只回三類各自的**總數**，讓 Tab 標籤顯示「貼文 (12) 書籍 (3) 使用者 (5)」；沒有它 Tab 也能運作，列為加分項。
+
+**資料量 / 效能備註**：`ILike '%x%'` 無法使用一般索引，資料量大時需要 `pg_trgm` GIN 索引（`Title`、`Content`、`AccountId`、`DisplayName`、`Book.Title`），Phase 3 之後以新 migration 加入；先以資料量小為前提，Phase 11 評估。
 
 現況：後端與前端都**沒有**搜尋使用者的功能；個人頁 `UserProfileView` 已存在，且只有「貼文」「書籍」兩個分頁（收藏僅在 `/me` 底下，其他人看不到），可直接沿用。
 
@@ -222,18 +244,20 @@
 - [ ] 公開使用者資料 DTO 拆分：`PublicUserDto`（`accountId`、顯示名稱、簡介、追蹤數、建立時間、受上述規則控制的聯絡欄位）；`/api/me` 仍回完整 `UserDto`（含自己的 email）。
 
 **前端**（UI 由你調整設計，我先做可用版本）
-- [ ] `secondReaderService.searchUsers(q, pageNum, pageSize)`。
-- [ ] 導覽列加入搜尋入口（輸入框或搜尋圖示），按 Enter 導向 `/search/users?q=...`。
-- [ ] 新頁面 `UserSearchView`（路由 `search/users`）：
-  - 條列所有結果（頭像占位、顯示名稱、`@accountId`、簡介、追蹤者數）；
-  - 點擊整列導向 `user/:accountId`（既有個人頁）；
-  - 輸入 debounce（300ms）或僅在送出時查詢；載入中、無結果、錯誤狀態；分頁或「載入更多」；
-  - `q` 同步在網址 query，重新整理與分享連結可還原結果。
+- [ ] `secondReaderService`：`searchPosts(q, pageNum, pageSize)`、`searchBookCatalog(q, pageNum, pageSize)`、`searchUsers(q, pageNum, pageSize)`（可選 `getSearchSummary(q)`）。
+- [ ] 導覽列加入搜尋入口（輸入框或搜尋圖示），按 Enter 導向 `/search?q=...&tab=posts`。
+- [ ] 新頁面 `SearchView`（路由 `search`）：
+  - 三個 Tab：**貼文 / 書籍 / 使用者**，預設貼文；Tab 與 `q` 同步在網址 query（`?q=ABC&tab=users`），重新整理與分享連結可還原；
+  - 切到某個 Tab 才載入該類結果並快取（`q` 改變才清除）；每個 Tab 各自無限捲動（沿用 `PostsView` 的 IntersectionObserver 做法，可抽成 composable）；
+  - 貼文結果沿用貼文卡片；書籍結果列出書名 / 作者 / 上架數，點擊導向上架列表（以 ISBN 篩選）；使用者結果整列點擊導向 `user/:accountId`；
+  - 輸入 debounce（300ms）或僅在送出時查詢；每個 Tab 各自有載入中、無結果、錯誤狀態；
+  - 舊的貼文頁搜尋框（目前只過濾已載入貼文）改為導向此頁或接後端搜尋。
 - [ ] 個人頁確認行為：看他人時只顯示「貼文」「書籍」；看自己時（`/me`）才有收藏分頁；未登入也能瀏覽他人個人頁。
 - [ ] i18n：搜尋框 placeholder、空狀態、錯誤訊息加入中英文語系檔（Phase 8）。
-- [ ] Demo 模式：`demoMocks` 加入少量使用者，讓離線預覽也能搜尋。
+- [ ] Demo 模式：`demoMocks` 加入少量使用者，且貼文 / 書籍 / 使用者三個 Tab 都能在前端本地過濾，讓離線預覽也能搜尋。
 
 **測試（Phase 9）**
+- [ ] 三類搜尋共通：大小寫不敏感、substring、`%` / `_` 跳脫、空字串 / 超長、分頁穩定排序；書籍 Tab 的上架數只算 `Listed`。
 - [ ] 大小寫不敏感、substring 比對（帳號與顯示名稱）、`%` / `_` 跳脫、空字串 / 超長、排序與分頁、無個人資料的使用者、不洩漏 email；聯絡方式在「未登入 / 無關係 / 賣家接受後雙方 / 之後訂單取消或書下架仍可見 / 重複接受不重複寫入」各情境下的可見性；保留字帳號。
 
 ---
@@ -306,7 +330,7 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 - 通知：依 type 顯示、導向訂單/銷售/貼文。
 - 留言：刪除、分頁。
 - 登入 / 登出 / 語言切換。
-- 使用者搜尋入口與結果頁（見 Phase 7B）。
+- 全站搜尋入口與三個 Tab 的結果頁（貼文 / 書籍 / 使用者，見 Phase 7B）。
 - 空狀態與錯誤狀態（目前列表回 404 的地方改為空狀態）。
 
 ---
@@ -339,7 +363,7 @@ Phase 1 清理 ─┬─> Phase 2 錯誤處理/語意 ─> Phase 3 Schema + Neon
               │                                   │
               │                                   ├─> Phase 4 Clerk + 授權
               │                                   ├─> Phase 5 狀態機 + 並發 ─> Phase 6 Worker
-              │                                   ├─> Phase 7 貼文/按讚/書籍關聯 ─> Phase 7B 使用者搜尋
+              │                                   ├─> Phase 7 貼文/按讚/書籍關聯 ─> Phase 7B 全站搜尋 + 使用者公開資料
               │                                   └─> Phase 8 通知重構 + 多語系
               └─> Phase 9 測試（跟著 5～8 一起寫，不要最後才補）
 Phase 10 UI（等後端 API 穩定後；服務層可提早做）

@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using backend.Dto.ReadingPost;
 using backend.Model;
 
@@ -9,7 +6,8 @@ namespace backend.Mapper
 {
     public static class ReadingPostMapper
     {
-        public static ReadingPostDto ToReadingPostDto(this ReadingPost model)
+        /// <summary>需已載入 AppUser；Book 有載入才會帶出。LikedByMe 由呼叫端決定。</summary>
+        public static ReadingPostDto ToReadingPostDto(this ReadingPost model, bool likedByMe = false)
         {
             return new ReadingPostDto
             {
@@ -19,21 +17,33 @@ namespace backend.Mapper
                 Rating = model.Rating,
                 Likes = model.Likes,
                 CommentCount = model.CommentCount,
+                CreatedAt = model.CreatedAt,
                 UpdatedAt = model.UpdatedAt,
-                AccountId = model.AppUser!.AccountId
+                AccountId = model.AppUser!.AccountId,
+                LikedByMe = likedByMe,
+                BookId = model.BookId,
+                Book = model.Book == null ? null : new PostBookDto
+                {
+                    Id = model.Book.Id,
+                    Title = model.Book.Title,
+                    Author = model.Book.Author,
+                    ISBN = model.Book.ISBN
+                }
             };
         }
 
         public static ReadingPost ToReadingPostFromCreate(this CreateReadingPostDto dto)
         {
+            var now = DateTime.UtcNow;
             return new ReadingPost
             {
-                Title = dto.Title,
-                Content = dto.Content,
+                Title = dto.Title.Trim(),
+                Content = dto.Content.Trim(),
                 Rating = dto.Rating,
+                BookId = dto.BookId,
                 CommentCount = 0,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
+                CreatedAt = now,
+                UpdatedAt = now,
             };
         }
     }

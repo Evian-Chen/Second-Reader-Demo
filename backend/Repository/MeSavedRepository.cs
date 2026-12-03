@@ -37,7 +37,8 @@ namespace backend.Repository
         public async Task<List<SavedPostDto>?> GetAllSavedPostsAsync(AppUser user)
         {
             var posts = await _context.SavedPosts
-                .Include(s => s.ReadingPost)
+                .Include(s => s.ReadingPost).ThenInclude(p => p!.AppUser)
+                .Include(s => s.ReadingPost).ThenInclude(p => p!.Book)
                 .Where(s => s.UserId == user.Id)
                 .ToListAsync();
             if (posts == null) return null;

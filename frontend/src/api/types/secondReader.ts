@@ -42,8 +42,13 @@ export interface ReadingPostDto {
   rating: number
   likes: number
   commentCount: number
+  createdAt?: string
   updatedAt: string
   accountId: string
+  /** 目前登入者是否已按讚（後端計算；示範模式沒有） */
+  likedByMe?: boolean
+  bookId?: string | null
+  book?: { id: string; title: string; author: string; isbn: string } | null
 }
 
 /** 與後端 SavedPostDto 對應 */

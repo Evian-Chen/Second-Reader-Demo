@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
@@ -15,7 +15,14 @@ import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 const serverPosts = ref<ReadingPostDto[]>([])
 
+const PAGE_SIZE = 20
 const loading = ref(false)
+const loadingMore = ref(false)
+const hasMore = ref(true)
+const nextPage = ref(1)
+let feedToken = 0  // 重新整理時作廢尚未回來的舊請求
+const sentinel = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
 const error = ref('')
 const searchQuery = ref('')
 
@@ -44,20 +51,66 @@ function displayAuthorName(accountId: string) {
   return accountId
 }
 
+/** 從第一頁重新載入 */
 const fetchPosts = async () => {
   if (isDemoMode) {
     return
   }
+  const token = ++feedToken
   loading.value = true
+  loadingMore.value = false
   error.value = ''
   try {
-    const { data } = await secondReaderService.getPosts()
+    const { data } = await secondReaderService.getPosts(1, PAGE_SIZE)
+    if (token !== feedToken) return
     serverPosts.value = data
+    nextPage.value = 2
+    hasMore.value = data.length === PAGE_SIZE
   } catch {
+    if (token !== feedToken) return
     error.value = '無法載入貼文。'
+    hasMore.value = false
   } finally {
-    loading.value = false
+    if (token === feedToken) loading.value = false
   }
+  // 第一頁沒填滿畫面時，繼續往下載
+  await nextTick()
+  void maybeLoadMore()
+}
+
+/** 載入下一頁並接在尾端（以 id 去重，避免新貼文使分頁位移造成重複） */
+const loadMore = async () => {
+  if (isDemoMode || loading.value || loadingMore.value || !hasMore.value) return
+  const token = feedToken
+  loadingMore.value = true
+  try {
+    const { data } = await secondReaderService.getPosts(nextPage.value, PAGE_SIZE)
+    if (token !== feedToken) return
+    const seen = new Set(serverPosts.value.map((p) => p.id))
+    serverPosts.value = [...serverPosts.value, ...data.filter((p) => !seen.has(p.id))]
+    nextPage.value += 1
+    hasMore.value = data.length === PAGE_SIZE
+  } catch {
+    if (token !== feedToken) return
+    notify.error('載入更多失敗，請再試一次')
+    hasMore.value = false  // 停止自動重試；使用者可按「載入更多」
+    loadMoreFailed.value = true
+  } finally {
+    if (token === feedToken) loadingMore.value = false
+  }
+}
+
+const loadMoreFailed = ref(false)
+const retryLoadMore = () => {
+  loadMoreFailed.value = false
+  hasMore.value = true
+  void loadMore()
+}
+
+const maybeLoadMore = async () => {
+  const el = sentinel.value
+  if (!el || !hasMore.value) return
+  if (el.getBoundingClientRect().top < window.innerHeight + 200) await loadMore()
 }
 
 const like = async (e: Event, postId: string, delta: 1 | -1) => {
@@ -67,8 +120,10 @@ const like = async (e: Event, postId: string, delta: 1 | -1) => {
     return
   }
   try {
-    await secondReaderService.likePost(postId, delta)
-    await fetchPosts()
+    // 用後端回傳的最新貼文就地更新，不重載列表（否則已捲動載入的頁面會被重置）
+    const { data } = await secondReaderService.likePost(postId, delta)
+    const i = serverPosts.value.findIndex((p) => p.id === postId)
+    if (i >= 0) serverPosts.value[i] = data
   } catch {
     notify.error('操作失敗')
   }
@@ -102,6 +157,25 @@ const openCompose = () => {
 
 onMounted(() => {
   void fetchPosts()
+  if (!isDemoMode) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadMore()
+      },
+      { rootMargin: '200px' }
+    )
+  }
+})
+
+// sentinel 在載入中會被 v-else 的列表換掉，所以每次出現都要重新觀察
+watch(sentinel, (el, old) => {
+  if (old) observer?.unobserve(old)
+  if (el) observer?.observe(el)
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  observer = null
 })
 </script>
 
@@ -194,6 +268,15 @@ onMounted(() => {
         </div>
       </li>
     </ul>
+
+    <template v-if="!isDemoMode && !loading && !error">
+      <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
+      <p v-if="loadingMore" class="muted more">載入更多…</p>
+      <button v-else-if="loadMoreFailed" type="button" class="tool more" @click="retryLoadMore">
+        載入失敗，點此重試
+      </button>
+      <p v-else-if="!hasMore && displayPosts.length > 0" class="muted more">已經到底了</p>
+    </template>
 
     <p v-if="!loading && filteredPosts.length === 0" class="empty">沒有符合的貼文。</p>
   </div>
@@ -428,6 +511,14 @@ onMounted(() => {
 .cc {
   font-weight: 500;
   opacity: 0.85;
+}
+.sentinel {
+  height: 1px;
+}
+.more {
+  display: block;
+  margin: 0.75rem auto 0;
+  text-align: center;
 }
 .empty {
   text-align: center;

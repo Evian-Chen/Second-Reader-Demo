@@ -1,11 +1,17 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace backend.Dto.ReadingPost
 {
+    /// <summary>貼文提到的書目（Book 表，非某位賣家的上架）</summary>
+    public class PostBookDto
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+        public string ISBN { get; set; } = string.Empty;
+    }
+
     public class ReadingPostDto
     {
         [BindNever]
@@ -15,7 +21,12 @@ namespace backend.Dto.ReadingPost
         public int Rating { get; set; }
         public int Likes { get; set; }
         public int CommentCount { get; set; }
+        public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string AccountId { get; set; } = string.Empty;
+        /// <summary>目前登入者是否已按讚（未登入為 false）</summary>
+        public bool LikedByMe { get; set; }
+        public Guid? BookId { get; set; }
+        public PostBookDto? Book { get; set; }
     }
 }

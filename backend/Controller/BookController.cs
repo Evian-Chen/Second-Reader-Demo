@@ -11,6 +11,7 @@ using backend.Dto.UserBook;
 using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
+using backend.Service;
 using backend.Model;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,10 +27,12 @@ namespace backend.Controller
         private readonly IAppUserService _userService;
         private readonly IOcrService _ocrService;
         private readonly IGoogleBookService _googleService;
+        private readonly IBookCatalogService _catalog;
         private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
-        public BookController(IBooksRepository booksRepo, IAppUserService userService, IOcrService ocrService, IGoogleBookService googleService)
+        public BookController(IBooksRepository booksRepo, IAppUserService userService, IOcrService ocrService, IGoogleBookService googleService, IBookCatalogService catalog)
         {
+            _catalog = catalog;
             _booksRepo = booksRepo;
             _userService = userService;
             _ocrService = ocrService;
@@ -48,6 +51,29 @@ namespace backend.Controller
             pageSize = Math.Clamp(pageSize, 1, 100);
             var books = await _booksRepo.GetAllAsync(pageNum, pageSize) ?? [];
             return Ok(books.Select(b => b.ToUserBookSummaryDto()).ToList());
+        }
+
+        /// <summary>
+        /// 搜尋書目（Book 表），給發文時選書用
+        /// </summary>
+        [HttpGet("catalog")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<CatalogBookDto>>> SearchCatalog([FromQuery] string keyword, [FromQuery] int limit = 20)
+        {
+            return Ok(await _catalog.SearchAsync(keyword, limit));
+        }
+
+        /// <summary>
+        /// 以 ISBN 取得書目；資料庫沒有時向 Google Books 查詢並建立（冪等）
+        /// </summary>
+        [HttpPost("catalog")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<CatalogBookDto>> GetOrCreateCatalogBook([FromBody] AddCatalogBookDto dto)
+        {
+            return Ok(await _catalog.GetOrCreateByIsbnAsync(dto.ISBN));
         }
 
         /// <summary>
