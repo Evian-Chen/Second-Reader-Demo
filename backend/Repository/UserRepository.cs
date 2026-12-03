@@ -1,18 +1,20 @@
-using backend.Exceptions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using backend.Data;
 using backend.Dto.Me;
+using backend.Exceptions;
 using backend.Interface;
 using backend.Mapper;
+using backend.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
 {
     public class UserRepository : IUserRepository
     {
+        public const int MaxSearchLength = 50;
         private readonly ApplicationDBContext _context;
         public UserRepository(ApplicationDBContext context)
         {
@@ -33,10 +35,63 @@ namespace backend.Repository
             return [.. followings.Select(f => f.ToUserFollowDto())];
         }
 
-        public async Task<UserDto> GetUserInfoAsync(string accountId)
+        public async Task<PublicUserDto> GetPublicUserAsync(string accountId, AppUser? viewer)
         {
-            var user = await _context.AppUsers.Include(u => u.UserProfile).FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
-            return user.ToUserDto();
+            var user = await _context.AppUsers.AsNoTracking().Include(u => u.UserProfile)
+                           .FirstOrDefaultAsync(u => u.AccountId == accountId)
+                       ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
+
+            // 聯絡方式：本人，或雙方曾經成立買賣（ContactGrant）才公開；email 任何情況都不對他人公開
+            var showContact = false;
+            var isFollowing = false;
+            if (viewer != null)
+            {
+                if (viewer.Id == user.Id) showContact = true;
+                else
+                {
+                    var (a, b) = ContactGrant.Order(viewer.Id, user.Id);
+                    showContact = await _context.ContactGrants.AnyAsync(g => g.UserAId == a && g.UserBId == b);
+                    isFollowing = await _context.UserFollows.AnyAsync(f => f.FollowerId == viewer.Id && f.FollowedId == user.Id);
+                }
+            }
+            return user.ToPublicUserDto(showContact, isFollowing);
+        }
+
+        public async Task<List<UserSearchResultDto>> SearchUsersAsync(string q, int pageNum, int pageSize, AppUser? viewer)
+        {
+            q = q?.Trim() ?? string.Empty;
+            if (q.Length == 0) return [];
+            if (q.Length > MaxSearchLength)
+                throw new BadRequestException(ErrorCodes.ValidationError, $"Search keyword is too long (max {MaxSearchLength}).");
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+
+            var escaped = q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            var contains = "%" + escaped + "%";
+            var prefix = escaped + "%";
+            var viewerId = viewer?.Id ?? Guid.Empty;
+
+            return await _context.AppUsers.AsNoTracking()
+                .Where(u => EF.Functions.ILike(u.AccountId, contains, "\\")
+                         || (u.UserProfile != null && EF.Functions.ILike(u.UserProfile.DisplayName, contains, "\\")))
+                // 完全相符 > 前綴相符 > 其他；同級依 AccountId（穩定分頁）
+                .OrderBy(u => EF.Functions.ILike(u.AccountId, escaped, "\\")
+                              || (u.UserProfile != null && EF.Functions.ILike(u.UserProfile.DisplayName, escaped, "\\")) ? 0
+                            : EF.Functions.ILike(u.AccountId, prefix, "\\")
+                              || (u.UserProfile != null && EF.Functions.ILike(u.UserProfile.DisplayName, prefix, "\\")) ? 1
+                            : 2)
+                .ThenBy(u => u.AccountId)
+                .Skip((pageNum - 1) * pageSize).Take(pageSize)
+                .Select(u => new UserSearchResultDto
+                {
+                    AccountId = u.AccountId,
+                    DisplayName = u.UserProfile != null ? u.UserProfile.DisplayName : string.Empty,
+                    Bio = u.UserProfile != null ? u.UserProfile.Bio : string.Empty,
+                    FollowerCount = u.UserProfile != null ? u.UserProfile.FollowerCount : 0,
+                    FollowingCount = u.UserProfile != null ? u.UserProfile.FollowingCount : 0,
+                    IsFollowing = _context.UserFollows.Any(f => f.FollowerId == viewerId && f.FollowedId == u.Id),
+                })
+                .ToListAsync();
         }
     }
 }

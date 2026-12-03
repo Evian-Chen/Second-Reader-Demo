@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { UserBookSummaryDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -8,8 +8,9 @@ import { isDemoMode } from '@/config/demoMode'
 import { demoBooks } from '@/data/demoMocks'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
+const route = useRoute()
 const books = ref<UserBookSummaryDto[]>([])
-const keyword = ref('')
+const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
 const loading = ref(false)
 const error = ref('')
 const authStore = useAuthStore()
@@ -59,7 +60,8 @@ const searchBooks = async () => {
   }
 }
 
-onMounted(fetchBooks)
+// 從搜尋頁點進來時網址帶 ?keyword=，直接套用篩選
+onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
 </script>
 
 <template>

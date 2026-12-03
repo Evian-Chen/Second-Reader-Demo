@@ -260,6 +260,13 @@
 - [ ] 三類搜尋共通：大小寫不敏感、substring、`%` / `_` 跳脫、空字串 / 超長、分頁穩定排序；書籍 Tab 的上架數只算 `Listed`。
 - [ ] 大小寫不敏感、substring 比對（帳號與顯示名稱）、`%` / `_` 跳脫、空字串 / 超長、排序與分頁、無個人資料的使用者、不洩漏 email；聯絡方式在「未登入 / 無關係 / 賣家接受後雙方 / 之後訂單取消或書下架仍可見 / 重複接受不重複寫入」各情境下的可見性；保留字帳號。
 
+**實作狀態（程式已完成，尚未對真實資料庫跑過）**
+- [x] 後端：`GET /api/users/search`、`GET /api/books/catalog/search`（書名，附 `ListedCount`）、`PublicUserDto`（`GET /api/users/{accountId}` 不再回 email；IG / Threads 僅本人或有 `ContactGrant` 才有值，否則 `null`；另帶 `isFollowing`）、`ContactGrant` model + DbContext 設定（複合主鍵、兩端 cascade、`UserAId < UserBId` check constraint）、賣家接受訂單時同交易 `INSERT ... ON CONFLICT DO NOTHING` 寫入授權。使用者搜尋排序：完全相符 > 前綴 > 其他，再依 `AccountId`；關鍵字上限 50（超過回 400）。
+- [x] 前端：`SearchView`（`/search?q=&tab=posts|books|users`，三個 Tab 各自分頁 / 無限捲動、切到才載入並快取、關鍵字變了才清除）、導覽列搜尋框（Enter 導向）、`BooksView` 讀 `?keyword=`（書籍結果點擊後依書名篩選上架列表）、Demo 模式本地過濾、`getUserByAccountId` 改回傳 `PublicUserDto`。
+- [x] 測試：`ContactGrantTests`（雙向排序一致）；其餘資料層測試留 Phase 9。
+- [ ] **Migration（待辦，等其他部分差不多再跑）**：新增 `ContactGrant` 資料表（含 check constraint `CK_ContactGrant_Ordered`）。**在 migration 套用到 Neon 之前，賣家「接受訂單」會因為資料表不存在而失敗**，請先套用再測接受流程。`backend/Migrations/` 仍被 `.gitignore` 且本機沒有檔案，產生 migration 前需先決定如何處理既有結構。建議把 Phase 8 的通知欄位變更一起併入同一個 migration。
+- [ ] 未做（留待 Phase 10）：`OrderItemDto` / 銷售明細附帶對方聯絡方式（目前雙方成立後，從對方個人頁即可看到 IG / Threads）；`/api/search/summary`（各 Tab 總數）；導覽列搜尋框的行動版版面；`pg_trgm` 索引（Phase 11 評估）；`UserProfileView` 的追蹤狀態仍用既有 followings 查詢，尚未改用 `isFollowing`。
+
 ---
 
 ## Phase 8：通知重構與多語系

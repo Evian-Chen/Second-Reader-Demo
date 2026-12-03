@@ -13,6 +13,12 @@ namespace backend.Dto.GoogleBook
         public BookCategory BookCategory { get; set; }
     }
 
+    /// <summary>搜尋頁的書籍結果：書目 + 目前上架（Listed）數量</summary>
+    public class BookSearchResultDto : CatalogBookDto
+    {
+        public int ListedCount { get; set; }
+    }
+
     public class AddCatalogBookDto
     {
         [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(20, MinimumLength = 10)]

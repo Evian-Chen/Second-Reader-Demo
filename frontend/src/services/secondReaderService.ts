@@ -17,6 +17,9 @@ import type {
   UserBookListingDetailDto,
   UserBookSummaryDto,
   UserDto,
+  PublicUserDto,
+  UserSearchResultDto,
+  BookSearchResultDto,
   UserFollowDto,
   WaitlistDto,
 } from '@/api/types/secondReader'
@@ -28,7 +31,7 @@ export const secondReaderService = {
 
   /** 公開使用者基本資料（後端 GET /api/users/{accountId}） */
   getUserByAccountId(accountId: string) {
-    return api.get<UserDto>(`/api/users/${encodeURIComponent(accountId)}`)
+    return api.get<PublicUserDto>(`/api/users/${encodeURIComponent(accountId)}`)
   },
 
   getUserFollowers(accountId: string) {
@@ -65,6 +68,18 @@ export const secondReaderService = {
 
   searchBooks(keyword: string) {
     return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword } })
+  },
+
+  searchPosts(keyword: string, pageNum = 1, pageSize = 20) {
+    return api.get<ReadingPostDto[]>('/api/reading-posts/search', { params: { keyword, pageNum, pageSize } })
+  },
+
+  searchBookCatalog(q: string, pageNum = 1, pageSize = 20) {
+    return api.get<BookSearchResultDto[]>('/api/books/catalog/search', { params: { q, pageNum, pageSize } })
+  },
+
+  searchUsers(q: string, pageNum = 1, pageSize = 20) {
+    return api.get<UserSearchResultDto[]>('/api/users/search', { params: { q, pageNum, pageSize } })
   },
 
   getPosts(pageNum = 1, pageSize = 20) {

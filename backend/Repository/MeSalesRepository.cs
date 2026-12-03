@@ -41,11 +41,14 @@ namespace backend.Repository
             OrderStateMachine.EnsureOpen(item.Order!.OrderStatus);
             OrderItemStateMachine.Instance.EnsureTransition(item.OrderItemStatus, OrderItemStatus.Accepted);
 
-            // TODO(Phase 7B): 同一個交易內寫入 ContactGrant（買賣雙方互相公開聯絡方式），需要新的 migration。
             return await _context.RunInTransactionAsync(async () =>
             {
                 await _context.TransitionOrderItemAsync(item.Id, OrderItemStatus.Pending, OrderItemStatus.Accepted);
                 await _context.TransitionUserBookAsync(item.UserBookId, UserBookStatus.WaitForConfirmation, UserBookStatus.InProgress);
+                // 買賣成立 → 雙方永久互相公開聯絡方式（複合主鍵 + ON CONFLICT 保證冪等）
+                var (a, b) = ContactGrant.Order(user.Id, item.Order.BuyerId);
+                await _context.Database.ExecuteSqlInterpolatedAsync(
+                    $@"INSERT INTO ""ContactGrant"" (""UserAId"", ""UserBId"", ""CreatedAt"") VALUES ({a}, {b}, {DateTime.UtcNow}) ON CONFLICT DO NOTHING");
                 await _notiRepo.CreateOrderAcceptedAsync(item.Order.Buyer!, item.UserBookId);
                 await _context.SaveChangesAsync();
                 return (OrderItemDto?)item.ToOrderItemDtoFromOrderItem();

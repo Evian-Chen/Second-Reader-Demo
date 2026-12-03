@@ -13,6 +13,34 @@ export interface UserDto {
   userProfile?: UserProfileDto | null
 }
 
+/** 他人可見的使用者資料（無 email；IG / Threads 僅本人或有買賣關係才有值，否則為 null） */
+export interface PublicUserDto {
+  accountId: string
+  createdAt: string
+  instagramAccount?: string | null
+  threadsAccount?: string | null
+  userProfile?: UserProfileDto | null
+  isFollowing?: boolean
+}
+
+export interface UserSearchResultDto {
+  accountId: string
+  displayName: string
+  bio: string
+  followerCount: number
+  followingCount: number
+  isFollowing: boolean
+}
+
+export interface BookSearchResultDto {
+  id: string
+  title: string
+  author: string
+  isbn: string
+  bookCategory: string
+  listedCount: number
+}
+
 export interface UserFollowDto {
   followerId: string
   followedId: string

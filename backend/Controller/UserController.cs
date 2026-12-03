@@ -1,7 +1,4 @@
-using System;
-using backend.Exceptions;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using backend.Dto.Error;
 using backend.Dto.Me;
@@ -17,16 +14,35 @@ namespace backend.Controller
     public class UserController : ControllerBase
     {
         private readonly IUserRepository _userRepo;
+        /// <summary>公開端點；有帶 token 時才有 AppUser</summary>
+        private AppUser? viewer => HttpContext.Items["AppUser"] as AppUser;
+
         public UserController(IUserRepository userRepo)
         {
             _userRepo = userRepo;
         }
 
-        [HttpGet("{accountId}")]
+        /// <summary>
+        /// 搜尋使用者（帳號或顯示名稱含關鍵字，不分大小寫；不回傳聯絡資訊）
+        /// </summary>
+        // 字面路由 "search" 優先於 {accountId}；"search" 也是保留帳號，不會與真實帳號衝突
+        [HttpGet("search")]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<UserDto>> GetUserInfo([FromRoute] string accountId)
+        public async Task<ActionResult<List<UserSearchResultDto>>> Search([FromQuery] string? q, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 20)
         {
-            return await _userRepo.GetUserInfoAsync(accountId);
+            return Ok(await _userRepo.SearchUsersAsync(q ?? string.Empty, pageNum, pageSize, viewer));
+        }
+
+        /// <summary>
+        /// 取得使用者公開資料（無 email；IG / Threads 僅本人或有買賣關係者可見）
+        /// </summary>
+        [HttpGet("{accountId}")]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<PublicUserDto>> GetUserInfo([FromRoute] string accountId)
+        {
+            return await _userRepo.GetPublicUserAsync(accountId, viewer);
         }
 
         [HttpGet("{accountId}/followers")]

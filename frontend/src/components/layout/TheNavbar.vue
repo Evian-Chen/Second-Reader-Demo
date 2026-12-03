@@ -17,6 +17,14 @@ const route = useRoute()
 
 const isSidebarOpen = ref(false)
 const showProfileMenu = ref(false)
+const navSearch = ref('')
+const submitSearch = () => {
+  const text = navSearch.value.trim()
+  if (!text) return
+  uiStore.setNotificationDropdown(false)
+  void router.push({ path: '/search', query: { q: text, tab: 'posts' } })
+  closeSidebar()
+}
 
 const navLinks = computed(() => {
   const mainRoute = router.options.routes.find((r) => r.path === '/')
@@ -175,6 +183,16 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <input
+        v-model="navSearch"
+        class="nav-search"
+        type="search"
+        placeholder="搜尋貼文、書籍、使用者…"
+        aria-label="全站搜尋"
+        maxlength="50"
+        @keyup.enter="submitSearch"
+      />
+
       <div class="actions desktop-only">
         <button class="icon-btn" title="發布貼文" @click="openPostModal">✎</button>
         <button class="icon-btn" title="上架書籍" @click="openUploadModal">⊞</button>
@@ -309,6 +327,21 @@ onBeforeUnmount(() => {
   gap: 8px;
   align-items: center;
   cursor: pointer;
+}
+
+.nav-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+  margin: 0 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.9rem;
+  outline: none;
+}
+.nav-search:focus {
+  border-color: #111827;
 }
 
 .brand-logo {

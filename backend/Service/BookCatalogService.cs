@@ -12,6 +12,8 @@ namespace backend.Service
     {
         /// <summary>在書目（Book 表）內以書名 / 作者 / ISBN 搜尋（不分大小寫）</summary>
         Task<List<CatalogBookDto>> SearchAsync(string keyword, int limit);
+        /// <summary>搜尋頁用：書名含關鍵字（不分大小寫），附目前上架數量，分頁、穩定排序</summary>
+        Task<List<BookSearchResultDto>> SearchByTitlePagedAsync(string q, int pageNum, int pageSize);
         /// <summary>以 ISBN 取得書目；資料庫沒有就向 Google Books 查詢並建立（冪等）</summary>
         Task<CatalogBookDto> GetOrCreateByIsbnAsync(string isbn);
     }
@@ -50,6 +52,32 @@ namespace backend.Service
                 .OrderBy(b => b.Title).Take(limit)
                 .ToListAsync();
             return books.Select(ToDto).ToList();
+        }
+
+        public async Task<List<BookSearchResultDto>> SearchByTitlePagedAsync(string q, int pageNum, int pageSize)
+        {
+            q = q?.Trim() ?? string.Empty;
+            if (q.Length == 0) return [];
+            if (q.Length > 50)
+                throw new BadRequestException(ErrorCodes.ValidationError, "Search keyword is too long (max 50).");
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+
+            var pattern = "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            return await _context.Books.AsNoTracking()
+                .Where(b => EF.Functions.ILike(b.Title, pattern, "\\"))
+                .OrderBy(b => b.Title).ThenBy(b => b.Id)
+                .Skip((pageNum - 1) * pageSize).Take(pageSize)
+                .Select(b => new BookSearchResultDto
+                {
+                    Id = b.Id,
+                    Title = b.Title,
+                    Author = b.Author,
+                    ISBN = b.ISBN,
+                    BookCategory = b.BookCategory,
+                    ListedCount = _context.UserBooks.Count(ub => ub.BookId == b.Id && ub.UserBookStatus == Enums.UserBookStatus.Listed),
+                })
+                .ToListAsync();
         }
 
         public async Task<CatalogBookDto> GetOrCreateByIsbnAsync(string isbn)

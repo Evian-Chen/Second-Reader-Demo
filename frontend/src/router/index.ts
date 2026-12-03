@@ -39,6 +39,12 @@ const router = createRouter({
           meta: { title: 'Post' },
         },
         {
+          path: 'search',
+          name: 'search',
+          component: () => import('@/views/SearchView.vue'),
+          meta: { title: 'Search' },
+        },
+        {
           path: 'user/:accountId',
           name: 'user-profile',
           component: () => import('@/views/UserProfileView.vue'),

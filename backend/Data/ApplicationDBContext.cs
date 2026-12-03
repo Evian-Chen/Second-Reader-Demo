@@ -30,6 +30,7 @@ namespace backend.Data
         public DbSet<UserFollow> UserFollows { get; set; }
         public DbSet<Comment> Comments { get; set; }
         public DbSet<PostLike> PostLikes { get; set; }
+        public DbSet<ContactGrant> ContactGrants { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -189,6 +190,18 @@ namespace backend.Data
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<Comment>()
                 .HasIndex(c => new { c.PostId, c.RootId });
+
+            // ===== 聯絡方式授權（買賣成立後永久互相公開）=====
+            builder.Entity<ContactGrant>()
+                .HasKey(g => new { g.UserAId, g.UserBId });
+            builder.Entity<ContactGrant>()
+                .HasOne<AppUser>().WithMany().HasForeignKey(g => g.UserAId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ContactGrant>()
+                .HasOne<AppUser>().WithMany().HasForeignKey(g => g.UserBId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ContactGrant>()
+                .ToTable(t => t.HasCheckConstraint("CK_ContactGrant_Ordered", "\"UserAId\" < \"UserBId\""));
 
             // ===== 追蹤 =====
             builder.Entity<UserFollow>()

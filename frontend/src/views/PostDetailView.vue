@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { CommentDto, ReadingPostDto, UserBookSummaryDto, UserDto } from '@/api/types/secondReader'
+import type { CommentDto, ReadingPostDto, UserBookSummaryDto, PublicUserDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
@@ -19,7 +19,7 @@ const demoData = useDemoDataStore()
 const { posts: demoPosts, demoPostRoots, demoPostReplies } = storeToRefs(demoData)
 
 const post = ref<ReadingPostDto | null>(null)
-const authorProfile = ref<UserDto | null>(null)
+const authorProfile = ref<PublicUserDto | null>(null)
 const loading = ref(true)
 const error = ref('')
 

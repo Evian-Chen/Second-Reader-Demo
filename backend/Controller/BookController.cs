@@ -64,6 +64,17 @@ namespace backend.Controller
         }
 
         /// <summary>
+        /// 搜尋頁用：書名含關鍵字的書目，附目前上架數量（分頁）
+        /// </summary>
+        [HttpGet("catalog/search")]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<BookSearchResultDto>>> SearchCatalogPaged([FromQuery] string? q, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 20)
+        {
+            return Ok(await _catalog.SearchByTitlePagedAsync(q ?? string.Empty, pageNum, pageSize));
+        }
+
+        /// <summary>
         /// 以 ISBN 取得書目；資料庫沒有時向 Google Books 查詢並建立（冪等）
         /// </summary>
         [HttpPost("catalog")]

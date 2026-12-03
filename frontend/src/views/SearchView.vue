@@ -1,0 +1,284 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router'
+import { secondReaderService } from '@/services/secondReaderService'
+import type { BookSearchResultDto, ReadingPostDto, UserSearchResultDto } from '@/api/types/secondReader'
+import { useDemoDataStore } from '@/stores/demoData'
+import { isDemoMode } from '@/config/demoMode'
+import { demoBooks, demoPublicProfiles, demoProfileFollowStats } from '@/data/demoMocks'
+import { formatTimeAgo } from '@/utils/timeFormat'
+import { encodeRouteGuid } from '@/utils/routeObfuscation'
+
+type TabKey = 'posts' | 'books' | 'users'
+const PAGE_SIZE = 20
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'posts', label: '貼文' },
+  { key: 'books', label: '書籍' },
+  { key: 'users', label: '使用者' },
+]
+
+const route = useRoute()
+const router = useRouter()
+const demoData = useDemoDataStore()
+const { posts: demoPosts } = storeToRefs(demoData)
+
+const q = computed(() => String(route.query.q ?? '').trim())
+const tab = computed<TabKey>(() => {
+  const t = String(route.query.tab ?? 'posts')
+  return t === 'books' || t === 'users' ? t : 'posts'
+})
+
+interface TabState<T> {
+  items: T[]
+  loading: boolean
+  loadingMore: boolean
+  error: string
+  hasMore: boolean
+  nextPage: number
+  loadedFor: string | null // 已載入的關鍵字；與目前 q 不同就要重載
+  failedMore: boolean
+}
+const blank = <T,>(): TabState<T> => ({
+  items: [], loading: false, loadingMore: false, error: '', hasMore: true, nextPage: 1, loadedFor: null, failedMore: false,
+})
+const posts = ref(blank<ReadingPostDto>())
+const books = ref(blank<BookSearchResultDto>())
+const users = ref(blank<UserSearchResultDto>())
+
+const stateOf = (k: TabKey) => (k === 'posts' ? posts.value : k === 'books' ? books.value : users.value)
+let token = 0 // 關鍵字或分頁切換時作廢舊請求
+
+/** 示範模式：本地過濾 */
+function demoResults(k: TabKey): unknown[] {
+  const needle = q.value.toLowerCase()
+  if (k === 'posts')
+    return demoPosts.value.filter((p) => p.title.toLowerCase().includes(needle) || p.content.toLowerCase().includes(needle))
+  if (k === 'books') {
+    const seen = new Map<string, BookSearchResultDto>()
+    for (const b of demoBooks) {
+      if (!b.title.toLowerCase().includes(needle)) continue
+      const cur = seen.get(b.isbn)
+      if (cur) cur.listedCount += 1
+      else seen.set(b.isbn, { id: b.isbn, title: b.title, author: b.author, isbn: b.isbn, bookCategory: b.bookCategory, listedCount: 1 })
+    }
+    return [...seen.values()]
+  }
+  return Object.entries(demoPublicProfiles)
+    .filter(([id, p]) => id.toLowerCase().includes(needle) || p.displayName.toLowerCase().includes(needle))
+    .map(([id, p]) => ({
+      accountId: id,
+      displayName: p.displayName,
+      bio: p.bio,
+      followerCount: demoProfileFollowStats[id]?.followers ?? 0,
+      followingCount: demoProfileFollowStats[id]?.following ?? 0,
+      isFollowing: false,
+    }))
+}
+
+async function fetchPage(k: TabKey, page: number): Promise<unknown[]> {
+  if (k === 'posts') return (await secondReaderService.searchPosts(q.value, page, PAGE_SIZE)).data
+  if (k === 'books') return (await secondReaderService.searchBookCatalog(q.value, page, PAGE_SIZE)).data
+  return (await secondReaderService.searchUsers(q.value, page, PAGE_SIZE)).data
+}
+
+/** 載入某個 Tab 的第一頁（同一個關鍵字已載入過就不重查） */
+async function loadTab(k: TabKey) {
+  const st = stateOf(k) as TabState<unknown>
+  if (!q.value || st.loadedFor === q.value) return
+  const myToken = ++token
+  Object.assign(st, blank<unknown>(), { loading: true, loadedFor: q.value })
+  if (isDemoMode) {
+    st.items = demoResults(k)
+    st.hasMore = false
+    st.loading = false
+    return
+  }
+  try {
+    const data = await fetchPage(k, 1)
+    if (myToken !== token) return
+    st.items = data
+    st.nextPage = 2
+    st.hasMore = data.length === PAGE_SIZE
+  } catch {
+    if (myToken !== token) return
+    st.error = '搜尋失敗，請稍後再試。'
+    st.hasMore = false
+    st.loadedFor = null
+  } finally {
+    if (myToken === token) st.loading = false
+  }
+  await nextTick()
+  void maybeLoadMore()
+}
+
+async function loadMore() {
+  const k = tab.value
+  const st = stateOf(k) as TabState<unknown>
+  if (isDemoMode || st.loading || st.loadingMore || !st.hasMore || !q.value) return
+  const myToken = token
+  st.loadingMore = true
+  try {
+    const data = await fetchPage(k, st.nextPage)
+    if (myToken !== token) return
+    st.items = [...st.items, ...data]
+    st.nextPage += 1
+    st.hasMore = data.length === PAGE_SIZE
+  } catch {
+    if (myToken !== token) return
+    st.failedMore = true
+    st.hasMore = false
+  } finally {
+    if (myToken === token) st.loadingMore = false
+  }
+}
+
+function retryMore() {
+  const st = stateOf(tab.value)
+  st.failedMore = false
+  st.hasMore = true
+  void loadMore()
+}
+
+const sentinel = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | null = null
+async function maybeLoadMore() {
+  const el = sentinel.value
+  if (el && el.getBoundingClientRect().top < window.innerHeight + 200) await loadMore()
+}
+
+function setTab(k: TabKey) {
+  void router.replace({ query: { ...route.query, tab: k } })
+}
+
+watch(
+  [q, tab],
+  ([newQ], [oldQ]) => {
+    if (newQ !== oldQ) {
+      // 關鍵字改變：清掉三個 Tab 的快取
+      posts.value = blank()
+      books.value = blank()
+      users.value = blank()
+    }
+    void loadTab(tab.value)
+  },
+  { immediate: true }
+)
+
+watch(sentinel, (el, old) => {
+  if (old) observer?.unobserve(old)
+  if (el) observer?.observe(el)
+})
+
+onMounted(() => {
+  if (!isDemoMode) {
+    observer = new IntersectionObserver(
+      (entries) => { if (entries.some((e) => e.isIntersecting)) void loadMore() },
+      { rootMargin: '200px' }
+    )
+    if (sentinel.value) observer.observe(sentinel.value)
+  }
+})
+onBeforeUnmount(() => { observer?.disconnect(); observer = null })
+
+const cur = computed(() => stateOf(tab.value) as TabState<unknown>)
+const counts = computed(() => ({
+  posts: posts.value.loadedFor ? posts.value.items.length : null,
+  books: books.value.loadedFor ? books.value.items.length : null,
+  users: users.value.loadedFor ? users.value.items.length : null,
+}))
+
+const goPost = (id: string) => void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(id) } })
+const goUser = (accountId: string) => void router.push({ name: 'user-profile', params: { accountId } })
+const goBooks = (title: string) => void router.push({ path: '/books', query: { keyword: title } })
+</script>
+
+<template>
+  <section class="search-page">
+    <h1 class="title">搜尋「{{ q }}」</h1>
+    <p v-if="!q" class="muted">請在上方搜尋框輸入關鍵字。</p>
+
+    <template v-else>
+      <div class="tabs" role="tablist">
+        <button
+          v-for="t in TABS"
+          :key="t.key"
+          type="button"
+          role="tab"
+          :aria-selected="tab === t.key"
+          :class="['tab', { active: tab === t.key }]"
+          @click="setTab(t.key)"
+        >
+          {{ t.label }}<span v-if="counts[t.key] !== null" class="cnt">{{ counts[t.key] }}{{ stateOf(t.key).hasMore ? '+' : '' }}</span>
+        </button>
+      </div>
+
+      <p v-if="cur.error" class="err">{{ cur.error }}</p>
+      <p v-else-if="cur.loading" class="muted">搜尋中…</p>
+
+      <ul v-else-if="tab === 'posts'" class="list">
+        <li v-for="p in posts.items" :key="p.id" class="card clickable" @click="goPost(p.id)">
+          <p class="meta">@{{ p.accountId }} · {{ formatTimeAgo(p.updatedAt) }}</p>
+          <h2 class="card-title">{{ p.title }}</h2>
+          <p class="body">{{ p.content }}</p>
+          <p v-if="p.book" class="meta">📖 {{ p.book.title }}</p>
+          <p class="meta">讚 {{ p.likes }} · 留言 {{ p.commentCount }}</p>
+        </li>
+      </ul>
+
+      <ul v-else-if="tab === 'books'" class="list">
+        <li v-for="b in books.items" :key="b.id" class="card clickable" @click="goBooks(b.title)">
+          <h2 class="card-title">{{ b.title }}</h2>
+          <p class="meta">{{ b.author || '作者不詳' }} · ISBN {{ b.isbn }}</p>
+          <p class="meta">{{ b.listedCount > 0 ? `目前 ${b.listedCount} 本上架中` : '目前無人上架' }}</p>
+        </li>
+      </ul>
+
+      <ul v-else class="list">
+        <li v-for="u in users.items" :key="u.accountId" class="card clickable user" @click="goUser(u.accountId)">
+          <div class="av">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
+          <div class="u-body">
+            <p class="card-title">{{ u.displayName || u.accountId }}</p>
+            <p class="meta">@{{ u.accountId }} · {{ u.followerCount }} 位追蹤者</p>
+            <p v-if="u.bio" class="body one">{{ u.bio }}</p>
+          </div>
+        </li>
+      </ul>
+
+      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="empty">沒有找到相符的結果。</p>
+
+      <template v-if="!isDemoMode && !cur.loading && !cur.error">
+        <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
+        <p v-if="cur.loadingMore" class="muted more">載入更多…</p>
+        <button v-else-if="cur.failedMore" type="button" class="retry more" @click="retryMore">載入失敗，點此重試</button>
+        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="muted more">已經到底了</p>
+      </template>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.search-page { max-width: 640px; margin: 0 auto; padding: 0 0 2.5rem; }
+.title { font-size: 1.4rem; font-weight: 800; margin: 0 0 1rem; color: #111827; word-break: break-word; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid #e5e7eb; margin-bottom: 1rem; }
+.tab { border: 0; background: none; padding: 0.6rem 0.9rem; font: inherit; font-weight: 600; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; }
+.tab.active { color: #111827; border-bottom-color: #111827; }
+.cnt { margin-left: 0.3rem; font-size: 0.8rem; opacity: 0.7; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
+.card { background: #fff; border: 1px solid #e8e8e8; border-radius: 14px; padding: 0.9rem 1.1rem; }
+.clickable { cursor: pointer; transition: border-color 0.15s; }
+.clickable:hover { border-color: #d1d5db; }
+.card-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.25rem; color: #111827; }
+.meta { font-size: 0.82rem; color: #9ca3af; margin: 0.15rem 0 0; }
+.body { color: #374151; font-size: 0.92rem; line-height: 1.6; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.body.one { -webkit-line-clamp: 1; }
+.user { display: flex; gap: 0.8rem; align-items: center; }
+.av { width: 42px; height: 42px; border-radius: 999px; background: #e5e7eb; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+.u-body { min-width: 0; }
+.muted { color: #6b7280; }
+.err { color: #b91c1c; }
+.empty { text-align: center; color: #9ca3af; padding: 1.5rem 0.5rem; }
+.sentinel { height: 1px; }
+.more { display: block; margin: 0.75rem auto 0; text-align: center; }
+.retry { border: 1px solid #e5e7eb; background: #fff; border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; font: inherit; }
+</style>

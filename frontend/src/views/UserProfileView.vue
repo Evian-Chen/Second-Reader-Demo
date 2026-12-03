@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { ReadingPostDto, UserBookSummaryDto, UserDto } from '@/api/types/secondReader'
+import type { PublicUserDto, ReadingPostDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
@@ -20,7 +20,7 @@ const { posts: demoPosts } = storeToRefs(demoData)
 
 const accountId = computed(() => String(route.params.accountId ?? ''))
 
-const user = ref<UserDto | null>(null)
+const user = ref<PublicUserDto | null>(null)
 const posts = ref<ReadingPostDto[]>([])
 const books = ref<UserBookSummaryDto[]>([])
 const followerCount = ref(0)
@@ -62,8 +62,6 @@ const load = async () => {
     if (isDemoMode) {
       user.value = {
         accountId: id,
-        email: '',
-        isSuspicious: false,
         createdAt: new Date().toISOString(),
         instagramAccount: '',
         threadsAccount: '',
