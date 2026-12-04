@@ -13,6 +13,8 @@ namespace backend.Enums
         CartItemExpired,
         InformPostCreaterNewComment,
         InformRootCommentCreaterNewComment,
-        WelcomeMsg
+        WelcomeMsg,
+        PostLiked,  // 有人對貼文按讚（新增的值一律加在最後面，不影響既有資料）
+        UserFollowed  // 有人追蹤你
     }
 }

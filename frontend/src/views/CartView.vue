@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { CartDto, PayMethod, DeliveryMethod, CartItemListingDto } from '@/api/types/secondReader'
@@ -13,6 +16,7 @@ import {
 } from '@/utils/orderDisplay'
 
 const router = useRouter()
+const { t } = useI18n()
 
 const cart = ref<CartDto | null>(null)
 const loading = ref(false)
@@ -55,8 +59,8 @@ const fetchCart = async () => {
     const { data } = await secondReaderService.getCart()
     cart.value = data
     initSelections(data.cartItems)
-  } catch {
-    error.value = '取得購物車失敗。'
+  } catch (err) {
+    error.value = errorMessage(err, 'cart.loadFailed')
   } finally {
     loading.value = false
   }
@@ -93,8 +97,8 @@ const remove = async (userBookId: string) => {
   try {
     await secondReaderService.removeCartItem(userBookId)
     await fetchCart()
-  } catch {
-    notify.error('移除失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'cart.removeFailed'))
   }
 }
 
@@ -104,17 +108,17 @@ const subtotal = () =>
 const validateAndCheckout = async () => {
   const items = cart.value?.cartItems || []
   if (items.length === 0) {
-    notify.warning('購物車是空的')
+    notify.warning(t('cart.emptyWarning'))
     return
   }
   for (const it of items) {
     const s = itemSelections.value[it.userBookId] || buildEmptySelection()
     if (!s.payment) {
-      notify.warning(`請為《${it.book.title}》選擇付款方式。`)
+      notify.warning(t('cart.needPay', { title: it.book.title }))
       return
     }
     if (!s.delivery) {
-      notify.warning(`請為《${it.book.title}》選擇出貨方式。`)
+      notify.warning(t('cart.needDelivery', { title: it.book.title }))
       return
     }
   }
@@ -132,7 +136,7 @@ const validateAndCheckout = async () => {
   }
 
   if (isDemoMode) {
-    notify.success('DEMO：訂單已送出（未連後端）')
+    notify.success(t('cart.demoOrderSent'))
     cart.value = { ...cart.value!, cartItems: [] }
     itemSelections.value = {}
     void router.push({ name: 'orders' })
@@ -142,12 +146,12 @@ const validateAndCheckout = async () => {
   submitting.value = true
   try {
     await secondReaderService.checkoutCart({ bookMethodsPair })
-    notify.success('訂單已建立')
+    notify.success(t('cart.orderCreated'))
     orderNote.value = ''
     await fetchCart()
     void router.push({ name: 'orders' })
-  } catch {
-    notify.error('結帳失敗，請稍後再試。')
+  } catch (err) {
+    notify.error(errorMessage(err, 'cart.checkoutFailed'))
   } finally {
     submitting.value = false
   }
@@ -165,45 +169,46 @@ watch(
 
 <template>
   <section class="page">
-    <button type="button" class="back" @click="router.back()">← 購物車</button>
+    <button type="button" class="back" @click="router.back()">← {{ t('cart.title') }}</button>
     <h1>
-      購物車 <span class="count">({{ cart?.cartItems?.length || 0 }} 件商品)</span>
+      {{ t('cart.title') }}
+      <span class="count">{{ t('cart.itemCount', { n: cart?.cartItems?.length || 0 }) }}</span>
     </h1>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode">載入中...</p>
+    <p v-if="loading && !isDemoMode">{{ t('common.state.loading') }}</p>
     <div v-else class="layout">
       <div class="main">
         <ul class="list">
           <li v-for="item in cart?.cartItems || []" :key="item.userBookId" class="card">
-            <button type="button" class="remove" title="移除此商品" @click="remove(item.userBookId)">🗑</button>
+            <button type="button" class="remove" :title="t('cart.removeItem')" :aria-label="t('cart.removeItem')" @click="remove(item.userBookId)">🗑</button>
             <div class="book-cover">{{ item.book.title.slice(0, 6) }}</div>
             <div class="body">
               <h3>{{ item.book.title }}</h3>
               <p class="meta">
                 {{ item.book.author }} · {{ bookConditionLabel(item.bookCondition || '') }} ·
-                賣家：{{ item.sellerAccountId }}
+                {{ t('cart.seller', { seller: item.sellerAccountId }) }}
               </p>
               <div class="fields">
                 <label class="field"
-                  >出貨方式<span class="req">*</span>
+                  >{{ t('cart.deliveryMethod') }}<span class="req">*</span>
                   <select
                     v-model="itemSelections[item.userBookId]!.delivery"
                     class="sel"
                     required
                   >
-                    <option value="" disabled>選擇出貨方式</option>
+                    <option value="" disabled>{{ t('cart.chooseDelivery') }}</option>
                     <option v-for="o in delOptsFor(item)" :key="o.value" :value="o.value">
                       {{ o.label }}
                     </option>
                   </select>
                 </label>
                 <label class="field"
-                  >付款方式<span class="req">*</span>
+                  >{{ t('cart.payMethod') }}<span class="req">*</span>
                   <select
                     v-model="itemSelections[item.userBookId]!.payment"
                     class="sel"
                   >
-                    <option value="" disabled>選擇付款方式</option>
+                    <option value="" disabled>{{ t('cart.choosePay') }}</option>
                     <option v-for="o in payOptsFor(item)" :key="o.value" :value="o.value">
                       {{ o.label }}
                     </option>
@@ -212,30 +217,30 @@ watch(
               </div>
             </div>
             <div class="right">
-              <p class="price">NT$ {{ item.price }}</p>
+              <p class="price">{{ formatPrice(item.price) }}</p>
             </div>
           </li>
         </ul>
         <div class="note-block">
-          <label for="orderNote">訂單備註（選填）</label>
+          <label for="orderNote">{{ t('cart.orderNote') }}</label>
           <textarea
             id="orderNote"
             v-model="orderNote"
             rows="3"
             class="note"
-            placeholder="如有特殊需求請在此說明…"
+            :placeholder="t('cart.orderNotePlaceholder')"
           />
         </div>
       </div>
       <aside class="summary">
-        <h3>訂單摘要</h3>
+        <h3>{{ t('cart.summary') }}</h3>
         <p class="line">
-          <span>商品小計</span><strong>NT$ {{ subtotal() }}</strong>
+          <span>{{ t('cart.subtotal') }}</span><strong>{{ formatPrice(subtotal()) }}</strong>
         </p>
-        <p class="line"><span>運費</span><span class="hint">依出貨方式而定</span></p>
+        <p class="line"><span>{{ t('cart.shipping') }}</span><span class="hint">{{ t('cart.shippingHint') }}</span></p>
         <hr class="hr" />
         <p class="line total">
-          <span>總計</span><strong>NT$ {{ subtotal() }}</strong>
+          <span>{{ t('cart.total') }}</span><strong>{{ formatPrice(subtotal()) }}</strong>
         </p>
         <button
           class="checkout"
@@ -243,17 +248,17 @@ watch(
           :disabled="!!submitting"
           @click="validateAndCheckout"
         >
-          確認下單
+          {{ t('cart.checkout') }}
         </button>
-        <p class="tips-title">💡 小提醒</p>
+        <p class="tips-title">{{ t('cart.tipsTitle') }}</p>
         <ul class="tips">
-          <li>每本書的出貨、付款方式可與賣家約定內容分開填寫。</li>
-          <li>下單後尚須待賣家確認，確認後再進行付款與取貨。</li>
-          <li>實際運費以您選擇的出貨方式與賣家說明為準。</li>
+          <li>{{ t('cart.tip1') }}</li>
+          <li>{{ t('cart.tip2') }}</li>
+          <li>{{ t('cart.tip3') }}</li>
         </ul>
       </aside>
     </div>
-    <p v-if="!loading && (!cart || cart.cartItems.length === 0)">目前購物車沒有商品。</p>
+    <p v-if="!loading && (!cart || cart.cartItems.length === 0)">{{ t('cart.empty') }}</p>
   </section>
 </template>
 

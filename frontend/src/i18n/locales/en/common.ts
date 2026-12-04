@@ -1,0 +1,36 @@
+/** Shared strings; page-specific strings live in their own namespace file */
+export default {
+  appName: 'Black & White Books',
+  actions: {
+    confirm: 'OK',
+    cancel: 'Cancel',
+    save: 'Save',
+    delete: 'Delete',
+    edit: 'Edit',
+    close: 'Close',
+    back: 'Back',
+    retry: 'Retry',
+    submit: 'Submit',
+    search: 'Search',
+    loadMore: 'Load more',
+  },
+  state: {
+    loading: 'Loading…',
+    loadingMore: 'Loading more…',
+    empty: 'Nothing here',
+    end: 'You have reached the end',
+    retryLoad: 'Failed to load. Tap to retry',
+  },
+  time: {
+    justNow: 'Just now',
+    minutesAgo: '{n} min ago',
+    hoursAgo: '{n} h ago',
+    daysAgo: '{n} d ago',
+  },
+  currency: 'NT$ {amount}',
+  language: {
+    label: 'Language',
+    'zh-TW': '繁體中文',
+    en: 'English',
+  },
+}

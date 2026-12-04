@@ -1,0 +1,31 @@
+export default {
+  invalidUser: 'Invalid user',
+  loadFailed: 'Unable to load this profile',
+  actionFailed: 'Action failed',
+  demoFollowed: 'DEMO: Followed',
+  demoUnfollowed: 'DEMO: Unfollowed',
+  follow: 'Follow',
+  unfollow: 'Unfollow',
+  stats: {
+    posts: '{n} posts',
+    followers: '{n} followers',
+    following: '{n} following',
+  },
+  tabs: {
+    posts: 'Posts',
+    books: 'Books',
+  },
+  noPosts: 'No posts yet',
+  noBooks: 'No books listed yet',
+  edit: {
+    title: 'Edit profile',
+    accountId: 'Account ID (you can keep the generated one)',
+    accountIdHint: 'Your account ID is used for search and your profile URL: 3–30 lowercase letters, numbers, underscores or dots. It cannot be changed once set.',
+    accountIdInvalid: 'Account ID must be 3–30 lowercase letters, numbers, underscores or dots.',
+    displayName: 'Name',
+    bio: 'Bio',
+    saving: 'Saving...',
+    save: 'Save changes',
+    saveFailed: 'Failed to save. Please try again later.',
+  },
+}

@@ -12,7 +12,7 @@ namespace backend.Interface
     /// </summary>
     public interface IMeNotificationRepository
     {
-        Task<List<NotificationDto>> GetNotificationAsync(bool unReadOnly, AppUser user);
+        Task<List<NotificationDto>> GetNotificationAsync(bool unReadOnly, AppUser user, int pageNum = 1, int pageSize = 20);
         /// <summary>讀取單筆（不改變已讀狀態；標記已讀請用 <see cref="MarkReadAsync"/>）</summary>
         Task<NotificationDto?> GetNotificationByIdAsync(AppUser user, Guid id);
         /// <summary>標記單筆已讀（冪等）；不是自己的通知回傳 null</summary>
@@ -34,6 +34,10 @@ namespace backend.Interface
         Task<NotificationDto> CreateCartItemExpiredAsync(AppUser user, Guid? userBookId);
         Task<NotificationDto> CreateWelcomeMessageAsync(AppUser user);
 
+        /// <summary>有人對貼文按讚 → 通知作者（自己按自己、同一個人對同一篇重複按讚不會再通知）；貼文不存在時回傳 null</summary>
+        Task<NotificationDto?> NotifyPostLikedAsync(AppUser liker, Guid postId);
+        /// <summary>有人追蹤你 → 通知被追蹤者（同一個人重複追蹤不會再通知）；回傳 null 代表略過</summary>
+        Task<NotificationDto?> NotifyUserFollowedAsync(AppUser follower, AppUser followed);
         /// <summary>有人在貼文底下留言 → 通知貼文作者</summary>
         Task<NotificationDto> InformPostCreaterNewCommentAsync(AppUser commenter, Guid postId, Guid? commentId = null);
         /// <summary>有人回覆留言 → 通知主留言作者</summary>

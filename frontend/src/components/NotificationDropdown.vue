@@ -7,6 +7,7 @@ import type { NotificationDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoNotifications } from '@/data/demoMocks'
 import { notificationLink } from '@/utils/notifications'
+import { useInfiniteList } from '@/composables/useInfiniteList'
 import { useUiStore } from '@/stores/ui'
 import NotificationItem from '@/components/NotificationItem.vue'
 
@@ -16,37 +17,25 @@ const { t } = useI18n()
 const router = useRouter()
 const uiStore = useUiStore()
 
-const notifications = ref<NotificationDto[]>([])
 const unReadOnly = ref(false)
-const loading = ref(false)
-const error = ref(false)
+const list = useInfiniteList<NotificationDto>(
+  async (page, size) => (await secondReaderService.getNotifications(unReadOnly.value, page, size)).data
+)
+const { sentinel, loading, loadingMore, error, hasMore, failedMore } = list
 
 const displayList = computed(() => {
   if (isDemoMode) {
     return unReadOnly.value ? demoNotifications.filter((n) => n.unRead) : demoNotifications
   }
-  return notifications.value
+  return list.items.value
 })
-
-const fetchRemote = async () => {
-  loading.value = true
-  error.value = false
-  try {
-    const { data } = await secondReaderService.getNotifications(unReadOnly.value)
-    notifications.value = data
-  } catch {
-    error.value = true
-  } finally {
-    loading.value = false
-  }
-}
 
 const readAll = async () => {
   if (isDemoMode) {
     return
   }
   await secondReaderService.readAllNotifications()
-  await fetchRemote()
+  await list.reset()
 }
 
 /** 點通知：標記已讀（本地先更新）後導向對應頁面 */
@@ -69,20 +58,16 @@ const openNotification = async (n: NotificationDto) => {
 const setUnReadTab = (value: boolean) => {
   unReadOnly.value = value
   if (!isDemoMode) {
-    void fetchRemote()
+    void list.reset()
   }
 }
 
 watch(
   () => props.open,
   (open) => {
-    if (!open) {
-      return
+    if (open && !isDemoMode) {
+      void list.reset()
     }
-    if (isDemoMode) {
-      return
-    }
-    void fetchRemote()
   }
 )
 </script>
@@ -104,6 +89,12 @@ watch(
         <NotificationItem :notification="n" />
       </li>
       <li v-if="displayList.length === 0" class="loading">{{ t('notification.empty') }}</li>
+      <template v-if="!isDemoMode">
+        <li ref="sentinel" class="sentinel" aria-hidden="true"></li>
+        <li v-if="loadingMore" class="loading">{{ t('notification.loadingMore') }}</li>
+        <li v-else-if="failedMore" class="loading clickable" @click="list.retry()">{{ t('notification.retry') }}</li>
+        <li v-else-if="!hasMore && displayList.length > 0" class="loading end">{{ t('notification.end') }}</li>
+      </template>
     </ul>
   </div>
 </template>
@@ -126,6 +117,8 @@ li { padding: 10px 12px; border-bottom: 1px solid #f1f1f1; }
 .content { color: #4b5563; }
 .time { color: #9ca3af; font-size: 12px; margin-top: 4px; }
 .loading { padding: 10px 12px; color: #4b5563; }
+.sentinel { height: 1px; padding: 0; border: 0; }
+.end { text-align: center; color: #9ca3af; }
 .clickable { cursor: pointer; }
 .clickable:hover { background: #f9fafb; }
 </style>

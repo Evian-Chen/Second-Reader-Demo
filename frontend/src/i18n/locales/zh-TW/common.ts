@@ -1,0 +1,36 @@
+/** 全站共用文案；各頁專屬文案放在各自的命名空間檔 */
+export default {
+  appName: '黑白冊',
+  actions: {
+    confirm: '確定',
+    cancel: '取消',
+    save: '儲存',
+    delete: '刪除',
+    edit: '編輯',
+    close: '關閉',
+    back: '返回',
+    retry: '重試',
+    submit: '送出',
+    search: '搜尋',
+    loadMore: '載入更多',
+  },
+  state: {
+    loading: '載入中…',
+    loadingMore: '載入更多…',
+    empty: '沒有資料',
+    end: '已經到底了',
+    retryLoad: '載入失敗，點此重試',
+  },
+  time: {
+    justNow: '剛剛',
+    minutesAgo: '{n} 分鐘前',
+    hoursAgo: '{n} 小時前',
+    daysAgo: '{n} 天前',
+  },
+  currency: '{amount} 元',
+  language: {
+    label: '語言',
+    'zh-TW': '繁體中文',
+    en: 'English',
+  },
+}

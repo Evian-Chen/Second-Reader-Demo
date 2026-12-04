@@ -37,11 +37,11 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<NotificationDto>>> GetNotification([FromQuery] bool UnReadOnly)
+        public async Task<ActionResult<List<NotificationDto>>> GetNotification([FromQuery] bool UnReadOnly, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 20)
         {
             // 取得通知（篩選未讀或不篩選拿全部）
 
-            var notifications = await _notiRepo.GetNotificationAsync(UnReadOnly, user) ?? [];
+            var notifications = await _notiRepo.GetNotificationAsync(UnReadOnly, user, pageNum, pageSize);
             return Ok(notifications);
         }
 

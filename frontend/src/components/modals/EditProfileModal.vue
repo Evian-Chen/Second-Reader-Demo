@@ -4,13 +4,14 @@ import { useAuthStore } from '@/stores/auth'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
 import { notify } from '@/utils/toast'
-import type { AxiosError } from 'axios'
-import type { ErrorResponseDTO } from '@/api/types/ErrorResponseDTO'
+import { errorMessage } from '@/i18n/errors'
+import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'updated'): void }>()
 
 const authStore = useAuthStore()
+const { t } = useI18n()
 const loading = ref(false)
 /** 首次設定個人資料：可保留系統產生的 AccountId，或改成自己的；完成後鎖定不可再改 */
 const isFirstSetup = computed(() => !isDemoMode && !authStore.userProfile?.userProfile)
@@ -54,7 +55,7 @@ const submit = async () => {
   }
   const accountId = isFirstSetup.value ? form.accountId.trim().toLowerCase() : me.accountId
   if (isFirstSetup.value && !ACCOUNT_ID_PATTERN.test(accountId)) {
-    notify.warning('帳號需為 3–30 字的小寫英文、數字、底線或點。')
+    notify.warning(t('profile.edit.accountIdInvalid'))
     return
   }
   loading.value = true
@@ -72,9 +73,7 @@ const submit = async () => {
     emit('updated')
     emit('close')
   } catch (e) {
-    // 錯誤訊息暫時直接顯示後端文字；Phase 8 改為依錯誤碼翻譯
-    const err = e as AxiosError<ErrorResponseDTO>
-    notify.error(err.response?.data?.error || '儲存失敗，請稍後再試。')
+    notify.error(errorMessage(e, 'profile.edit.saveFailed'))
   } finally {
     loading.value = false
   }
@@ -85,22 +84,22 @@ const submit = async () => {
   <div v-if="open" class="overlay" @click.self="emit('close')">
     <section class="modal">
       <div class="head">
-        <h3>編輯個人檔案</h3>
-        <button @click="emit('close')">✕</button>
+        <h3>{{ t('profile.edit.title') }}</h3>
+        <button :aria-label="t('common.actions.close')" @click="emit('close')">✕</button>
       </div>
       <div class="body">
         <template v-if="isFirstSetup">
-          <input v-model="form.accountId" placeholder="帳號（可保留系統產生的帳號）" maxlength="30" />
-          <p class="hint">帳號用於搜尋與個人頁網址，3–30 字的小寫英文、數字、底線或點。設定完成後無法再更改。</p>
+          <input v-model="form.accountId" :placeholder="t('profile.edit.accountId')" maxlength="30" />
+          <p class="hint">{{ t('profile.edit.accountIdHint') }}</p>
         </template>
-        <input v-model="form.displayName" placeholder="名稱" />
-        <textarea v-model="form.bio" placeholder="個人簡介" maxlength="200" />
+        <input v-model="form.displayName" :placeholder="t('profile.edit.displayName')" />
+        <textarea v-model="form.bio" :placeholder="t('profile.edit.bio')" maxlength="200" />
         <input v-model="form.instagram" placeholder="Instagram" />
         <input v-model="form.threads" placeholder="Threads" />
       </div>
       <div class="footer">
-        <button class="ghost" @click="emit('close')">取消</button>
-        <button class="primary" :disabled="loading" @click="submit">{{ loading ? '儲存中...' : '儲存變更' }}</button>
+        <button class="ghost" @click="emit('close')">{{ t('common.actions.cancel') }}</button>
+        <button class="primary" :disabled="loading" @click="submit">{{ loading ? t('profile.edit.saving') : t('profile.edit.save') }}</button>
       </div>
     </section>
   </div>

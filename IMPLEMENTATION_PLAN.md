@@ -269,7 +269,7 @@
 
 ---
 
-## Phase 8：通知重構與多語系（分兩段：8A 通知 ✅ 程式完成、8B 全站多語系 待做）
+## Phase 8：通知重構與多語系（8A 通知 ✅、8B 全站多語系 ✅，程式完成、尚未實機驗證）
 
 ### 8A：通知重構（已完成，尚未對真實資料庫跑過）
 
@@ -281,12 +281,15 @@
 - [x] 通知情境核對：結帳（買家 1 則、賣家每本書 1 則）、賣家接受 / 拒絕 / 出貨、買家確認收貨（賣家收到）、排隊遞補 / 排隊取消 / 購物車逾期、貼文新留言、回覆留言、歡迎訊息（與建立使用者同一次 `SaveChanges`，第一次改 AccountId 時 `MeRepository` 會一併轉移通知的收件人）。
 - [x] 賣家下架 / 刪書時通知購物車持有人與排隊者：**不需要新增**——賣家只能下架 `Drafted` / `Listed` / `Delisted` 的書，被預約（在購物車裡）的書直接禁止下架；`Listed` 的書沒有排隊者，仍保留的 `RemoveWaitlistAsync` 會通知殘留的排隊者。
 - [x] 後端回應中沒有自然語言：已檢查所有例外 / 回應字串皆為英文訊息 + 錯誤碼，中文只剩程式註解。
-- [ ] 選做未做：貼文被按讚通知、被追蹤通知（要新增 `NotificationType` 值，加在列舉最後以免影響既有資料）。
+- [x] 新通知類型 `PostLiked`（參數 `postId`、`postTitle`，actor＝按讚者）、`UserFollowed`（參數 `followerAccountId`，actor＝追蹤者）。列舉值加在最後，不影響既有資料。只有「真的新增了讚 / 追蹤」才通知；自己按自己不通知；同一個人對同一篇貼文、或對同一個人，只通知一次（取消再按 / 取消再追蹤不會洗版；貼文的重複判斷用 jsonb `JsonContains`，**需實跑確認**）。
+- [x] 順手修正：`FollowByUserIdAsync` 並發重複追蹤原本會因複合主鍵衝突而 500，現在視為已追蹤（冪等）。
+- [x] 通知列表改為分頁（`pageNum` 預設 1、`pageSize` 預設 20、上限 100），取代先前的固定 200 筆上限。
 
 **前端**
 - [x] 安裝 `vue-i18n`（v11），`src/i18n/`（`zh-TW`、`en` 語系檔，目前只含通知文案；語言依 `localStorage` → 瀏覽器語言 → 預設 zh-TW）；`setLocale()` 已寫好，**語言切換 UI 留 8B**。
 - [x] `utils/notifications.ts`：`type → 翻譯 key / 插值參數 / 導向連結` 對照表（訂單類 → `/orders`、賣家類 → `/sales`、遞補 → `/cart`、取消 / 逾期 → 書籍頁、留言 → 貼文頁、歡迎訊息不導向）；未知類型用通用文案，不會壞掉。
 - [x] `NotificationItem` 共用元件；通知下拉面板與通知頁都改用它，點通知 → 標記已讀（本地先更新、失敗還原）→ 導向；空狀態、錯誤狀態。
+- [x] 通知下拉面板與通知頁都做了**無限捲動**（共用 `composables/useInfiniteList`：以 id 去重、切換「全部 / 未讀」或重新整理時作廢舊請求、載入失敗停止自動重試並提供重試按鈕）。
 - [x] Demo 模式通知改為新格式（用真實的類型名稱）。
 - [x] 測試：`backend.Tests` 新增通知 DTO 參數解析（共 30 個）；vitest 新增語系 key 完整性（兩份語系 key 必須一致、每個通知類型兩種語言都有文案）。
 
@@ -294,13 +297,20 @@
 - `Notification`：**刪除** `Title`、`Content` 欄位（舊通知的文字會遺失，已確認）、**新增** `ParamsJson`（jsonb，預設 `'{}'`；舊通知會變成沒有參數的空物件，前端會顯示類型對應的通用文案，但缺少書名等細節）。
 - 在 migration 套用前，後端與資料庫結構不一致：**所有會寫通知的流程（結帳、接受、拒絕、出貨、收貨、留言、建立新使用者）都會失敗**。請先套用 migration 再測。
 
-### 8B：全站多語系（待做）
+### 8B：全站多語系（已完成）
 
-**前端 i18n**
-- [ ] 語言切換 UI（導覽列），使用 `setLocale()`；日期 / 金額格式依 locale。
-- [ ] 把各 View / Component 內寫死的中文文案抽到語系檔（逐頁清單：Login、Navbar、Books、BookDetail、Posts、PostDetail、Cart、Orders、Sales、Me*、Search、各 Modal）。
-- [ ] 後端錯誤碼 → 翻譯文字（共用 `errorMessage(code)` 工具）。
-- [ ] 其餘語系檔 key 完整性已有 vitest 守著，新增文案時兩份語系都要補。
+- [x] 語系檔依命名空間拆成 `src/i18n/locales/{zh-TW,en}/*.ts`：`common`（共用）、`errors`（後端錯誤碼）、`notification`、`nav`、`auth`、`books`、`posts`、`search`、`cart`、`orders`（含訂單 / 付款 / 取貨 / 書況等列舉標籤）、`sales`、`profile`、`me`。zh-TW 沿用原本的中文用字；en 為對應英文。
+- [x] 語言切換 UI：`LanguageSwitcher`（導覽列桌機版與手機側欄）；選擇存 `localStorage`，預設依瀏覽器語言（`zh*` → zh-TW，其他 → en），同步 `<html lang>`。
+- [x] 各頁文案抽取完成：Login、Navbar、Books、BookDetail、BookUploadModal、Posts、PostDetail、PostComposerModal、Search、Cart、Orders、Sales、UserProfile、EditProfileModal、Me*（掃描確認：`src` 內（不含 `data/demoMocks`、語系檔）除註解外只剩 `main.ts` 一則給開發者看的 Clerk 設定錯誤訊息）。
+- [x] 後端錯誤碼 → 翻譯：`errorMessage(err, fallbackKey)`（`src/i18n/errors.ts`）依回應的 `code` 查 `errors.<CODE>`，斷線用 `errors.NETWORK`，否則用呼叫端的備援文案；不再顯示後端的英文 `error` 訊息。
+- [x] 日期 / 金額依語系：`formatPrice`、`formatDateTime`、`formatDate`（`src/i18n/format.ts`）、`formatTimeAgo` 已改為翻譯版；`utils/orderDisplay.ts` 的列舉標籤改為呼叫時才翻譯。
+- [x] 測試（vitest）：兩份語系 key 完全一致、每個 key 兩邊使用相同的 `{參數}`、沒有空字串、每個通知類型與**每個後端錯誤碼**（讀 `ErrorCodes.cs`）兩種語言都有文案。新增後端錯誤碼卻忘了翻譯，測試會失敗。
+- [ ] 已知限制 / 後續：
+  - 元件裡在錯誤發生當下存進 `error` 的文字（例如列表載入失敗）不會在切換語言後自動重新翻譯，需重新載入才更新。
+  - `demoMocks` 的示範資料維持中文（示範模式內容不隨語言切換）。
+  - 書籍狀態以往直接顯示英文列舉值，現在有中文 / 英文標籤（`books.status.*`），措辭是新寫的，請你看過。
+  - 英文措辭由我撰寫，建議你抽空整體校稿（例如「讚 / 留言 / 追蹤」的用字）。
+  - 後端 `ErrorCodes` 與通知文案無法在 `dotnet test` 驗證翻譯完整性，目前靠上述 vitest 讀檔檢查。
 
 ---
 

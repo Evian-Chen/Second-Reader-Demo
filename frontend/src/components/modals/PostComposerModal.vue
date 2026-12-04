@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
 import { useDemoDataStore } from '@/stores/demoData'
@@ -14,6 +16,7 @@ const emit = defineEmits<{
   (e: 'submitted'): void
 }>()
 
+const { t } = useI18n()
 const demoData = useDemoDataStore()
 const uiStore = useUiStore()
 const title = ref('')
@@ -51,8 +54,8 @@ const submit = async () => {
     uiStore.bumpPostFeed()
     uiStore.closePostComposer()
     emit('submitted')
-  } catch {
-    alert('發文失敗')
+  } catch (err) {
+    alert(errorMessage(err, 'posts.composer.failed'))
   } finally {
     loading.value = false
   }
@@ -63,17 +66,17 @@ const submit = async () => {
   <div v-if="open" class="overlay" @click.self="uiStore.closePostComposer()">
     <section class="modal">
       <div class="head">
-        <h3>發布閱讀心得</h3>
+        <h3>{{ t('posts.composer.title') }}</h3>
         <button @click="uiStore.closePostComposer()">✕</button>
       </div>
       <div class="body">
-        <input v-model="title" placeholder="標題" />
-        <textarea v-model="content" placeholder="分享你的閱讀心得或推薦..." />
+        <input v-model="title" :placeholder="t('posts.composer.titlePlaceholder')" />
+        <textarea v-model="content" :placeholder="t('posts.composer.contentPlaceholder')" />
         <input v-model.number="rating" type="number" min="1" max="10" />
       </div>
       <div class="footer">
-        <button class="ghost" @click="uiStore.closePostComposer()">取消</button>
-        <button class="primary" :disabled="loading" @click="submit">{{ loading ? '發布中...' : '發布貼文' }}</button>
+        <button class="ghost" @click="uiStore.closePostComposer()">{{ t('posts.composer.cancel') }}</button>
+        <button class="primary" :disabled="loading" @click="submit">{{ loading ? t('posts.composer.publishing') : t('posts.composer.publish') }}</button>
       </div>
     </section>
   </div>

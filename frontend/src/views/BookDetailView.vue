@@ -10,14 +10,11 @@ import { buildDemoBookDetail, demoBooks, demoSavedBooks } from '@/data/demoMocks
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
 
-const conditionLabels: Record<string, string> = {
-  New: '全新',
-  LikelyNew: '近全新',
-  Good: '良好',
-  Fair: '普通',
-  Poor: '尚可',
-  Bad: '不佳',
-}
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
+
+const { t, te } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -74,10 +71,16 @@ const canUseQueue = computed(() => {
   return ['Reserved', 'WaitForConfirmation'].includes(detail.value.userBookStatus)
 })
 
-const queueButtonLabel = computed(() => (imInQueue.value ? '取消排隊' : `加入排隊${waitingCount.value ? `（${waitingCount.value}）` : ''}`))
+const queueButtonLabel = computed(() =>
+  imInQueue.value
+    ? t('books.detail.cancelQueue')
+    : waitingCount.value
+      ? t('books.detail.joinQueueWithCount', { n: waitingCount.value })
+      : t('books.detail.joinQueue')
+)
 
 function conditionLabel(code: string) {
-  return conditionLabels[code] ?? code
+  return te(`books.condition.${code}`) ? t(`books.condition.${code}`) : code
 }
 
 async function loadSaved() {
@@ -143,7 +146,7 @@ async function loadWaitlist() {
 async function load() {
   const id = userBookId.value
   if (!id) {
-    error.value = '無效的書籍'
+    error.value = t('books.detail.invalid')
     loading.value = false
     return
   }
@@ -153,7 +156,7 @@ async function load() {
     if (isDemoMode) {
       const summary = demoBooks.find((b) => b.userBookId === id)
       if (!summary) {
-        error.value = '找不到此書籍'
+        error.value = t('books.detail.notFound')
         detail.value = null
         return
       }
@@ -166,8 +169,8 @@ async function load() {
       relatedBooks.value = booksRes.data.filter((b) => b.userBookId !== id).slice(0, 6)
     }
     await Promise.all([loadWaitlist(), loadCart(), loadSaved()])
-  } catch {
-    error.value = '無法載入書籍'
+  } catch (err) {
+    error.value = errorMessage(err, 'books.detail.loadFailed')
     detail.value = null
   } finally {
     loading.value = false
@@ -179,14 +182,14 @@ async function onAddToCart() {
   actionBusy.value = true
   try {
     if (isDemoMode) {
-      notify.success('DEMO：已加入購物車')
+      notify.success(t('books.detail.demoAddedToCart'))
       return
     }
     await secondReaderService.addToCart(userBookId.value)
-    notify.success('已加入購物車')
+    notify.success(t('books.detail.addedToCart'))
     await loadCart()
-  } catch {
-    notify.error('加入購物車失敗（可能已有其他人排隊，或書籍已下架）')
+  } catch (err) {
+    notify.error(errorMessage(err, 'books.detail.addToCartFailed'))
   } finally {
     actionBusy.value = false
   }
@@ -213,14 +216,14 @@ async function onToggleQueue() {
           (w) => !(w.waiterAccountId === meId.value && w.waitlistStatus === 'Waiting')
         )
       }
-      notify.success(add ? 'DEMO：已加入排隊' : 'DEMO：已取消排隊')
+      notify.success(add ? t('books.detail.demoQueueJoined') : t('books.detail.demoQueueLeft'))
       return
     }
     await secondReaderService.toggleWaitlist(userBookId.value, add)
-    notify.success(add ? '已加入排隊' : '已取消排隊')
+    notify.success(add ? t('books.detail.queueJoined') : t('books.detail.queueLeft'))
     await Promise.all([loadWaitlist(), loadCart()])
-  } catch {
-    notify.error('排隊操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'books.detail.queueFailed'))
   } finally {
     actionBusy.value = false
   }
@@ -228,7 +231,7 @@ async function onToggleQueue() {
 
 async function onToggleSave() {
   if (!canAct.value) {
-    notify.warning('請先登入')
+    notify.warning(t('books.detail.loginFirst'))
     return
   }
   actionBusy.value = true
@@ -237,20 +240,20 @@ async function onToggleSave() {
     if (isDemoMode) {
       if (savedIds.value.has(id)) savedIds.value.delete(id)
       else savedIds.value.add(id)
-      notify.success('DEMO：已更新收藏狀態')
+      notify.success(t('books.detail.demoSaveUpdated'))
       return
     }
     if (savedIds.value.has(id)) {
       await secondReaderService.unsaveBook(id)
       savedIds.value.delete(id)
-      notify.success('已取消收藏')
+      notify.success(t('books.detail.unsaved'))
     } else {
       await secondReaderService.saveBook(id)
       savedIds.value.add(id)
-      notify.success('已加入收藏')
+      notify.success(t('books.detail.saved'))
     }
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'books.detail.actionFailed'))
   } finally {
     actionBusy.value = false
   }
@@ -265,9 +268,9 @@ async function sharePage() {
   const url = window.location.href
   try {
     await navigator.clipboard.writeText(url)
-    notify.success('已複製頁面連結')
+    notify.success(t('books.detail.linkCopied'))
   } catch {
-    notify.info('無法複製，請手動複製網址')
+    notify.info(t('books.detail.copyFailed'))
   }
 }
 
@@ -281,10 +284,10 @@ watch(userBookId, () => {
 
 <template>
   <section class="page">
-    <button type="button" class="back" @click="router.back()">← 返回</button>
+    <button type="button" class="back" @click="router.back()">{{ t('books.detail.back') }}</button>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading" class="muted">載入中…</p>
+    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="detail">
       <div class="grid">
@@ -302,7 +305,7 @@ watch(userBookId, () => {
               class="save-btn"
               :disabled="!canAct"
               :aria-pressed="isSaved"
-              :title="!canAct ? '登入以收藏' : isSaved ? '取消收藏' : '收藏'"
+              :title="!canAct ? t('books.detail.saveLoginRequired') : isSaved ? t('books.detail.unsave') : t('books.detail.save')"
               @click="onToggleSave"
             >
               <span v-if="isSaved" class="heart on">♥</span>
@@ -314,27 +317,29 @@ watch(userBookId, () => {
             <span class="tag cond">{{ conditionLabel(detail.bookCondition) }}</span>
             <span class="tag cat">{{ detail.book.bookCategory }}</span>
           </div>
-          <p class="price">NT$ {{ detail.price }}</p>
+          <p class="price">{{ formatPrice(detail.price) }}</p>
 
           <div class="seller-card">
             <div class="seller-meta">
               <div class="avatar" aria-hidden="true">{{ detail.sellerAccountId.slice(0, 1) }}</div>
               <div>
                 <p class="seller-name">@{{ detail.sellerAccountId }}</p>
-                <p class="listed">上架於 {{ formatTimeAgo(detail.createdAt) }}</p>
+                <p class="listed">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
               </div>
             </div>
-            <button type="button" class="btn outline sm" @click="goStore">查看賣場</button>
+            <button type="button" class="btn outline sm" @click="goStore">{{ t('books.detail.viewStore') }}</button>
           </div>
 
-          <h2 class="h2">書籍描述</h2>
-          <p class="desc">{{ detail.book.description || '（無補充描述）' }}</p>
+          <h2 class="h2">{{ t('books.detail.descriptionTitle') }}</h2>
+          <p class="desc">{{ detail.book.description || t('books.detail.noDescription') }}</p>
 
           <p class="queue-line">
             <span class="q-icon" aria-hidden="true">≡</span>
-            目前 <strong>{{ waitingCount }}</strong> 人排隊中
-            <span v-if="inMyCart" class="inline-note">· 你已在購物車保留此書</span>
-            <span v-else-if="imInQueue" class="inline-note">· 你正在排隊</span>
+            <i18n-t keypath="books.detail.queueCount" tag="span">
+              <template #n><strong>{{ waitingCount }}</strong></template>
+            </i18n-t>
+            <span v-if="inMyCart" class="inline-note">{{ t('books.detail.inMyCart') }}</span>
+            <span v-else-if="imInQueue" class="inline-note">{{ t('books.detail.inQueue') }}</span>
           </p>
 
           <div class="cta-row">
@@ -344,22 +349,22 @@ watch(userBookId, () => {
               :disabled="!canAddToCart || actionBusy"
               :title="
                 isOwner
-                  ? '此為你在賣的書'
+                  ? t('books.detail.ownBook')
                   : waitingCount > 0
-                    ? '有人排隊時不可加入購物車'
+                    ? t('books.detail.cartBlockedByQueue')
                     : imInQueue
-                      ? '已排隊，請先取消排隊才能加購物車'
+                      ? t('books.detail.cartBlockedInQueue')
                       : ''
               "
               @click="onAddToCart"
             >
-              加入購物車
+              {{ t('books.detail.addToCart') }}
             </button>
             <button
               type="button"
               class="btn primary wide"
               :disabled="!canUseQueue || actionBusy"
-              :title="!canAct ? '請先登入' : inMyCart ? '已在購物車' : !canUseQueue ? '此書目前沒人預約，請直接加入購物車' : ''"
+              :title="!canAct ? t('books.detail.loginRequired') : inMyCart ? t('books.detail.alreadyInCart') : !canUseQueue ? t('books.detail.noReservation') : ''"
               @click="onToggleQueue"
             >
               {{ queueButtonLabel }}
@@ -368,12 +373,16 @@ watch(userBookId, () => {
           </div>
 
           <div class="info-banner" role="status">
-            <strong>排隊機制</strong>：當此書正被暫訂在他人購物車時，你可以排隊。有人放棄或訂單變更釋出空位時，會依排隊次序遞補。有人排隊期間，其他人無法直接加入購物車。加入購物車與排隊只能擇一。
+            <i18n-t keypath="books.detail.queueRule" tag="span">
+              <template #title
+                ><strong>{{ t('books.detail.queueRuleTitle') }}</strong></template
+              >
+            </i18n-t>
           </div>
         </div>
       </div>
 
-      <h2 class="h2 section-rec">相關書籍推薦</h2>
+      <h2 class="h2 section-rec">{{ t('books.detail.related') }}</h2>
       <ul class="rec-grid">
         <li v-for="(b, idx) in relatedBooks" :key="b.userBookId" class="rec-card">
           <RouterLink :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }" class="rec-link">
@@ -384,7 +393,7 @@ watch(userBookId, () => {
               <span class="t">{{ b.title.slice(0, 10) }}</span>
             </div>
             <p class="rec-title">{{ b.title }}</p>
-            <p class="rec-price">NT$ {{ b.price }}</p>
+            <p class="rec-price">{{ formatPrice(b.price) }}</p>
           </RouterLink>
         </li>
       </ul>

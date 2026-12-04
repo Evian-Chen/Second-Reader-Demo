@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
 import { useRoute, useRouter } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { BookSearchResultDto, ReadingPostDto, UserSearchResultDto } from '@/api/types/secondReader'
@@ -12,11 +14,8 @@ import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 type TabKey = 'posts' | 'books' | 'users'
 const PAGE_SIZE = 20
-const TABS: { key: TabKey; label: string }[] = [
-  { key: 'posts', label: '貼文' },
-  { key: 'books', label: '書籍' },
-  { key: 'users', label: '使用者' },
-]
+const TABS: TabKey[] = ['posts', 'books', 'users']
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -25,8 +24,8 @@ const { posts: demoPosts } = storeToRefs(demoData)
 
 const q = computed(() => String(route.query.q ?? '').trim())
 const tab = computed<TabKey>(() => {
-  const t = String(route.query.tab ?? 'posts')
-  return t === 'books' || t === 'users' ? t : 'posts'
+  const v = String(route.query.tab ?? 'posts')
+  return v === 'books' || v === 'users' ? v : 'posts'
 })
 
 interface TabState<T> {
@@ -100,9 +99,9 @@ async function loadTab(k: TabKey) {
     st.items = data
     st.nextPage = 2
     st.hasMore = data.length === PAGE_SIZE
-  } catch {
+  } catch (err) {
     if (myToken !== token) return
-    st.error = '搜尋失敗，請稍後再試。'
+    st.error = errorMessage(err, 'search.failed')
     st.hasMore = false
     st.loadedFor = null
   } finally {
@@ -195,26 +194,26 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 
 <template>
   <section class="search-page">
-    <h1 class="title">搜尋「{{ q }}」</h1>
-    <p v-if="!q" class="muted">請在上方搜尋框輸入關鍵字。</p>
+    <h1 class="title">{{ t('search.title', { q }) }}</h1>
+    <p v-if="!q" class="muted">{{ t('search.promptKeyword') }}</p>
 
     <template v-else>
       <div class="tabs" role="tablist">
         <button
-          v-for="t in TABS"
-          :key="t.key"
+          v-for="k in TABS"
+          :key="k"
           type="button"
           role="tab"
-          :aria-selected="tab === t.key"
-          :class="['tab', { active: tab === t.key }]"
-          @click="setTab(t.key)"
+          :aria-selected="tab === k"
+          :class="['tab', { active: tab === k }]"
+          @click="setTab(k)"
         >
-          {{ t.label }}<span v-if="counts[t.key] !== null" class="cnt">{{ counts[t.key] }}{{ stateOf(t.key).hasMore ? '+' : '' }}</span>
+          {{ t(`search.tabs.${k}`) }}<span v-if="counts[k] !== null" class="cnt">{{ counts[k] }}{{ stateOf(k).hasMore ? '+' : '' }}</span>
         </button>
       </div>
 
       <p v-if="cur.error" class="err">{{ cur.error }}</p>
-      <p v-else-if="cur.loading" class="muted">搜尋中…</p>
+      <p v-else-if="cur.loading" class="muted">{{ t('search.searching') }}</p>
 
       <ul v-else-if="tab === 'posts'" class="list">
         <li v-for="p in posts.items" :key="p.id" class="card clickable" @click="goPost(p.id)">
@@ -222,15 +221,15 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
           <h2 class="card-title">{{ p.title }}</h2>
           <p class="body">{{ p.content }}</p>
           <p v-if="p.book" class="meta">📖 {{ p.book.title }}</p>
-          <p class="meta">讚 {{ p.likes }} · 留言 {{ p.commentCount }}</p>
+          <p class="meta">{{ t('search.postStats', { likes: p.likes, comments: p.commentCount }) }}</p>
         </li>
       </ul>
 
       <ul v-else-if="tab === 'books'" class="list">
         <li v-for="b in books.items" :key="b.id" class="card clickable" @click="goBooks(b.title)">
           <h2 class="card-title">{{ b.title }}</h2>
-          <p class="meta">{{ b.author || '作者不詳' }} · ISBN {{ b.isbn }}</p>
-          <p class="meta">{{ b.listedCount > 0 ? `目前 ${b.listedCount} 本上架中` : '目前無人上架' }}</p>
+          <p class="meta">{{ t('search.bookMeta', { author: b.author || t('search.unknownAuthor'), isbn: b.isbn }) }}</p>
+          <p class="meta">{{ b.listedCount > 0 ? t('search.listed', { n: b.listedCount }) : t('search.notListed') }}</p>
         </li>
       </ul>
 
@@ -239,19 +238,19 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
           <div class="av">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
           <div class="u-body">
             <p class="card-title">{{ u.displayName || u.accountId }}</p>
-            <p class="meta">@{{ u.accountId }} · {{ u.followerCount }} 位追蹤者</p>
+            <p class="meta">{{ t('search.userMeta', { accountId: u.accountId, n: u.followerCount }) }}</p>
             <p v-if="u.bio" class="body one">{{ u.bio }}</p>
           </div>
         </li>
       </ul>
 
-      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="empty">沒有找到相符的結果。</p>
+      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="empty">{{ t('search.empty') }}</p>
 
       <template v-if="!isDemoMode && !cur.loading && !cur.error">
         <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
-        <p v-if="cur.loadingMore" class="muted more">載入更多…</p>
-        <button v-else-if="cur.failedMore" type="button" class="retry more" @click="retryMore">載入失敗，點此重試</button>
-        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="muted more">已經到底了</p>
+        <p v-if="cur.loadingMore" class="muted more">{{ t('common.state.loadingMore') }}</p>
+        <button v-else-if="cur.failedMore" type="button" class="retry more" @click="retryMore">{{ t('common.state.retryLoad') }}</button>
+        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="muted more">{{ t('common.state.end') }}</p>
       </template>
     </template>
   </section>

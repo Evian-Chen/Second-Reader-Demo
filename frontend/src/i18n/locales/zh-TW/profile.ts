@@ -1,0 +1,31 @@
+export default {
+  invalidUser: '無效的使用者',
+  loadFailed: '無法載入使用者頁面',
+  actionFailed: '操作失敗',
+  demoFollowed: 'DEMO：已追蹤',
+  demoUnfollowed: 'DEMO：已取消追蹤',
+  follow: '追蹤',
+  unfollow: '取消追蹤',
+  stats: {
+    posts: '{n} 貼文',
+    followers: '{n} 粉絲',
+    following: '{n} 追蹤中',
+  },
+  tabs: {
+    posts: '貼文',
+    books: '書籍',
+  },
+  noPosts: '尚無貼文',
+  noBooks: '尚無上架書籍',
+  edit: {
+    title: '編輯個人檔案',
+    accountId: '帳號（可保留系統產生的帳號）',
+    accountIdHint: '帳號用於搜尋與個人頁網址，3–30 字的小寫英文、數字、底線或點。設定完成後無法再更改。',
+    accountIdInvalid: '帳號需為 3–30 字的小寫英文、數字、底線或點。',
+    displayName: '名稱',
+    bio: '個人簡介',
+    saving: '儲存中...',
+    save: '儲存變更',
+    saveFailed: '儲存失敗，請稍後再試。',
+  },
+}

@@ -4,9 +4,11 @@ import { SignIn } from '@clerk/vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { authMode } from '@/config/auth'
+import { useI18n } from 'vue-i18n'
 
 const authStore = useAuthStore()
 const router = useRouter()
+const { t } = useI18n()
 
 // ---- dev 模式（VITE_AUTH_MODE=dev）：貼上任意字串當 Bearer token，需後端 Auth:UseDevFakeAuth=true ----
 const token = ref(authStore.getDevToken())
@@ -14,7 +16,7 @@ const isLoading = ref(false)
 const errorMessage = ref('')
 
 const devLogin = async () => {
-  if (!token.value.trim()) return alert('請貼上 Bearer token')
+  if (!token.value.trim()) return alert(t('auth.login.tokenRequired'))
 
   isLoading.value = true
   errorMessage.value = ''
@@ -22,12 +24,12 @@ const devLogin = async () => {
     authStore.setDevToken(token.value)
     await authStore.checkAuth()
     if (!authStore.isLoggedIn) {
-      errorMessage.value = 'Token 驗證失敗，請確認是否有效。'
+      errorMessage.value = t('auth.login.tokenInvalid')
       return
     }
     await router.push('/books')
   } catch {
-    errorMessage.value = '無法連線到 API，請確認 VITE_API_BASE_URL 與後端服務。'
+    errorMessage.value = t('auth.login.apiUnreachable')
   } finally {
     isLoading.value = false
   }
@@ -45,10 +47,10 @@ const devLogin = async () => {
       </div>
 
       <div class="form-group">
-        <label>Bearer Token（開發模式）</label>
+        <label>{{ t('auth.login.tokenLabel') }}</label>
         <textarea
           v-model="token"
-          placeholder="例如 user_dev_001（不需含 Bearer 前綴）"
+          :placeholder="t('auth.login.tokenPlaceholder')"
           @keyup.ctrl.enter="devLogin"
         />
       </div>
@@ -58,7 +60,7 @@ const devLogin = async () => {
       </div>
 
       <button :disabled="isLoading" @click="devLogin">
-        {{ isLoading ? 'Verifying...' : 'Continue' }}
+        {{ isLoading ? t('auth.login.verifying') : t('auth.login.continue') }}
       </button>
     </div>
   </div>

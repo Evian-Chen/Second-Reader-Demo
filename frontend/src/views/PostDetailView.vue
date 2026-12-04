@@ -2,7 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { notify } from '@/utils/toast'
+import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { CommentDto, ReadingPostDto, UserBookSummaryDto, PublicUserDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -12,6 +14,7 @@ import { demoBooks, demoPublicProfiles } from '@/data/demoMocks'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -86,7 +89,7 @@ function makeComment(
 const load = async () => {
   const id = postId.value
   if (!id) {
-    error.value = '貼文不存在'
+    error.value = t('posts.detail.notFound')
     loading.value = false
     return
   }
@@ -97,7 +100,7 @@ const load = async () => {
       const p = demoPosts.value.find((x) => x.id === id) ?? null
       post.value = p
       if (!p) {
-        error.value = '找不到此貼文'
+        error.value = t('posts.detail.missing')
         return
       }
       authorProfile.value = null
@@ -118,8 +121,8 @@ const load = async () => {
       expandedRepliesForRoot.value = rootComments.value[0]!.id
       await loadChildComments(rootComments.value[0]!.id)
     }
-  } catch {
-    error.value = '無法載入貼文'
+  } catch (err) {
+    error.value = errorMessage(err, 'posts.detail.loadFailed')
   } finally {
     loading.value = false
   }
@@ -180,14 +183,14 @@ const like = async (delta: 1 | -1) => {
   try {
     const { data } = await secondReaderService.likePost(post.value.id, delta)
     post.value = data
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.actionFailed'))
   }
 }
 
 const submitRootComment = async () => {
   if (!post.value || !newComment.value.trim()) {
-    notify.warning('請輸入留言')
+    notify.warning(t('posts.detail.commentRequired'))
     return
   }
   if (!canAct.value) {
@@ -218,8 +221,8 @@ const submitRootComment = async () => {
     const { data: p } = await secondReaderService.getPostById(post.value.id)
     post.value = p
     await loadRootComments(post.value.id)
-  } catch {
-    notify.error('留言失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.commentFailed'))
   }
 }
 
@@ -271,8 +274,8 @@ const submitReply = async (root: CommentDto) => {
     if (expandedRepliesForRoot.value === root.id) {
       await loadChildComments(root.id)
     }
-  } catch {
-    notify.error('回覆失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.replyFailed'))
   }
 }
 
@@ -280,7 +283,7 @@ const toggleFollow = async () => {
   if (isSelf.value || !post.value || isDemoMode) {
     if (isDemoMode) {
       isFollowing.value = !isFollowing.value
-      notify.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
+      notify.success(isFollowing.value ? t('posts.detail.demoFollowed') : t('posts.detail.demoUnfollowed'))
     }
     return
   }
@@ -297,8 +300,8 @@ const toggleFollow = async () => {
       await secondReaderService.followUser(post.value.accountId)
       isFollowing.value = true
     }
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.actionFailed'))
   } finally {
     followBusy.value = false
   }
@@ -342,10 +345,10 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <button type="button" class="back" @click="router.back()">← 返回</button>
+    <button type="button" class="back" @click="router.back()">← {{ t('common.actions.back') }}</button>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="loading" class="muted">載入中…</p>
+    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="post">
       <article class="card post-main">
@@ -354,7 +357,7 @@ onMounted(() => {
             <button
               type="button"
               class="av"
-              :aria-label="`查看 ${post.accountId} 的主頁`"
+              :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
               @click="goProfile(post.accountId)"
             >
               {{ post.accountId.slice(0, 1).toUpperCase() }}
@@ -372,7 +375,7 @@ onMounted(() => {
               :disabled="followBusy"
               @click="toggleFollow"
             >
-              {{ isFollowing ? (isDemoMode ? '已追蹤' : '取消追蹤') : '追蹤' }}
+              {{ isFollowing ? (isDemoMode ? t('posts.detail.followed') : t('posts.detail.unfollow')) : t('posts.detail.follow') }}
             </button>
             <span v-else-if="!authStore.isLoggedIn && !isDemoMode" class="hint"> </span>
           </div>
@@ -384,10 +387,10 @@ onMounted(() => {
         <div class="embed" role="link" @click="goEmbeddedBook">
           <div class="e-thumb" aria-hidden="true">📕</div>
           <div class="e-text">
-            <p class="e-t">{{ embeddedBook?.title ?? '尚未關聯書籍' }}</p>
-            <p class="e-a">{{ embeddedBook?.author ?? '點擊查看全部書籍' }}</p>
+            <p class="e-t">{{ embeddedBook?.title ?? t('posts.detail.noBook') }}</p>
+            <p class="e-a">{{ embeddedBook?.author ?? t('posts.detail.browseBooks') }}</p>
           </div>
-          <span class="e-btn">查看書籍</span>
+          <span class="e-btn">{{ t('posts.detail.viewBook') }}</span>
         </div>
 
         <div class="inter" @click.stop>
@@ -398,20 +401,20 @@ onMounted(() => {
         </div>
       </article>
 
-      <section class="card comment-section" aria-label="留言">
-        <h2 class="c-head">留言 ({{ post.commentCount }})</h2>
+      <section class="card comment-section" :aria-label="t('posts.detail.commentsLabel')">
+        <h2 class="c-head">{{ t('posts.detail.commentsHeading', { n: post.commentCount }) }}</h2>
         <div v-if="canAct" class="add">
           <div class="me-av">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
           <div class="add-col">
-            <textarea v-model="newComment" class="t1" rows="2" placeholder="寫下你的想法…" />
+            <textarea v-model="newComment" class="t1" rows="2" :placeholder="t('posts.detail.commentPlaceholder')" />
             <button type="button" class="send-plane" :disabled="loading" @click="submitRootComment">
-              送出留言 <span aria-hidden="true">➤</span>
+              {{ t('posts.detail.sendComment') }} <span aria-hidden="true">➤</span>
             </button>
           </div>
         </div>
         <p v-else class="login-hint">
-          <button type="button" class="link" @click="router.push('/login')">登入</button>
-          後可留言
+          <button type="button" class="link" @click="router.push('/login')">{{ t('posts.detail.login') }}</button>
+          {{ t('posts.detail.loginToComment') }}
         </p>
 
         <ul v-if="rootComments.length" class="clist">
@@ -429,13 +432,13 @@ onMounted(() => {
                 </div>
                 <p class="c-foot">
                   <span>{{ formatTimeAgo(c.createdAt) }} ·</span>
-                  <button type="button" class="c-act" @click="openReply(c)">回覆</button>
+                  <button type="button" class="c-act" @click="openReply(c)">{{ t('posts.detail.reply') }}</button>
                   <span class="c-dot">·</span>
-                  <span class="c-act muted">讚</span>
+                  <span class="c-act muted">{{ t('posts.detail.like') }}</span>
                 </p>
                 <div v-if="c.childCommentCount > 0" class="c-subtoggle">
                   <button type="button" class="link" @click="expandReplies(c)">
-                    {{ expandedRepliesForRoot === c.id ? '收合' : '查看' }}回覆
+                    {{ expandedRepliesForRoot === c.id ? t('posts.detail.collapseReplies') : t('posts.detail.expandReplies') }}
                   </button>
                 </div>
                 <ul v-if="expandedRepliesForRoot === c.id && repliesList(c).length" class="sublist">
@@ -449,17 +452,17 @@ onMounted(() => {
                   </li>
                 </ul>
                 <div v-if="replyOpenFor === c.id" class="replybox">
-                  <textarea v-model="replyText" rows="2" class="t1" placeholder="回覆…" />
+                  <textarea v-model="replyText" rows="2" class="t1" :placeholder="t('posts.detail.replyPlaceholder')" />
                   <div class="r-actions">
-                    <button type="button" class="btn-g" @click="replyOpenFor = null">取消</button>
-                    <button type="button" class="btn-b" @click="submitReply(c)">送出</button>
+                    <button type="button" class="btn-g" @click="replyOpenFor = null">{{ t('posts.detail.cancel') }}</button>
+                    <button type="button" class="btn-b" @click="submitReply(c)">{{ t('posts.detail.send') }}</button>
                   </div>
                 </div>
               </div>
             </div>
           </li>
         </ul>
-        <p v-else class="empty">還沒有留言，當第一個回應者吧！</p>
+        <p v-else class="empty">{{ t('posts.detail.noComments') }}</p>
       </section>
     </template>
   </div>

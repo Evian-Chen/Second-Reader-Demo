@@ -26,6 +26,8 @@ namespace backend.Repository
     ///                                 : userBookId, bookTitle
     ///   InformPostCreaterNewComment   : postId, postTitle, commentId                              actor=留言者
     ///   InformRootCommentCreaterNewComment : postId, rootCommentId, commentId                       actor=回覆者
+    ///   PostLiked                     : postId, postTitle                                       actor=按讚者
+    ///   UserFollowed                  : followerAccountId                                       actor=追蹤者
     ///   WelcomeMsg                    : （無）
     /// </summary>
     public class MeNotificationRepository : IMeNotificationRepository
@@ -130,6 +132,37 @@ namespace backend.Repository
         public Task<NotificationDto> CreateWelcomeMessageAsync(AppUser user)
             => AddAsync(NotificationType.WelcomeMsg, user.AccountId, null, null);
 
+        // ===== 按讚 / 追蹤 =====
+        public async Task<NotificationDto?> NotifyPostLikedAsync(AppUser liker, Guid postId)
+        {
+            var post = await _context.ReadingPosts.AsNoTracking()
+                .Where(p => p.Id == postId)
+                .Select(p => new { p.Title, p.AuthorId, Author = p.AppUser!.AccountId })
+                .FirstOrDefaultAsync();
+            if (post == null || post.AuthorId == liker.Id) return null;
+
+            // 取消再按讚不會洗版：同一個人對同一篇只通知一次
+            var key = JsonConvert.SerializeObject(new { postId });
+            var already = await _context.Notifications.AnyAsync(n =>
+                n.ReceiverAccountId == post.Author && n.ActorAccountId == liker.AccountId
+                && n.NotificationType == NotificationType.PostLiked
+                && EF.Functions.JsonContains(n.ParamsJson, key));
+            if (already) return null;
+
+            return await AddAsync(NotificationType.PostLiked, post.Author, liker.AccountId, new { postId, postTitle = post.Title });
+        }
+
+        public async Task<NotificationDto?> NotifyUserFollowedAsync(AppUser follower, AppUser followed)
+        {
+            if (follower.Id == followed.Id) return null;
+            var already = await _context.Notifications.AnyAsync(n =>
+                n.ReceiverAccountId == followed.AccountId && n.ActorAccountId == follower.AccountId
+                && n.NotificationType == NotificationType.UserFollowed);
+            if (already) return null;
+            return await AddAsync(NotificationType.UserFollowed, followed.AccountId, follower.AccountId,
+                new { followerAccountId = follower.AccountId });
+        }
+
         // ===== 留言 =====
         public async Task<NotificationDto> InformPostCreaterNewCommentAsync(AppUser commenter, Guid postId, Guid? commentId = null)
         {
@@ -154,11 +187,14 @@ namespace backend.Repository
         }
 
         // ===== 讀取 / 已讀 =====
-        public async Task<List<NotificationDto>> GetNotificationAsync(bool unReadOnly, AppUser user)
+        public async Task<List<NotificationDto>> GetNotificationAsync(bool unReadOnly, AppUser user, int pageNum = 1, int pageSize = 20)
         {
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
             var query = _context.Notifications.AsNoTracking().Where(n => n.ReceiverAccountId == user.AccountId);
             if (unReadOnly) query = query.Where(n => n.UnRead);
-            var result = await query.OrderByDescending(n => n.CreatedAt).ThenBy(n => n.Id).Take(200).ToListAsync();
+            var result = await query.OrderByDescending(n => n.CreatedAt).ThenBy(n => n.Id)
+                .Skip((pageNum - 1) * pageSize).Take(pageSize).ToListAsync();
             return [.. result.Select(n => n.ToDtoFromModel())];
         }
 

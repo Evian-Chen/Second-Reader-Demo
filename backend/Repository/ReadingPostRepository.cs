@@ -15,9 +15,11 @@ namespace backend.Repository
     public class ReadingPostRepository : IReadingPostRepository
     {
         private readonly ApplicationDBContext _context;
-        public ReadingPostRepository(ApplicationDBContext context)
+        private readonly IMeNotificationRepository _notiRepo;
+        public ReadingPostRepository(ApplicationDBContext context, IMeNotificationRepository notiRepo)
         {
             _context = context;
+            _notiRepo = notiRepo;
         }
 
         /// <summary>投影成 DTO（只取需要的欄位，LikedByMe 以子查詢計算，避免 N+1）</summary>
@@ -141,8 +143,13 @@ namespace backend.Repository
                 var inserted = await _context.Database.ExecuteSqlInterpolatedAsync(
                     $@"INSERT INTO ""PostLike"" (""UserId"", ""PostId"", ""CreatedAt"") VALUES ({user.Id}, {id}, {DateTime.UtcNow}) ON CONFLICT DO NOTHING");
                 if (inserted > 0)
+                {
                     await _context.ReadingPosts.Where(p => p.Id == id)
                         .ExecuteUpdateAsync(s => s.SetProperty(p => p.Likes, p => p.Likes + 1));
+                    // 真的新增了讚才通知作者（重複按讚、自己按自己都不會）
+                    if (await _notiRepo.NotifyPostLikedAsync(user, id) != null)
+                        await _context.SaveChangesAsync();
+                }
             });
             return await GetPostByIdAsync(id, user);
         }

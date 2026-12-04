@@ -1,0 +1,35 @@
+export default {
+  tagline: '0. Phil Check',
+  searchPlaceholder: 'Search posts, books, users…',
+  searchLabel: 'Site search',
+  links: {
+    books: 'Book Market',
+    posts: 'Reading Posts',
+    cart: 'Cart',
+    me: 'Profile',
+    orders: 'Orders',
+    sales: 'My Shop',
+    notifications: 'Notifications',
+  },
+  tabs: {
+    posts: 'Reading Posts',
+    books: 'Book Market',
+  },
+  actions: {
+    publishPost: 'New post',
+    listBook: 'List a book',
+    cart: 'Cart',
+    notifications: 'Notifications',
+    login: 'Log in',
+    logout: 'Log out',
+  },
+  sidebar: {
+    title: 'Menu',
+    close: 'Close',
+    quick: 'Quick actions',
+    account: 'Account',
+    browse: 'Browse',
+    post: 'Post',
+    list: 'List',
+  },
+}

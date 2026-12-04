@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { MyWaitlistEntryDto, OrderDto, OrderItemDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoMyWaitingBooks, demoOrders, demoSales } from '@/data/demoMocks'
-import { orderItemStatusLabel } from '@/utils/orderDisplay'
+import { orderItemStatusLabel, payMethodLabel, deliveryMethodLabel } from '@/utils/orderDisplay'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
+
+const { t } = useI18n()
 
 const tab = ref<'buy' | 'sell' | 'queue'>('buy')
 const orders = ref<OrderDto[]>([])
@@ -57,8 +62,8 @@ const fetchAll = async () => {
     sales.value = sRes.data
     waiting.value = wRes.data
     flattenOrders(oRes.data)
-  } catch {
-    error.value = '載入失敗，請重新整理。'
+  } catch (err) {
+    error.value = errorMessage(err, 'orders.loadFailed')
   } finally {
     loading.value = false
   }
@@ -66,26 +71,32 @@ const fetchAll = async () => {
 
 const confirmReceive = async (orderItemId: string) => {
   if (isDemoMode) {
-    notify.success('DEMO：已確認收貨')
+    notify.success(t('orders.demoReceiveConfirmed'))
     return
   }
   try {
     await secondReaderService.completePurchaseOrderItem(orderItemId)
-    notify.success('已確認收貨')
+    notify.success(t('orders.receiveConfirmed'))
     await fetchAll()
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'orders.actionFailed'))
   }
 }
 
 const viewDetail = (line: FlatLine) => {
   const it = line.orderItem
-  notify.info(`訂單 ${line.orderId.slice(0, 8)}… · ${it.bookTitle} · ${orderItemStatusLabel(it.orderItemStatus)}`)
+  notify.info(
+    t('orders.detailSummary', {
+      orderId: line.orderId.slice(0, 8),
+      title: it.bookTitle,
+      status: orderItemStatusLabel(it.orderItemStatus),
+    }),
+  )
 }
 
 const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') => {
   if (isDemoMode) {
-    notify.info(`DEMO：已模擬 ${action}`)
+    notify.info(t('orders.demoSimulated', { action }))
     return
   }
   try {
@@ -93,8 +104,8 @@ const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') 
     if (action === 'reject') await secondReaderService.rejectSaleItem(id)
     if (action === 'complete') await secondReaderService.completeSaleItem(id)
     await fetchAll()
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'orders.actionFailed'))
   }
 }
 
@@ -112,12 +123,12 @@ onMounted(fetchAll)
 <template>
   <section class="page">
     <header class="head">
-      <h1>訂單管理</h1>
-      <p class="sub">管理你的購買與銷售訂單</p>
+      <h1>{{ t('orders.title') }}</h1>
+      <p class="sub">{{ t('orders.subtitle') }}</p>
     </header>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode" class="muted">載入中…</p>
+    <p v-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
 
     <div v-else class="tabs">
       <button
@@ -125,21 +136,21 @@ onMounted(fetchAll)
         :class="['tab', { active: tab === 'buy' }]"
         @click="tab = 'buy'"
       >
-        我的購買
+        {{ t('orders.tabs.buy') }}
       </button>
       <button
         type="button"
         :class="['tab', { active: tab === 'sell' }]"
         @click="tab = 'sell'"
       >
-        我的銷售
+        {{ t('orders.tabs.sell') }}
       </button>
       <button
         type="button"
         :class="['tab', { active: tab === 'queue' }]"
         @click="tab = 'queue'"
       >
-        排隊中
+        {{ t('orders.tabs.queue') }}
       </button>
     </div>
 
@@ -148,8 +159,10 @@ onMounted(fetchAll)
         <div class="thumb" aria-hidden="true">📖</div>
         <div class="mid">
           <h3 class="title">{{ line.orderItem.bookTitle }}</h3>
-          <p class="muted">賣家：{{ line.orderItem.sellerAccountId }}</p>
-          <p class="muted">日期：{{ formatDate(line.createdAt) }} · NT$ {{ line.orderItem.price }}</p>
+          <p class="muted">{{ t('orders.seller', { seller: line.orderItem.sellerAccountId }) }}</p>
+          <p class="muted">
+            {{ t('orders.dateAndPrice', { date: formatDate(line.createdAt), price: formatPrice(line.orderItem.price) }) }}
+          </p>
         </div>
         <div class="right">
           <p class="status">{{ orderItemStatusLabel(line.orderItem.orderItemStatus) }}</p>
@@ -159,7 +172,7 @@ onMounted(fetchAll)
             class="btn primary"
             @click="confirmReceive(line.orderItem.id)"
           >
-            確認收貨
+            {{ t('orders.confirmReceive') }}
           </button>
           <button
             v-else-if="line.orderItem.orderItemStatus === 'Completed'"
@@ -167,21 +180,25 @@ onMounted(fetchAll)
             class="btn ghost"
             @click="viewDetail(line)"
           >
-            查看詳情
+            {{ t('orders.viewDetail') }}
           </button>
         </div>
       </li>
     </ul>
 
-    <p v-show="tab === 'buy' && !buyLines.length" class="empty">目前沒有購買訂單。</p>
+    <p v-show="tab === 'buy' && !buyLines.length" class="empty">{{ t('orders.emptyBuy') }}</p>
 
     <ul v-show="tab === 'sell'" class="order-list">
       <li v-for="item in sales" :key="item.id" class="row">
         <div class="thumb" aria-hidden="true">📦</div>
         <div class="mid">
           <h3 class="title">{{ item.bookTitle }}</h3>
-          <p class="muted">NT$ {{ item.price }} · {{ orderItemStatusLabel(item.orderItemStatus) }}</p>
-          <p class="muted">買家選擇：{{ item.buyerPayMethod }} / {{ item.buyerDeliveryMethod }}</p>
+          <p class="muted">
+            {{ t('orders.priceAndStatus', { price: formatPrice(item.price), status: orderItemStatusLabel(item.orderItemStatus) }) }}
+          </p>
+          <p class="muted">
+            {{ t('orders.buyerChoice', { pay: payMethodLabel(String(item.buyerPayMethod)), delivery: deliveryMethodLabel(String(item.buyerDeliveryMethod)) }) }}
+          </p>
         </div>
         <div class="right actions">
           <button
@@ -190,7 +207,7 @@ onMounted(fetchAll)
             class="btn primary sm"
             @click="updateSale(item.id, 'accept')"
           >
-            接受
+            {{ t('orders.accept') }}
           </button>
           <button
             v-if="item.orderItemStatus === 'Pending'"
@@ -198,7 +215,7 @@ onMounted(fetchAll)
             class="btn ghost sm"
             @click="updateSale(item.id, 'reject')"
           >
-            拒絕
+            {{ t('orders.reject') }}
           </button>
           <button
             v-if="item.orderItemStatus === 'Accepted' || item.orderItemStatus === 'SellerSent'"
@@ -206,13 +223,13 @@ onMounted(fetchAll)
             class="btn primary sm"
             @click="updateSale(item.id, 'complete')"
           >
-            標記完成
+            {{ t('orders.markComplete') }}
           </button>
         </div>
       </li>
     </ul>
 
-    <p v-show="tab === 'sell' && !sales.length" class="empty">目前沒有銷售訂單。</p>
+    <p v-show="tab === 'sell' && !sales.length" class="empty">{{ t('orders.emptySell') }}</p>
 
     <ul v-show="tab === 'queue'" class="order-list">
       <li v-for="row in waiting" :key="row.userBookId" class="row">
@@ -224,16 +241,18 @@ onMounted(fetchAll)
           >
             <h3 class="title">{{ row.book.title }}</h3>
           </RouterLink>
-          <p class="muted">賣家：@{{ row.book.sellerAccountId }}</p>
-          <p class="muted">排隊登記：{{ formatTimeAgo(row.queuedAt) }} · NT$ {{ row.book.price }}</p>
+          <p class="muted">{{ t('orders.seller', { seller: '@' + row.book.sellerAccountId }) }}</p>
+          <p class="muted">
+            {{ t('orders.queuedAt', { time: formatTimeAgo(row.queuedAt), price: formatPrice(row.book.price) }) }}
+          </p>
         </div>
         <div class="right">
-          <p class="status">等待釋出</p>
+          <p class="status">{{ t('orders.waitingRelease') }}</p>
         </div>
       </li>
     </ul>
 
-    <p v-show="tab === 'queue' && !waiting.length" class="empty">沒有正在排隊的書籍。</p>
+    <p v-show="tab === 'queue' && !waiting.length" class="empty">{{ t('orders.emptyQueue') }}</p>
   </section>
 </template>
 

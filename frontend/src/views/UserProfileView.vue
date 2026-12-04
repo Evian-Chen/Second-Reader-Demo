@@ -3,6 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { notify } from '@/utils/toast'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { PublicUserDto, ReadingPostDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -12,6 +14,7 @@ import { demoPublicProfiles, demoProfileFollowStats, demoBooks, demoMyListedBook
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
@@ -52,7 +55,7 @@ const bio = computed(() => {
 const load = async () => {
   const id = accountId.value
   if (!id) {
-    error.value = '無效的使用者'
+    error.value = t('profile.invalidUser')
     loading.value = false
     return
   }
@@ -94,8 +97,8 @@ const load = async () => {
       followingCount.value = fing.data.length
       await refreshFollow()
     }
-  } catch {
-    error.value = '無法載入使用者頁面'
+  } catch (e) {
+    error.value = errorMessage(e, 'profile.loadFailed')
   } finally {
     loading.value = false
   }
@@ -119,7 +122,7 @@ const toggleFollow = async () => {
   if (isDemoMode) {
     isFollowing.value = !isFollowing.value
     followerCount.value += isFollowing.value ? 1 : -1
-    notify.success(isFollowing.value ? 'DEMO：已追蹤' : 'DEMO：已取消追蹤')
+    notify.success(isFollowing.value ? t('profile.demoFollowed') : t('profile.demoUnfollowed'))
     return
   }
   if (!authStore.isLoggedIn) {
@@ -137,8 +140,8 @@ const toggleFollow = async () => {
       isFollowing.value = true
       followerCount.value += 1
     }
-  } catch {
-    notify.error('操作失敗')
+  } catch (e) {
+    notify.error(errorMessage(e, 'profile.actionFailed'))
   } finally {
     followBusy.value = false
   }
@@ -166,10 +169,10 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <button type="button" class="back" @click="router.back()">← 返回</button>
+    <button type="button" class="back" @click="router.back()">← {{ t('common.actions.back') }}</button>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="loading" class="muted">載入中…</p>
+    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="user || isDemoMode">
       <header class="hero">
@@ -179,9 +182,9 @@ onMounted(() => {
           <p class="handle">@{{ accountId }}</p>
           <p v-if="bio" class="bio">{{ bio }}</p>
           <div class="stats">
-            <span class="s">{{ posts.length }} 貼文</span>
-            <span class="s">{{ followerCount }} 粉絲</span>
-            <span class="s">{{ followingCount }} 追蹤中</span>
+            <span class="s">{{ t('profile.stats.posts', { n: posts.length }) }}</span>
+            <span class="s">{{ t('profile.stats.followers', { n: followerCount }) }}</span>
+            <span class="s">{{ t('profile.stats.following', { n: followingCount }) }}</span>
           </div>
         </div>
         <div class="actions">
@@ -192,7 +195,7 @@ onMounted(() => {
             :disabled="followBusy"
             @click="toggleFollow"
           >
-            {{ isFollowing ? (isDemoMode ? '取消追蹤' : '取消追蹤') : '追蹤' }}
+            {{ isFollowing ? t('profile.unfollow') : t('profile.follow') }}
           </button>
         </div>
       </header>
@@ -203,14 +206,14 @@ onMounted(() => {
           :class="['tab', { on: tab === 'posts' }]"
           @click="tab = 'posts'"
         >
-          貼文
+          {{ t('profile.tabs.posts') }}
         </button>
         <button
           type="button"
           :class="['tab', { on: tab === 'books' }]"
           @click="tab = 'books'"
         >
-          書籍
+          {{ t('profile.tabs.books') }}
         </button>
       </div>
 
@@ -242,7 +245,7 @@ onMounted(() => {
           </div>
         </li>
       </ul>
-      <p v-show="tab === 'posts' && !posts.length" class="empty">尚無貼文</p>
+      <p v-show="tab === 'posts' && !posts.length" class="empty">{{ t('profile.noPosts') }}</p>
 
       <div v-show="tab === 'books'" class="book-grid">
         <article v-for="b in books" :key="b.userBookId" class="b-card" @click="goBook(b.userBookId)">
@@ -252,7 +255,7 @@ onMounted(() => {
           <p class="bp">NT$ {{ b.price }}</p>
         </article>
       </div>
-      <p v-show="tab === 'books' && !books.length" class="empty">尚無上架書籍</p>
+      <p v-show="tab === 'books' && !books.length" class="empty">{{ t('profile.noBooks') }}</p>
     </template>
   </div>
 </template>

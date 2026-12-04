@@ -7,7 +7,12 @@ import { useAuthStore } from '@/stores/auth'
 import { isDemoMode } from '@/config/demoMode'
 import { demoBooks } from '@/data/demoMocks'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
 
+const { t, te } = useI18n()
+const statusLabel = (s: string) => (te(`books.status.${s}`) ? t(`books.status.${s}`) : s)
 const route = useRoute()
 const books = ref<UserBookSummaryDto[]>([])
 const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
@@ -25,8 +30,8 @@ const fetchBooks = async () => {
   try {
     const { data } = await secondReaderService.getBooks()
     books.value = data
-  } catch {
-    error.value = '取得書籍失敗，請檢查 API 或 token。'
+  } catch (err) {
+    error.value = errorMessage(err, 'books.list.loadFailed')
   } finally {
     loading.value = false
   }
@@ -53,8 +58,8 @@ const searchBooks = async () => {
   try {
     const { data } = await secondReaderService.searchBooks(keyword.value.trim())
     books.value = data
-  } catch {
-    error.value = '搜尋失敗，請稍後再試。'
+  } catch (err) {
+    error.value = errorMessage(err, 'books.list.searchFailed')
   } finally {
     loading.value = false
   }
@@ -67,16 +72,16 @@ onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
 <template>
   <section class="page">
     <div class="search-bar">
-      <input v-model="keyword" placeholder="搜尋書名、作者..." @keyup.enter="searchBooks" />
-      <button type="button" @click="searchBooks">篩選</button>
+      <input v-model="keyword" :placeholder="t('books.list.searchPlaceholder')" @keyup.enter="searchBooks" />
+      <button type="button" @click="searchBooks">{{ t('books.list.filter') }}</button>
     </div>
-    <p v-if="!isDemoMode && !authStore.isLoggedIn" class="hint">訪客可瀏覽市集，點進書籍可加入購物車、排隊或收藏（需先登入）。</p>
-    <p v-else-if="isDemoMode" class="demo-hint">DEMO 模式：點擊卡片進入書籍頁。</p>
+    <p v-if="!isDemoMode && !authStore.isLoggedIn" class="hint">{{ t('books.list.guestHint') }}</p>
+    <p v-else-if="isDemoMode" class="demo-hint">{{ t('books.list.demoHint') }}</p>
     <div class="toolbar">
-      <button type="button" class="secondary" @click="fetchBooks">重設</button>
+      <button type="button" class="secondary" @click="fetchBooks">{{ t('books.list.reset') }}</button>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode">載入中...</p>
+    <p v-if="loading && !isDemoMode">{{ t('common.state.loading') }}</p>
     <ul v-else class="list">
       <li v-for="(book, idx) in books" :key="book.userBookId" class="card">
         <RouterLink
@@ -89,9 +94,9 @@ onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
           <div class="meta">
             <h3>{{ book.title }}</h3>
             <p class="sub">{{ book.author }}</p>
-            <p class="price">NT$ {{ book.price }}</p>
-            <p class="status">{{ book.userBookStatus }}</p>
-            <p class="open">點擊檢視詳情 →</p>
+            <p class="price">{{ formatPrice(book.price) }}</p>
+            <p class="status">{{ statusLabel(book.userBookStatus) }}</p>
+            <p class="open">{{ t('books.list.viewDetail') }}</p>
           </div>
         </RouterLink>
       </li>

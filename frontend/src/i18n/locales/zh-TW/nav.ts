@@ -1,0 +1,35 @@
+export default {
+  tagline: '0. Phil Check',
+  searchPlaceholder: '搜尋貼文、書籍、使用者…',
+  searchLabel: '全站搜尋',
+  links: {
+    books: '二手書市集',
+    posts: '閱讀分享',
+    cart: '購物車',
+    me: '個人頁面',
+    orders: '訂單管理',
+    sales: '我的賣場',
+    notifications: '通知',
+  },
+  tabs: {
+    posts: '閱讀分享',
+    books: '二手書市集',
+  },
+  actions: {
+    publishPost: '發布貼文',
+    listBook: '上架書籍',
+    cart: '購物車',
+    notifications: '通知',
+    login: '登入',
+    logout: '登出',
+  },
+  sidebar: {
+    title: '選單',
+    close: '關閉',
+    quick: '快捷',
+    account: '帳戶',
+    browse: '瀏覽',
+    post: '發文',
+    list: '上架',
+  },
+}

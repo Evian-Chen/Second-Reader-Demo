@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { OrderItemDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
@@ -8,6 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { bookConditionLabel } from '@/utils/orderDisplay'
 
+const { t } = useI18n()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 
@@ -31,7 +35,7 @@ const listedForUi = computed(() => {
 const fetchData = async () => {
   const me = authStore.userProfile?.accountId
   if (!me && !isDemoMode) {
-    error.value = '請先登入。'
+    error.value = t('sales.loginRequired')
     return
   }
   if (isDemoMode) {
@@ -48,8 +52,8 @@ const fetchData = async () => {
     ])
     books.value = bRes.data
     sales.value = sRes.data
-  } catch {
-    error.value = '載入賣場資料失敗。'
+  } catch (err) {
+    error.value = errorMessage(err, 'sales.loadFailed')
   } finally {
     loading.value = false
   }
@@ -67,41 +71,41 @@ onMounted(fetchData)
   <section class="page">
     <div class="top">
       <div>
-        <h1>我的賣場</h1>
-        <p class="sub">管理你的二手書上架</p>
+        <h1>{{ t('sales.title') }}</h1>
+        <p class="sub">{{ t('sales.subtitle') }}</p>
       </div>
-      <button type="button" class="cta" @click="listBook">+ 上架書籍</button>
+      <button type="button" class="cta" @click="listBook">{{ t('sales.listBook') }}</button>
     </div>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode" class="muted">載入中…</p>
+    <p v-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
 
     <div v-else class="stats">
       <div class="stat">
-        <p class="label">上架書籍</p>
+        <p class="label">{{ t('sales.stats.listed') }}</p>
         <p class="num">{{ isDemoMode ? demoStoreStats.listed : listed }}</p>
       </div>
       <div class="stat">
-        <p class="label">已售出</p>
+        <p class="label">{{ t('sales.stats.sold') }}</p>
         <p class="num">{{ isDemoMode ? demoStoreStats.sold : completedSales.length }}</p>
       </div>
       <div class="stat">
-        <p class="label">總收益</p>
-        <p class="revenue">NT$ {{ isDemoMode ? demoStoreStats.revenue : totalRevenue }}</p>
+        <p class="label">{{ t('sales.stats.revenue') }}</p>
+        <p class="revenue">{{ formatPrice(isDemoMode ? demoStoreStats.revenue : totalRevenue) }}</p>
       </div>
     </div>
 
-    <h2 class="h2">已上架書籍</h2>
+    <h2 class="h2">{{ t('sales.listedBooks') }}</h2>
     <div class="grid">
       <article v-for="b in listedForUi" :key="b.userBookId" class="card">
         <div class="cover" aria-hidden="true">{{ b.title.slice(0, 4) }}</div>
         <p v-if="b.bookCondition" class="tag">{{ bookConditionLabel(b.bookCondition) }}</p>
         <h3 class="title">{{ b.title }}</h3>
         <p class="author">{{ b.author }}</p>
-        <p class="price">NT$ {{ b.price }}</p>
+        <p class="price">{{ formatPrice(b.price) }}</p>
       </article>
     </div>
-    <p v-if="!listedForUi.length" class="empty">尚無上架中的書籍，點右上方「上架書籍」開始吧！</p>
+    <p v-if="!listedForUi.length" class="empty">{{ t('sales.empty') }}</p>
   </section>
 </template>
 

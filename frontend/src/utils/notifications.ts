@@ -18,6 +18,8 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'InformPostCreaterNewComment',
   'InformRootCommentCreaterNewComment',
   'WelcomeMsg',
+  'PostLiked',
+  'UserFollowed',
 ] as const
 
 /** 通知類型 → 翻譯 key（沒有對應就用 unknown） */
@@ -57,6 +59,9 @@ export function notificationLink(n: NotificationDto): RouteLocationRaw | null {
       return str(p.userBookId)
         ? { name: 'book-detail', params: { userBookId: encodeRouteGuid(str(p.userBookId)) } }
         : null
+    case 'UserFollowed':
+      return n.actorAccountId ? { name: 'user-profile', params: { accountId: n.actorAccountId } } : null
+    case 'PostLiked':
     case 'InformPostCreaterNewComment':
     case 'InformRootCommentCreaterNewComment':
       return str(p.postId) ? { name: 'post-detail', params: { postId: encodeRouteGuid(str(p.postId)) } } : null

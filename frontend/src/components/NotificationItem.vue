@@ -3,12 +3,13 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NotificationDto } from '@/api/types/secondReader'
 import { notificationParams, notificationTypeKey } from '@/utils/notifications'
+import { formatDateTime } from '@/i18n/format'
 
 const props = defineProps<{ notification: NotificationDto }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const text = computed(() => t(notificationTypeKey(props.notification), notificationParams(props.notification)))
-const time = computed(() => new Date(props.notification.createdAt).toLocaleString(locale.value))
+const time = computed(() => formatDateTime(props.notification.createdAt))
 </script>
 
 <template>

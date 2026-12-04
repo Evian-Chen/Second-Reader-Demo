@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import EditProfileModal from '@/components/modals/EditProfileModal.vue'
+import { useI18n } from 'vue-i18n'
 
 const authStore = useAuthStore()
+const { t } = useI18n()
 const route = useRoute()
 const me = computed(() => authStore.userProfile)
 const showEditProfileModal = ref(false)
@@ -23,18 +25,18 @@ const tabClass = (names: string | string[]) => {
     <div class="profile-head">
       <div class="avatar">👤</div>
       <div>
-        <h1>{{ me?.userProfile?.displayName || me?.accountId || '使用者' }}</h1>
+        <h1>{{ me?.userProfile?.displayName || me?.accountId || t('me.defaultName') }}</h1>
         <p class="account">@{{ me?.accountId }}</p>
-        <p class="bio">{{ me?.userProfile?.bio || '熱愛閱讀與分享 | 文學愛好者 | 交換好書，交流好想法' }}</p>
-        <p class="stats">2 貼文　4 粉絲　2 追蹤中</p>
+        <p class="bio">{{ me?.userProfile?.bio || t('me.defaultBio') }}</p>
+        <p class="stats">{{ t('me.stats', { posts: 2, followers: 4, following: 2 }) }}</p>
       </div>
-      <button class="edit-btn" type="button" @click="showEditProfileModal = true">編輯個人檔案</button>
+      <button class="edit-btn" type="button" @click="showEditProfileModal = true">{{ t('me.editProfile') }}</button>
     </div>
-    <nav class="tabs" aria-label="個人分頁">
-      <RouterLink :class="tabClass('me-posts')" to="/me" end>貼文</RouterLink>
-      <RouterLink :class="tabClass('me-books')" to="/me/books">書籍</RouterLink>
-      <RouterLink :class="tabClass('me-saved-posts')" to="/me/saved-posts">貼文收藏</RouterLink>
-      <RouterLink :class="tabClass('me-saved-books')" to="/me/saved-books">書籍收藏</RouterLink>
+    <nav class="tabs" :aria-label="t('me.tabsLabel')">
+      <RouterLink :class="tabClass('me-posts')" to="/me" end>{{ t('me.tabs.posts') }}</RouterLink>
+      <RouterLink :class="tabClass('me-books')" to="/me/books">{{ t('me.tabs.books') }}</RouterLink>
+      <RouterLink :class="tabClass('me-saved-posts')" to="/me/saved-posts">{{ t('me.tabs.savedPosts') }}</RouterLink>
+      <RouterLink :class="tabClass('me-saved-books')" to="/me/saved-books">{{ t('me.tabs.savedBooks') }}</RouterLink>
     </nav>
     <div class="me-tab-panel">
       <RouterView />

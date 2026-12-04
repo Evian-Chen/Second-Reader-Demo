@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatDateTime } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -8,6 +11,7 @@ import { useUiStore } from '@/stores/ui'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 
+const { t } = useI18n()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const demoData = useDemoDataStore()
@@ -32,9 +36,9 @@ const load = async () => {
   try {
     const { data } = await secondReaderService.getPostsByAccountId(accountId.value)
     list.value = data
-  } catch {
+  } catch (err) {
     list.value = []
-    error.value = '無法載入你的貼文。'
+    error.value = errorMessage(err, 'posts.me.loadFailed')
   } finally {
     loading.value = false
   }
@@ -65,14 +69,14 @@ onMounted(() => {
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">載入中…</p>
-    <p v-else-if="!list.length" class="empty">還沒有貼文，點擊上方 ✎ 發表第一篇心得吧。</p>
+    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-else-if="!list.length" class="empty">{{ t('posts.me.empty') }}</p>
     <ul v-else class="post-list">
       <li v-for="post in list" :key="post.id" class="post-card">
         <h3>{{ post.title }}</h3>
         <p class="excerpt">{{ post.content }}</p>
-        <p class="meta">評分 {{ post.rating }} / 10 · 讚 {{ post.likes }} · 留言 {{ post.commentCount }}</p>
-        <p class="time">{{ new Date(post.updatedAt).toLocaleString() }}</p>
+        <p class="meta">{{ t('posts.me.meta', { rating: post.rating, likes: post.likes, comments: post.commentCount }) }}</p>
+        <p class="time">{{ formatDateTime(post.updatedAt) }}</p>
       </li>
     </ul>
   </div>

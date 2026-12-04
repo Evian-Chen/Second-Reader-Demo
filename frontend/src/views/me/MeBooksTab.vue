@@ -5,6 +5,12 @@ import type { UserBookSummaryDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { isDemoMode } from '@/config/demoMode'
 import { demoMyListedBooks } from '@/data/demoMocks'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
+
+const { t, te } = useI18n()
+const statusLabel = (s: string) => (te(`books.status.${s}`) ? t(`books.status.${s}`) : s)
 
 const authStore = useAuthStore()
 const list = ref<UserBookSummaryDto[]>([])
@@ -26,9 +32,9 @@ const load = async () => {
   try {
     const { data } = await secondReaderService.getBooksByAccountId(accountId.value)
     list.value = data
-  } catch {
+  } catch (err) {
     list.value = []
-    error.value = '無法載入你上架的書籍。'
+    error.value = errorMessage(err, 'books.mine.loadFailed')
   } finally {
     loading.value = false
   }
@@ -42,8 +48,8 @@ onMounted(() => {
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">載入中…</p>
-    <p v-else-if="!list.length" class="empty">尚未上架任何書籍。點擊導覽列 ⊞ 即可上架二手書。</p>
+    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-else-if="!list.length" class="empty">{{ t('books.mine.empty') }}</p>
     <ul v-else class="grid">
       <li v-for="(book, idx) in list" :key="book.userBookId" class="card">
         <div class="cover" :style="{ background: `hsl(${(idx * 47) % 360} 50% 90%)` }">
@@ -51,7 +57,7 @@ onMounted(() => {
         </div>
         <h3>{{ book.title }}</h3>
         <p class="sub">{{ book.author }}</p>
-        <p class="price">NT$ {{ book.price }} · {{ book.userBookStatus }}</p>
+        <p class="price">{{ formatPrice(book.price) }} · {{ statusLabel(book.userBookStatus) }}</p>
       </li>
     </ul>
   </div>

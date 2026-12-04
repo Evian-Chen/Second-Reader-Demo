@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
 import { notify } from '@/utils/toast'
+import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
@@ -13,6 +15,7 @@ import { demoPublicProfiles } from '@/data/demoMocks'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
+const { t } = useI18n()
 const serverPosts = ref<ReadingPostDto[]>([])
 
 const PAGE_SIZE = 20
@@ -66,9 +69,9 @@ const fetchPosts = async () => {
     serverPosts.value = data
     nextPage.value = 2
     hasMore.value = data.length === PAGE_SIZE
-  } catch {
+  } catch (err) {
     if (token !== feedToken) return
-    error.value = '無法載入貼文。'
+    error.value = errorMessage(err, 'posts.feed.loadFailed')
     hasMore.value = false
   } finally {
     if (token === feedToken) loading.value = false
@@ -90,9 +93,9 @@ const loadMore = async () => {
     serverPosts.value = [...serverPosts.value, ...data.filter((p) => !seen.has(p.id))]
     nextPage.value += 1
     hasMore.value = data.length === PAGE_SIZE
-  } catch {
+  } catch (err) {
     if (token !== feedToken) return
-    notify.error('載入更多失敗，請再試一次')
+    notify.error(errorMessage(err, 'posts.feed.loadMoreFailed'))
     hasMore.value = false  // 停止自動重試；使用者可按「載入更多」
     loadMoreFailed.value = true
   } finally {
@@ -124,8 +127,8 @@ const like = async (e: Event, postId: string, delta: 1 | -1) => {
     const { data } = await secondReaderService.likePost(postId, delta)
     const i = serverPosts.value.findIndex((p) => p.id === postId)
     if (i >= 0) serverPosts.value[i] = data
-  } catch {
-    notify.error('操作失敗')
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.actionFailed'))
   }
 }
 
@@ -182,14 +185,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="feed-page">
     <header class="feed-hero">
-      <h1>閱讀分享</h1>
-      <p class="tagline">寫下心得、交換觀點，與同好一起讀</p>
+      <h1>{{ t('posts.feed.title') }}</h1>
+      <p class="tagline">{{ t('posts.feed.tagline') }}</p>
     </header>
 
     <div v-if="!isDemoMode && !authStore.isLoggedIn" class="banner soft">
-      訪客可瀏覽貼文；點大頭照進入使用者主頁，點貼文內文進入貼文與留言。按讚與發文需登入。
+      {{ t('posts.feed.guestBanner') }}
     </div>
-    <p v-else-if="isDemoMode" class="banner demo">DEMO 模式：留言與回覆在「開啟貼文」後查看。</p>
+    <p v-else-if="isDemoMode" class="banner demo">{{ t('posts.feed.demoBanner') }}</p>
 
     <div class="toolbar">
       <div class="search">
@@ -198,19 +201,19 @@ onBeforeUnmount(() => {
           v-model="searchQuery"
           type="search"
           class="search-input"
-          placeholder="搜尋貼文、作者、內文…"
-          aria-label="搜尋貼文"
+          :placeholder="t('posts.feed.searchPlaceholder')"
+          :aria-label="t('posts.feed.searchLabel')"
         />
       </div>
     </div>
 
     <button type="button" class="composer-stub" @click="openCompose">
       <div class="stub-av">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
-      <span class="stub-ph">分享你的閱讀心得…</span>
+      <span class="stub-ph">{{ t('posts.feed.composerPlaceholder') }}</span>
     </button>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">載入中…</p>
+    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
 
     <ul v-else class="feed">
       <li
@@ -223,7 +226,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="av"
-            :aria-label="`查看 ${post.accountId} 的主頁`"
+            :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
             @click="goProfile($event, post.accountId)"
           >
             {{ post.accountId.slice(0, 1).toUpperCase() }}
@@ -238,31 +241,31 @@ onBeforeUnmount(() => {
         <h2 class="post-title">{{ post.title }}</h2>
         <p class="post-body">{{ post.content }}</p>
         <div class="chips">
-          <span class="chip">⭐ {{ post.rating }} / 10</span>
-          <span class="chip">讚 {{ post.likes }}</span>
-          <span class="chip">留言 {{ post.commentCount }}</span>
+          <span class="chip">{{ t('posts.card.rating', { rating: post.rating }) }}</span>
+          <span class="chip">{{ t('posts.card.likes', { n: post.likes }) }}</span>
+          <span class="chip">{{ t('posts.card.comments', { n: post.commentCount }) }}</span>
         </div>
         <div class="post-tools" @click.stop>
           <button
             type="button"
             class="tool"
             :disabled="!canAct"
-            :title="!canAct ? '此操作需登入' : '按讚'"
+            :title="!canAct ? t('posts.card.loginRequired') : t('posts.card.likeTitle')"
             @click="like($event, post.id, 1)"
           >
-            讚
+            {{ t('posts.card.like') }}
           </button>
           <button
             type="button"
             class="tool ghost"
             :disabled="!canAct"
-            :title="!canAct ? '此操作需登入' : '收回讚'"
+            :title="!canAct ? t('posts.card.loginRequired') : t('posts.card.unlikeTitle')"
             @click="like($event, post.id, -1)"
           >
-            收回
+            {{ t('posts.card.unlike') }}
           </button>
           <button type="button" class="tool primary" @click="goPost(post.id)">
-            查看貼文與留言
+            {{ t('posts.card.viewPost') }}
             <span v-if="post.commentCount" class="cc">({{ post.commentCount }})</span>
           </button>
         </div>
@@ -271,14 +274,14 @@ onBeforeUnmount(() => {
 
     <template v-if="!isDemoMode && !loading && !error">
       <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
-      <p v-if="loadingMore" class="muted more">載入更多…</p>
+      <p v-if="loadingMore" class="muted more">{{ t('common.state.loadingMore') }}</p>
       <button v-else-if="loadMoreFailed" type="button" class="tool more" @click="retryLoadMore">
-        載入失敗，點此重試
+        {{ t('common.state.retryLoad') }}
       </button>
-      <p v-else-if="!hasMore && displayPosts.length > 0" class="muted more">已經到底了</p>
+      <p v-else-if="!hasMore && displayPosts.length > 0" class="muted more">{{ t('common.state.end') }}</p>
     </template>
 
-    <p v-if="!loading && filteredPosts.length === 0" class="empty">沒有符合的貼文。</p>
+    <p v-if="!loading && filteredPosts.length === 0" class="empty">{{ t('posts.feed.empty') }}</p>
   </div>
 </template>
 

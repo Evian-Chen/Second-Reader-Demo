@@ -6,6 +6,11 @@ import type { SavedBookDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoSavedBooks } from '@/data/demoMocks'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+import { formatPrice } from '@/i18n/format'
+
+const { t } = useI18n()
 
 const list = ref<SavedBookDto[]>([])
 const loading = ref(false)
@@ -21,9 +26,9 @@ const load = async () => {
   try {
     const { data } = await secondReaderService.getSavedBooks()
     list.value = data
-  } catch {
+  } catch (err) {
     list.value = []
-    error.value = '無法載入收藏的書籍。'
+    error.value = errorMessage(err, 'books.saved.loadFailed')
   } finally {
     loading.value = false
   }
@@ -37,8 +42,8 @@ onMounted(() => {
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">載入中…</p>
-    <p v-else-if="!list.length" class="empty">還沒有收藏的書籍。</p>
+    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-else-if="!list.length" class="empty">{{ t('books.saved.empty') }}</p>
     <ul v-else class="grid">
       <li v-for="(item, idx) in list" :key="item.book.userBookId" class="card">
         <RouterLink
@@ -50,8 +55,8 @@ onMounted(() => {
           </div>
           <h3>{{ item.book.title }}</h3>
           <p class="sub">{{ item.book.author }}</p>
-          <p class="price">NT$ {{ item.book.price }}</p>
-          <p class="seller">賣家：@{{ item.book.sellerAccountId }}</p>
+          <p class="price">{{ formatPrice(item.book.price) }}</p>
+          <p class="seller">{{ t('books.saved.seller', { id: item.book.sellerAccountId }) }}</p>
         </RouterLink>
       </li>
     </ul>

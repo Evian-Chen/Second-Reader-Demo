@@ -9,6 +9,7 @@ using backend.Dto.Me;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
+using backend.Util;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,9 +18,11 @@ namespace backend.Repository
     public class MeRepository : IMeRepository
     {
         private readonly ApplicationDBContext _context;
-        public MeRepository(ApplicationDBContext context)
+        private readonly IMeNotificationRepository _notiRepo;
+        public MeRepository(ApplicationDBContext context, IMeNotificationRepository notiRepo)
         {
             _context = context;
+            _notiRepo = notiRepo;
         }
 
         public async Task<AppUser?> FirstTimeUpdateUserInfoAsync(AppUser user, UpdateUserDto updateUserDto)
@@ -104,8 +107,20 @@ namespace backend.Repository
                     CreatedAt = DateTime.UtcNow
                 };
                 await _context.UserFollows.AddAsync(userFollow);
+                await _notiRepo.NotifyUserFollowedAsync(user, follwed);
 
-                await _context.SaveChangesAsync();
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException ex) when (ex.IsUniqueViolation())
+                {
+                    // 並發的重複追蹤：複合主鍵擋下來，視為已追蹤（冪等）
+                    _context.ChangeTracker.Clear();
+                    var dup = await _context.UserFollows.AsNoTracking()
+                        .FirstAsync(uf => uf.FollowerId == user.Id && uf.FollowedId == follwed.Id);
+                    return dup.ToUserFollowDto();
+                }
                 return userFollow.ToUserFollowDto();
             }
             return existing.ToUserFollowDto();

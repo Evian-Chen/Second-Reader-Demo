@@ -6,6 +6,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
 import type { GoogleBookResultDto, UploadUserBookPayload } from '@/api/types/secondReader'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
+
+const { t } = useI18n()
 
 const props = defineProps<{ open: boolean }>()
 
@@ -51,11 +55,11 @@ function normalizeGooglePayload(raw: unknown): GoogleBookResultDto {
 
 function applyGoogleResult(data: GoogleBookResultDto) {
   form.title = data.title || form.title
-  const authors = data.authors?.length ? data.authors.join('、') : ''
+  const authors = data.authors?.length ? data.authors.join(t('books.upload.authorSeparator')) : ''
   if (authors) form.author = authors
   if (data.isbn) form.isbn = data.isbn.replace(/[-\s]/g, '')
   if (data.previewLink) {
-    const line = `參考（Google Books）：${data.previewLink}`
+    const line = t('books.upload.googleRef', { link: data.previewLink })
     if (!form.description.trim()) {
       form.description = line
     } else {
@@ -80,7 +84,7 @@ const onFileInputChange = (ev: Event) => {
   const file = input.files?.[0]
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    notify.warning('請選擇圖片檔案。')
+    notify.warning(t('books.upload.pickImage'))
     return
   }
   selectedFileName.value = file.name
@@ -95,22 +99,22 @@ const runPrefillFromImage = async (file: File, input: HTMLInputElement) => {
     if (isDemoMode) {
       await new Promise((r) => setTimeout(r, 700))
       applyGoogleResult({
-        title: 'DEMO《自動填寫的書名》',
-        authors: ['示範作者甲', '示範作者乙'],
+        title: t('books.upload.demoTitle'),
+        authors: [t('books.upload.demoAuthorA'), t('books.upload.demoAuthorB')],
         isbn: '9789570000000',
         previewLink: 'https://books.google.com/',
       })
-      notify.success('DEMO：已模擬辨識並帶入欄位')
+      notify.success(t('books.upload.demoPrefilled'))
     } else {
       const { data } = await secondReaderService.prefillBookFromIsbnImage(file)
       applyGoogleResult(normalizeGooglePayload(data))
-      notify.success('已從圖片辨識 ISBN 並帶入書目，請再檢查後上架')
+      notify.success(t('books.upload.prefilled'))
     }
-  } catch (e) {
+  } catch (err) {
     notify.error(
       isDemoMode
-        ? 'DEMO 預填失敗'
-        : '無法從圖片辨識 ISBN 或查無書目，可改用手動輸入。'
+        ? t('books.upload.demoPrefillFailed')
+        : errorMessage(err, 'books.upload.prefillFailed')
     )
   } finally {
     ocrLoading.value = false
@@ -130,14 +134,14 @@ watch(
 
 const submit = async () => {
   if (isDemoMode) {
-    notify.success('DEMO：已模擬上架（未連後端）')
+    notify.success(t('books.upload.demoSubmitted'))
     uiStore.closeBookUpload()
     emit('submitted')
     return
   }
   if (!authStore.userProfile) return
   if (!form.title.trim() || !form.author.trim()) {
-    notify.warning('請填寫書名與作者。')
+    notify.warning(t('books.upload.required'))
     return
   }
   loading.value = true
@@ -161,11 +165,11 @@ const submit = async () => {
       },
     }
     await secondReaderService.uploadBooks([payload])
-    notify.success('上架成功')
+    notify.success(t('books.upload.success'))
     emit('submitted')
     uiStore.closeBookUpload()
-  } catch {
-    notify.error('上架失敗，請稍後再試。')
+  } catch (err) {
+    notify.error(errorMessage(err, 'books.upload.failed'))
   } finally {
     loading.value = false
   }
@@ -176,16 +180,17 @@ const submit = async () => {
   <div v-if="open" class="overlay" @click.self="uiStore.closeBookUpload()">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="book-upload-title">
       <div class="head">
-        <h3 id="book-upload-title">上架二手書</h3>
-        <button type="button" class="x" aria-label="關閉" @click="uiStore.closeBookUpload()">✕</button>
+        <h3 id="book-upload-title">{{ t('books.upload.title') }}</h3>
+        <button type="button" class="x" :aria-label="t('books.upload.close')" @click="uiStore.closeBookUpload()">✕</button>
       </div>
       <div class="body">
         <div class="scan">
-          <p class="scan-title">從照片自動填寫</p>
-          <p class="scan-desc">
-            上傳含 <strong>ISBN 條碼</strong> 的書背、封底或條碼特寫。後端會以 OCR
-            讀出 ISBN，再向 Google Books 查回書名與作者（需登入）。
-          </p>
+          <p class="scan-title">{{ t('books.upload.scanTitle') }}</p>
+          <i18n-t keypath="books.upload.scanDesc" tag="p" class="scan-desc">
+            <template #isbn
+              ><strong>{{ t('books.upload.scanDescIsbn') }}</strong></template
+            >
+          </i18n-t>
           <input
             ref="fileInput"
             type="file"
@@ -204,45 +209,42 @@ const submit = async () => {
             >
               <span v-if="ocrLoading" class="spin" aria-hidden="true" />
               <span v-else class="icon" aria-hidden="true">📷</span>
-              {{ ocrLoading ? '辨識中…' : '選擇照片' }}
+              {{ ocrLoading ? t('books.upload.recognizing') : t('books.upload.pickPhoto') }}
             </button>
             <span v-if="selectedFileName" class="fn">{{ selectedFileName }}</span>
           </div>
           <div v-if="lastPreviewUrl" class="thumb">
-            <img :src="lastPreviewUrl" alt="預覽" />
+            <img :src="lastPreviewUrl" :alt="t('books.upload.previewAlt')" />
           </div>
         </div>
 
-        <p class="divider">或手動填寫</p>
+        <p class="divider">{{ t('books.upload.orManual') }}</p>
 
         <div class="grid">
-          <input v-model="form.title" placeholder="書名 *" :disabled="loading" />
-          <input v-model="form.author" placeholder="作者 *" :disabled="loading" />
-          <input v-model="form.isbn" placeholder="ISBN" :disabled="loading" />
-          <input v-model.number="form.price" type="number" min="1" placeholder="價格 (NT$) *" :disabled="loading" />
+          <input v-model="form.title" :placeholder="t('books.upload.titlePlaceholder')" :disabled="loading" />
+          <input v-model="form.author" :placeholder="t('books.upload.authorPlaceholder')" :disabled="loading" />
+          <input v-model="form.isbn" :placeholder="t('books.upload.isbnPlaceholder')" :disabled="loading" />
+          <input v-model.number="form.price" type="number" min="1" :placeholder="t('books.upload.pricePlaceholder')" :disabled="loading" />
         </div>
         <textarea
           v-model="form.description"
-          placeholder="書籍描述（可含品相、版本說明等）"
+          :placeholder="t('books.upload.descriptionPlaceholder')"
           :disabled="loading"
         />
         <div class="grid">
           <select v-model="form.bookCondition" :disabled="loading">
-            <option value="New">全新</option>
-            <option value="LikelyNew">近全新</option>
-            <option value="Good">良好</option>
-            <option value="Fair">普通</option>
-            <option value="Poor">差</option>
-            <option value="Bad">很差</option>
+            <option v-for="c in ['New', 'LikelyNew', 'Good', 'Fair', 'Poor', 'Bad']" :key="c" :value="c">
+              {{ t(`books.upload.condition.${c}`) }}
+            </option>
           </select>
           <input
             v-model="form.category"
-            placeholder="分類（Mandarin / World …）"
+            :placeholder="t('books.upload.categoryPlaceholder')"
             :disabled="loading"
           />
         </div>
         <div class="group">
-          <p>出貨方式</p>
+          <p>{{ t('books.upload.deliveryMethods') }}</p>
           <label
             ><input
               type="checkbox"
@@ -250,7 +252,7 @@ const submit = async () => {
               :checked="form.deliveryMethods.includes('Mail')"
               @change="toggleValue(form.deliveryMethods, 'Mail')"
             />
-            郵寄</label
+            {{ t('books.upload.delivery.Mail') }}</label
           >
           <label
             ><input
@@ -259,7 +261,7 @@ const submit = async () => {
               :checked="form.deliveryMethods.includes('FaceToFace')"
               @change="toggleValue(form.deliveryMethods, 'FaceToFace')"
             />
-            面交</label
+            {{ t('books.upload.delivery.FaceToFace') }}</label
           >
           <label
             ><input
@@ -268,11 +270,11 @@ const submit = async () => {
               :checked="form.deliveryMethods.includes('ConvenienceStore')"
               @change="toggleValue(form.deliveryMethods, 'ConvenienceStore')"
             />
-            超商取貨</label
+            {{ t('books.upload.delivery.ConvenienceStore') }}</label
           >
         </div>
         <div class="group">
-          <p>付款方式</p>
+          <p>{{ t('books.upload.payMethods') }}</p>
           <label
             ><input
               type="checkbox"
@@ -280,7 +282,7 @@ const submit = async () => {
               :checked="form.payMethods.includes('Cash')"
               @change="toggleValue(form.payMethods, 'Cash')"
             />
-            現金</label
+            {{ t('books.upload.pay.Cash') }}</label
           >
           <label
             ><input
@@ -289,7 +291,7 @@ const submit = async () => {
               :checked="form.payMethods.includes('BankTransfer')"
               @change="toggleValue(form.payMethods, 'BankTransfer')"
             />
-            銀行轉帳</label
+            {{ t('books.upload.pay.BankTransfer') }}</label
           >
           <label
             ><input
@@ -298,16 +300,16 @@ const submit = async () => {
               :checked="form.payMethods.includes('Other')"
               @change="toggleValue(form.payMethods, 'Other')"
             />
-            其他</label
+            {{ t('books.upload.pay.Other') }}</label
           >
         </div>
       </div>
       <div class="footer">
         <button type="button" class="ghost" :disabled="loading || ocrLoading" @click="uiStore.closeBookUpload()">
-          取消
+          {{ t('books.upload.cancel') }}
         </button>
         <button type="button" class="primary" :disabled="loading || ocrLoading" @click="submit">
-          {{ loading ? '上架中...' : '上架書籍' }}
+          {{ loading ? t('books.upload.submitting') : t('books.upload.submit') }}
         </button>
       </div>
     </section>

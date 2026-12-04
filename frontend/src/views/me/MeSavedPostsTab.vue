@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { SavedPostDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoSavedPosts } from '@/data/demoMocks'
 
+const { t } = useI18n()
 const list = ref<SavedPostDto[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -19,9 +22,9 @@ const load = async () => {
   try {
     const { data } = await secondReaderService.getSavedPosts()
     list.value = data
-  } catch {
+  } catch (err) {
     list.value = []
-    error.value = '無法載入收藏的貼文。'
+    error.value = errorMessage(err, 'posts.me.savedLoadFailed')
   } finally {
     loading.value = false
   }
@@ -35,14 +38,14 @@ onMounted(() => {
 <template>
   <div>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">載入中…</p>
-    <p v-else-if="!list.length" class="empty">還沒有收藏的貼文。</p>
+    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-else-if="!list.length" class="empty">{{ t('posts.me.savedEmpty') }}</p>
     <ul v-else class="list">
       <li v-for="(item, i) in list" :key="`${item.post.id}-${i}`" class="card">
         <p class="author">@{{ item.post.accountId }}</p>
         <h3>{{ item.post.title }}</h3>
         <p class="excerpt">{{ item.post.content }}</p>
-        <p class="meta">讚 {{ item.post.likes }} · 留言 {{ item.post.commentCount }}</p>
+        <p class="meta">{{ t('posts.card.stats', { likes: item.post.likes, comments: item.post.commentCount }) }}</p>
       </li>
     </ul>
   </div>

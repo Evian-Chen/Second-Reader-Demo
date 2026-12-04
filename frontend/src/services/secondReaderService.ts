@@ -188,8 +188,8 @@ export const secondReaderService = {
     return api.post<OrderItemDto>(`/api/me/sales/${orderItemId}/complete`)
   },
 
-  getNotifications(unReadOnly = false) {
-    return api.get<NotificationDto[]>('/api/me/notification', { params: { unReadOnly } })
+  getNotifications(unReadOnly = false, pageNum = 1, pageSize = 20) {
+    return api.get<NotificationDto[]>('/api/me/notification', { params: { unReadOnly, pageNum, pageSize } })
   },
 
   markNotificationRead(id: string) {

@@ -8,7 +8,10 @@ import BookUploadModal from '@/components/modals/BookUploadModal.vue'
 import NotificationDropdown from '@/components/NotificationDropdown.vue'
 import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
+import { useI18n } from 'vue-i18n'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
+const { t, te } = useI18n()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const { showNotificationDropdown } = storeToRefs(uiStore)
@@ -67,8 +70,8 @@ const displayName = computed(() => {
 })
 
 const marketTabs = computed(() => [
-  { label: '閱讀分享', path: '/posts' },
-  { label: '二手書市集', path: '/books' },
+  { label: t('nav.tabs.posts'), path: '/posts' },
+  { label: t('nav.tabs.books'), path: '/books' },
 ])
 
 const openPostModal = () => {
@@ -100,20 +103,25 @@ const openNotifAndClose = () => {
   openFromSidebar(() => uiStore.setNotificationDropdown(true))
 }
 
-const navLabelByPath: Record<string, string> = {
-  '/books': '二手書市集',
-  '/posts': '閱讀分享',
-  '/cart': '購物車',
-  '/me': '個人頁面',
-  '/orders': '訂單管理',
-  '/sales': '我的賣場',
-  '/notifications': '通知',
+const navKeyByPath: Record<string, string> = {
+  '/books': 'nav.links.books',
+  '/posts': 'nav.links.posts',
+  '/cart': 'nav.links.cart',
+  '/me': 'nav.links.me',
+  '/orders': 'nav.links.orders',
+  '/sales': 'nav.links.sales',
+  '/notifications': 'nav.links.notifications',
+}
+
+const translateLink = (path: string, fallback: string | symbol | undefined) => {
+  const key = navKeyByPath[path]
+  return key && te(key) ? t(key) : String(fallback ?? '')
 }
 
 const navLinksDisplay = computed(() =>
   navLinks.value.map((l) => ({
     ...l,
-    label: navLabelByPath[l.path] ?? l.name,
+    label: translateLink(l.path, l.name),
   }))
 )
 
@@ -178,8 +186,8 @@ onBeforeUnmount(() => {
       <div class="brand" @click="router.push('/posts')">
         <span class="brand-logo">📚</span>
         <div>
-          <p class="brand-title">黑白冊</p>
-          <p class="brand-sub">0. Phil Check</p>
+          <p class="brand-title">{{ t('common.appName') }}</p>
+          <p class="brand-sub">{{ t('nav.tagline') }}</p>
         </div>
       </div>
 
@@ -187,31 +195,32 @@ onBeforeUnmount(() => {
         v-model="navSearch"
         class="nav-search"
         type="search"
-        placeholder="搜尋貼文、書籍、使用者…"
-        aria-label="全站搜尋"
+        :placeholder="t('nav.searchPlaceholder')"
+        :aria-label="t('nav.searchLabel')"
         maxlength="50"
         @keyup.enter="submitSearch"
       />
 
       <div class="actions desktop-only">
-        <button class="icon-btn" title="發布貼文" @click="openPostModal">✎</button>
-        <button class="icon-btn" title="上架書籍" @click="openUploadModal">⊞</button>
-        <button class="icon-btn" title="購物車" @click="navigateTo('/cart')">🛒</button>
-        <button class="icon-btn" title="通知" @click="toggleNotification">🔔</button>
+        <LanguageSwitcher />
+        <button class="icon-btn" :title="t('nav.actions.publishPost')" @click="openPostModal">✎</button>
+        <button class="icon-btn" :title="t('nav.actions.listBook')" @click="openUploadModal">⊞</button>
+        <button class="icon-btn" :title="t('nav.actions.cart')" @click="navigateTo('/cart')">🛒</button>
+        <button class="icon-btn" :title="t('nav.actions.notifications')" @click="toggleNotification">🔔</button>
         <button class="avatar-btn" @click="showProfileMenu = !showProfileMenu">{{ displayName.slice(0, 1) }}</button>
       </div>
 
       <div v-if="showProfileMenu" class="profile-menu desktop-only">
         <p class="profile-name">{{ displayName }}</p>
         <p class="profile-account">@{{ authStore.userProfile?.accountId || 'guest' }}</p>
-        <button @click="navigateTo('/me')">個人頁面</button>
-        <button @click="navigateTo('/sales')">我的賣場</button>
-        <button @click="navigateTo('/orders')">訂單管理</button>
-        <button v-if="authStore.isLoggedIn" class="danger" @click="handleLogout">登出</button>
-        <button v-else class="primary" @click="navigateTo('/login')">登入</button>
+        <button @click="navigateTo('/me')">{{ t('nav.links.me') }}</button>
+        <button @click="navigateTo('/sales')">{{ t('nav.links.sales') }}</button>
+        <button @click="navigateTo('/orders')">{{ t('nav.links.orders') }}</button>
+        <button v-if="authStore.isLoggedIn" class="danger" @click="handleLogout">{{ t('nav.actions.logout') }}</button>
+        <button v-else class="primary" @click="navigateTo('/login')">{{ t('nav.actions.login') }}</button>
       </div>
 
-      <button class="hamburger-btn mobile-only" @click="toggleSidebar">
+      <button class="hamburger-btn mobile-only" type="button" :aria-label="t('nav.sidebar.title')" @click="toggleSidebar">
         ☰
       </button>
     </div>
@@ -234,8 +243,8 @@ onBeforeUnmount(() => {
 
   <aside :class="['sidebar', { 'is-open': isSidebarOpen }]">
     <div class="sidebar-header">
-      <span class="sb-title">選單</span>
-      <button class="close-btn" type="button" aria-label="關閉" @click="closeSidebar">✕</button>
+      <span class="sb-title">{{ t('nav.sidebar.title') }}</span>
+      <button class="close-btn" type="button" :aria-label="t('nav.sidebar.close')" @click="closeSidebar">✕</button>
     </div>
 
     <div class="sidebar-content">
@@ -247,15 +256,17 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <p class="sb-section">快捷</p>
+      <div class="sb-lang"><LanguageSwitcher /></div>
+
+      <p class="sb-section">{{ t('nav.sidebar.quick') }}</p>
       <div class="sb-quick">
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenComposer">✎ 發文</button>
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenUpload">⊞ 上架</button>
-        <button type="button" class="sb-quick-btn" @click="goCart">🛒 購物車</button>
-        <button type="button" class="sb-quick-btn" @click="openNotifAndClose">🔔 通知</button>
+        <button type="button" class="sb-quick-btn" @click="sidebarOpenComposer">✎ {{ t('nav.sidebar.post') }}</button>
+        <button type="button" class="sb-quick-btn" @click="sidebarOpenUpload">⊞ {{ t('nav.sidebar.list') }}</button>
+        <button type="button" class="sb-quick-btn" @click="goCart">🛒 {{ t('nav.actions.cart') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openNotifAndClose">🔔 {{ t('nav.actions.notifications') }}</button>
       </div>
 
-      <p class="sb-section">帳戶</p>
+      <p class="sb-section">{{ t('nav.sidebar.account') }}</p>
       <div class="sidebar-links">
         <a
           v-for="link in sidebarAccountLinks"
@@ -267,7 +278,7 @@ onBeforeUnmount(() => {
         </a>
       </div>
 
-      <p class="sb-section">瀏覽</p>
+      <p class="sb-section">{{ t('nav.sidebar.browse') }}</p>
       <div class="sidebar-links">
         <a
           v-for="link in sidebarBrowseLinks"
@@ -286,7 +297,7 @@ onBeforeUnmount(() => {
           class="btn-logout w-full"
           @click="handleLogout"
         >
-          登出
+          {{ t('nav.actions.logout') }}
         </button>
         <button
           v-else
@@ -294,7 +305,7 @@ onBeforeUnmount(() => {
           class="btn-login w-full"
           @click="openFromSidebar(() => void router.push('/login'))"
         >
-          登入
+          {{ t('nav.actions.login') }}
         </button>
       </div>
     </div>
@@ -595,6 +606,13 @@ onBeforeUnmount(() => {
 .sb-quick-btn:hover {
   border-color: #111827;
   background: #fff;
+}
+
+.sb-lang {
+  margin-bottom: 0.75rem;
+}
+.sb-lang :deep(.lang) {
+  width: 100%;
 }
 
 .sb-footer {
