@@ -8,7 +8,6 @@ import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
-import { useUiStore } from '@/stores/ui'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 import { demoPublicProfiles } from '@/data/demoMocks'
@@ -31,7 +30,6 @@ const searchQuery = ref('')
 
 const authStore = useAuthStore()
 const router = useRouter()
-const uiStore = useUiStore()
 const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
@@ -141,21 +139,12 @@ const goProfile = (e: Event, accountId: string) => {
   void router.push({ name: 'user-profile', params: { accountId } })
 }
 
-watch(
-  () => uiStore.postFeedTick,
-  () => {
-    if (!isDemoMode) {
-      void fetchPosts()
-    }
-  }
-)
-
 const openCompose = () => {
   if (!isDemoMode && !authStore.isLoggedIn) {
     void router.push('/login')
     return
   }
-  uiStore.openPostComposer()
+  void router.push('/posts/new')
 }
 
 onMounted(() => {

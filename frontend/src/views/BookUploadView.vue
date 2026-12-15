@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { reactive, ref, useTemplateRef, watch } from 'vue'
+import { onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
 import type { GoogleBookResultDto, UploadUserBookPayload } from '@/api/types/secondReader'
 import { useI18n } from 'vue-i18n'
@@ -11,12 +11,8 @@ import { errorMessage } from '@/i18n/errors'
 
 const { t } = useI18n()
 
-const props = defineProps<{ open: boolean }>()
-
-const emit = defineEmits<{ (e: 'close'): void; (e: 'submitted'): void }>()
-
+const router = useRouter()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
 const loading = ref(false)
 const ocrLoading = ref(false)
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInput')
@@ -122,21 +118,14 @@ const runPrefillFromImage = async (file: File, input: HTMLInputElement) => {
   }
 }
 
-watch(
-  () => props.open,
-  (open) => {
-    if (!open) {
-      clearPreview()
-      selectedFileName.value = ''
-    }
-  }
-)
+onBeforeUnmount(clearPreview)
+
+const cancel = () => router.back()
 
 const submit = async () => {
   if (isDemoMode) {
     notify.success(t('books.upload.demoSubmitted'))
-    uiStore.closeBookUpload()
-    emit('submitted')
+    await router.push('/books')
     return
   }
   if (!authStore.userProfile) return
@@ -166,8 +155,7 @@ const submit = async () => {
     }
     await secondReaderService.uploadBooks([payload])
     notify.success(t('books.upload.success'))
-    emit('submitted')
-    uiStore.closeBookUpload()
+    await router.push('/me/books')
   } catch (err) {
     notify.error(errorMessage(err, 'books.upload.failed'))
   } finally {
@@ -177,11 +165,11 @@ const submit = async () => {
 </script>
 
 <template>
-  <div v-if="open" class="overlay" @click.self="uiStore.closeBookUpload()">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="book-upload-title">
+  <div class="upload-page">
+    <section class="modal" aria-labelledby="book-upload-title">
       <div class="head">
-        <h3 id="book-upload-title">{{ t('books.upload.title') }}</h3>
-        <button type="button" class="x" :aria-label="t('books.upload.close')" @click="uiStore.closeBookUpload()">✕</button>
+        <h1 id="book-upload-title">{{ t('books.upload.title') }}</h1>
+        <button type="button" class="x" :aria-label="t('books.upload.close')" @click="cancel()">✕</button>
       </div>
       <div class="body">
         <div class="scan">
@@ -305,7 +293,7 @@ const submit = async () => {
         </div>
       </div>
       <div class="footer">
-        <button type="button" class="ghost" :disabled="loading || ocrLoading" @click="uiStore.closeBookUpload()">
+        <button type="button" class="ghost" :disabled="loading || ocrLoading" @click="cancel()">
           {{ t('books.upload.cancel') }}
         </button>
         <button type="button" class="primary" :disabled="loading || ocrLoading" @click="submit">
@@ -317,22 +305,15 @@ const submit = async () => {
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.35);
-  display: grid;
-  place-items: center;
-  z-index: 1200;
-  padding: 12px;
+.upload-page {
+  padding: 0;
 }
 .modal {
   width: min(820px, 100%);
+  margin: 0 auto;
   background: var(--surface);
   border-radius: 14px;
   border: 1px solid var(--border);
-  max-height: 92vh;
-  overflow: auto;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
 }
 .head {
@@ -341,12 +322,10 @@ const submit = async () => {
   align-items: center;
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
   background: var(--surface);
   z-index: 1;
 }
-.head h3 {
+.head h1 {
   font-weight: 800;
   font-size: 1.1rem;
   margin: 0;

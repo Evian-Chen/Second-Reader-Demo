@@ -7,13 +7,11 @@ import { formatDateTime } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
 const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
@@ -45,7 +43,7 @@ const load = async () => {
 }
 
 watch(
-  () => [uiStore.postFeedTick, accountId],
+  accountId,
   () => {
     void load()
   }

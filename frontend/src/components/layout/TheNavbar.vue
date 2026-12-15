@@ -2,11 +2,6 @@
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
-import PostComposerModal from '@/components/modals/PostComposerModal.vue'
-import BookUploadModal from '@/components/modals/BookUploadModal.vue'
-import NotificationDropdown from '@/components/NotificationDropdown.vue'
-import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
 import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
@@ -21,20 +16,15 @@ import {
 
 const { t, te } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
-const { showNotificationDropdown } = storeToRefs(uiStore)
 const router = useRouter()
 const route = useRoute()
 
 const isSidebarOpen = ref(false)
 const showProfileMenu = ref(false)
-const showSearchPanel = ref(false)
 const navSearch = ref('')
 const submitSearch = () => {
   const text = navSearch.value.trim()
   if (!text) return
-  uiStore.setNotificationDropdown(false)
-  showSearchPanel.value = false
   void router.push({ path: '/search', query: { q: text, tab: 'posts' } })
   closeSidebar()
 }
@@ -62,7 +52,6 @@ const closeSidebar = () => {
 }
 
 const navigateTo = (path: string) => {
-  uiStore.setNotificationDropdown(false)
   router.push(path)
   closeSidebar()
   showProfileMenu.value = false
@@ -70,7 +59,6 @@ const navigateTo = (path: string) => {
 
 const handleLogout = async () => {
   closeSidebar()
-  uiStore.setNotificationDropdown(false)
   await authStore.logout()
   void router.push('/login')
 }
@@ -84,34 +72,14 @@ const marketTabs = computed(() => [
   { label: t('nav.tabs.books'), path: '/books' },
 ])
 
-const openPostModal = () => {
+const requireLoginThen = (path: string) => {
   if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.openPostComposer()
+  navigateTo(path)
 }
-
-const openUploadModal = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.openBookUpload()
-}
-
-const toggleNotification = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.toggleNotificationDropdown()
-}
-
-const openFromSidebar = (fn: () => void) => {
-  closeSidebar()
-  showProfileMenu.value = false
-  fn()
-}
-
-const openNotifAndClose = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    void router.push('/login')
-    return closeSidebar()
-  }
-  openFromSidebar(() => uiStore.setNotificationDropdown(true))
-}
+const openPostPage = () => requireLoginThen('/posts/new')
+const openUploadPage = () => requireLoginThen('/books/new')
+const openNotificationsPage = () => requireLoginThen('/notifications')
+const openSearchPage = () => navigateTo('/search')
 
 const navKeyByPath: Record<string, string> = {
   '/books': 'nav.links.books',
@@ -147,60 +115,17 @@ const sidebarAccountLinks = computed(() => {
   return accountOrder.map((p) => map.get(p)).filter((x): x is NonNullable<typeof x> => Boolean(x))
 })
 
-const sidebarOpenComposer = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    openFromSidebar(() => void router.push('/login'))
-    return
-  }
-  openFromSidebar(() => uiStore.openPostComposer())
-}
-
-const sidebarOpenUpload = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    openFromSidebar(() => void router.push('/login'))
-    return
-  }
-  openFromSidebar(() => uiStore.openBookUpload())
-}
-
-const goCart = () => openFromSidebar(() => void router.push('/cart'))
+const goCart = () => navigateTo('/cart')
 
 watch(
   isSidebarOpen,
   (open) => {
     if (typeof document === 'undefined') return
     document.body.style.overflow = open ? 'hidden' : ''
-    if (open) {
-      showProfileMenu.value = false
-      uiStore.setNotificationDropdown(false)
-    }
+    if (open) showProfileMenu.value = false
   },
   { immediate: true }
 )
-
-watch(
-  () => showProfileMenu.value,
-  (open) => {
-    if (open) {
-      uiStore.setNotificationDropdown(false)
-      showSearchPanel.value = false
-    }
-  }
-)
-
-const toggleSearchPanel = () => {
-  showSearchPanel.value = !showSearchPanel.value
-  if (showSearchPanel.value) {
-    showProfileMenu.value = false
-    uiStore.setNotificationDropdown(false)
-  }
-}
-
-// 側欄的浮層（搜尋 / 個人選單）點外面就關閉
-const closeRailPanels = () => {
-  showProfileMenu.value = false
-  showSearchPanel.value = false
-}
 
 onBeforeUnmount(() => {
   if (typeof document !== 'undefined') document.body.style.overflow = ''
@@ -213,20 +138,20 @@ onBeforeUnmount(() => {
 
     <div class="rail-main">
       <button
-        :class="['rail-btn', { active: showSearchPanel }]"
+        :class="['rail-btn', { active: route.path.startsWith('/search') }]"
         type="button"
         :title="t('nav.searchLabel')"
         :aria-label="t('nav.searchLabel')"
-        @click="toggleSearchPanel"
+        @click="openSearchPage"
       >
         <MagnifyingGlassIcon class="rail-icon" />
         <span class="rail-label">{{ t('nav.searchLabel') }}</span>
       </button>
-      <button class="rail-btn" type="button" :title="t('nav.actions.publishPost')" :aria-label="t('nav.actions.publishPost')" @click="openPostModal">
+      <button :class="['rail-btn', { active: route.path === '/posts/new' }]" type="button" :title="t('nav.actions.publishPost')" :aria-label="t('nav.actions.publishPost')" @click="openPostPage">
         <PencilSquareIcon class="rail-icon" />
         <span class="rail-label">{{ t('nav.actions.publishPost') }}</span>
       </button>
-      <button class="rail-btn" type="button" :title="t('nav.actions.listBook')" :aria-label="t('nav.actions.listBook')" @click="openUploadModal">
+      <button :class="['rail-btn', { active: route.path === '/books/new' }]" type="button" :title="t('nav.actions.listBook')" :aria-label="t('nav.actions.listBook')" @click="openUploadPage">
         <SquaresPlusIcon class="rail-icon" />
         <span class="rail-label">{{ t('nav.actions.listBook') }}</span>
       </button>
@@ -241,11 +166,11 @@ onBeforeUnmount(() => {
         <span class="rail-label">{{ t('nav.actions.cart') }}</span>
       </button>
       <button
-        :class="['rail-btn', { active: showNotificationDropdown }]"
+        :class="['rail-btn', { active: route.path.startsWith('/notifications') }]"
         type="button"
         :title="t('nav.actions.notifications')"
         :aria-label="t('nav.actions.notifications')"
-        @click="toggleNotification"
+        @click="openNotificationsPage"
       >
         <BellIcon class="rail-icon" />
         <span class="rail-label">{{ t('nav.actions.notifications') }}</span>
@@ -273,20 +198,7 @@ onBeforeUnmount(() => {
     </div>
   </aside>
 
-  <div v-if="showProfileMenu || showSearchPanel" class="rail-backdrop desktop-only" @click="closeRailPanels"></div>
-
-  <div v-if="showSearchPanel" class="rail-flyout search-flyout desktop-only">
-    <input
-      v-model="navSearch"
-      class="nav-search"
-      type="search"
-      :placeholder="t('nav.searchPlaceholder')"
-      :aria-label="t('nav.searchLabel')"
-      maxlength="50"
-      autofocus
-      @keyup.enter="submitSearch"
-    />
-  </div>
+  <div v-if="showProfileMenu" class="rail-backdrop desktop-only" @click="showProfileMenu = false"></div>
 
   <nav class="top-navbar">
     <div class="nav-container mobile-only">
@@ -323,10 +235,6 @@ onBeforeUnmount(() => {
       </button>
     </div>
   </nav>
-  <PostComposerModal :open="uiStore.showPostModal" @close="uiStore.closePostComposer" />
-  <BookUploadModal :open="uiStore.showUploadModal" @close="uiStore.closeBookUpload" />
-  <NotificationDropdown :open="showNotificationDropdown" />
-
   <div v-if="isSidebarOpen" class="sidebar-overlay" @click="closeSidebar"></div>
 
   <aside :class="['sidebar', { 'is-open': isSidebarOpen }]">
@@ -348,10 +256,10 @@ onBeforeUnmount(() => {
 
       <p class="sb-section">{{ t('nav.sidebar.quick') }}</p>
       <div class="sb-quick">
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenComposer">✎ {{ t('nav.sidebar.post') }}</button>
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenUpload">⊞ {{ t('nav.sidebar.list') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openPostPage">✎ {{ t('nav.sidebar.post') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openUploadPage">⊞ {{ t('nav.sidebar.list') }}</button>
         <button type="button" class="sb-quick-btn" @click="goCart">🛒 {{ t('nav.actions.cart') }}</button>
-        <button type="button" class="sb-quick-btn" @click="openNotifAndClose">🔔 {{ t('nav.actions.notifications') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openNotificationsPage">🔔 {{ t('nav.actions.notifications') }}</button>
       </div>
 
       <p class="sb-section">{{ t('nav.sidebar.account') }}</p>
@@ -391,7 +299,7 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="btn-login w-full"
-          @click="openFromSidebar(() => void router.push('/login'))"
+          @click="navigateTo('/login')"
         >
           {{ t('nav.actions.login') }}
         </button>
@@ -879,27 +787,7 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 1199;
 }
-.rail-flyout {
-  position: fixed;
-  left: calc(var(--rail-w) + 8px);
-  z-index: 1200;
-}
-.search-flyout {
-  top: 12px;
-  width: 300px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px var(--shadow-color);
-  padding: 10px;
-}
-.search-flyout .nav-search {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  background: var(--surface);
-  color: var(--text);
-}
+
 
 @media (max-width: 768px) {
   .nav-container.mobile-only {

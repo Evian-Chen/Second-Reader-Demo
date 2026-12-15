@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
@@ -8,12 +9,11 @@ import type { OrderItemDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoMyListedBooks, demoSales, demoStoreStats } from '@/data/demoMocks'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
 import { bookConditionLabel } from '@/utils/orderDisplay'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
+const router = useRouter()
 
 const books = ref<UserBookSummaryDto[]>([])
 const sales = ref<OrderItemDto[]>([])
@@ -61,7 +61,7 @@ const fetchData = async () => {
 
 const listBook = () => {
   if (!isDemoMode && !authStore.isLoggedIn) return
-  uiStore.openBookUpload()
+  void router.push('/books/new')
 }
 
 onMounted(fetchData)

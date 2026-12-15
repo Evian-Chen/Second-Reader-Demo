@@ -21,6 +21,12 @@ const router = createRouter({
           meta: { title: 'Books', showInNav: true },
         },
         {
+          path: 'books/new',
+          name: 'book-upload',
+          component: () => import('@/views/BookUploadView.vue'),
+          meta: { requiresAuth: true, title: 'ListBook' },
+        },
+        {
           path: 'book/:userBookId',
           name: 'book-detail',
           component: () => import('@/views/BookDetailView.vue'),
@@ -31,6 +37,12 @@ const router = createRouter({
           name: 'posts',
           component: () => import('@/views/PostsView.vue'),
           meta: { title: 'Posts', showInNav: true },
+        },
+        {
+          path: 'posts/new',
+          name: 'post-compose',
+          component: () => import('@/views/PostComposeView.vue'),
+          meta: { requiresAuth: true, title: 'NewPost' },
         },
         {
           path: 'post/:postId',

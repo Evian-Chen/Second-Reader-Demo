@@ -23,6 +23,13 @@ const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
 const q = computed(() => String(route.query.q ?? '').trim())
+const searchInput = ref(String(route.query.q ?? ''))
+watch(q, (v) => (searchInput.value = v))
+const submitSearch = () => {
+  const text = searchInput.value.trim()
+  if (!text) return
+  void router.replace({ query: { ...route.query, q: text, tab: String(route.query.tab ?? 'posts') } })
+}
 const tab = computed<TabKey>(() => {
   const v = String(route.query.tab ?? 'posts')
   return v === 'books' || v === 'users' ? v : 'posts'
@@ -194,6 +201,17 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 
 <template>
   <section class="search-page">
+    <form class="search-form" role="search" @submit.prevent="submitSearch">
+      <input
+        v-model="searchInput"
+        class="search-input"
+        type="search"
+        :placeholder="t('nav.searchPlaceholder')"
+        :aria-label="t('nav.searchLabel')"
+        maxlength="50"
+        autofocus
+      />
+    </form>
     <h1 class="title">{{ t('search.title', { q }) }}</h1>
     <p v-if="!q" class="muted">{{ t('search.promptKeyword') }}</p>
 
@@ -280,4 +298,7 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 .sentinel { height: 1px; }
 .more { display: block; margin: 0.75rem auto 0; text-align: center; }
 .retry { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; font: inherit; }
+.search-form { margin-bottom: 1rem; }
+.search-input { width: 100%; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.6rem 1rem; font: inherit; background: var(--surface); color: var(--text); }
+.search-input:focus { outline: none; border-color: var(--accent); }
 </style>
