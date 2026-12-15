@@ -83,9 +83,9 @@ onMounted(refresh)
 .page { padding: 1rem; }
 .toolbar { display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: center; }
 .list { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-.card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.75rem; cursor: pointer; }
-.muted { color: #9ca3af; }
+.card { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; cursor: pointer; }
+.muted { color: var(--text-faint); }
 .sentinel { height: 1px; }
 .more { display: block; margin: 0.75rem auto 0; text-align: center; }
-.error { color: #b91c1c; }
+.error { color: var(--danger); }
 </style>

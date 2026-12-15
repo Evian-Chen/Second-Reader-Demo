@@ -24,9 +24,9 @@ const time = computed(() => formatDateTime(props.notification.createdAt))
 
 <style scoped>
 .item { display: flex; gap: 8px; align-items: flex-start; }
-.dot { width: 8px; height: 8px; border-radius: 999px; background: #2563eb; margin-top: 6px; flex-shrink: 0; }
+.dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-text); margin-top: 6px; flex-shrink: 0; }
 .body { min-width: 0; }
-.content { color: #374151; word-break: break-word; }
-.unread .content { font-weight: 600; color: #111827; }
-.time { color: #9ca3af; font-size: 12px; margin-top: 4px; }
+.content { color: var(--text-2); word-break: break-word; }
+.unread .content { font-weight: 600; color: var(--text); }
+.time { color: var(--text-faint); font-size: 12px; margin-top: 4px; }
 </style>

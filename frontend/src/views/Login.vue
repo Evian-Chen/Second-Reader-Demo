@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { authMode } from '@/config/auth'
 import { useI18n } from 'vue-i18n'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
@@ -38,6 +39,7 @@ const devLogin = async () => {
 
 <template>
   <div class="login-page">
+    <div class="login-theme"><ThemeToggle /></div>
     <!-- Clerk：Google 與其他登入方式在 Clerk Dashboard 設定；登入成功後由 ClerkAuthSync 同步到 store 並導向 -->
     <SignIn v-if="authMode === 'clerk'" routing="hash" fallback-redirect-url="/books" force-redirect-url="/books" />
 
@@ -73,13 +75,13 @@ const devLogin = async () => {
   align-items: flex-start;
   min-height: 100vh;
   padding-top: 10vh;
-  background-color: #f8fafc;
+  background-color: var(--surface-2);
 }
 
 .login-card {
   width: 100%;
   max-width: 400px;
-  background: white;
+  background: var(--surface);
   padding: 2.5rem;
   border-radius: 16px;
 }
@@ -96,7 +98,7 @@ const devLogin = async () => {
 }
 
 h2 {
-  color: #4a3728;
+  color: var(--brand);
   font-weight: 700;
   margin: 0;
 }
@@ -106,13 +108,13 @@ h2 {
 }
 
 .error-msg {
-  background-color: #fef2f2;
-  color: #ef4444;
+  background-color: var(--danger-bg);
+  color: var(--danger);
   padding: 0.75rem;
   border-radius: 8px;
   font-size: 0.875rem;
   margin-bottom: 1rem;
-  border: 1px solid #fee2e2;
+  border: 1px solid var(--danger-border);
   text-align: center;
 }
 
@@ -120,14 +122,14 @@ label {
   display: block;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #64748b;
+  color: var(--text-muted);
   margin-bottom: 0.5rem;
 }
 
 textarea {
   width: 100%;
   padding: 0.75rem 1rem;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 1rem;
   transition: all 0.2s;
@@ -136,10 +138,10 @@ textarea {
   font-family: inherit;
 }
 
-button {
+.login-card button {
   width: 100%;
-  background: #4a3728;
-  color: white;
+  background: var(--brand);
+  color: var(--on-brand);
   border: none;
   padding: 0.75rem;
   font-size: 1rem;
@@ -150,12 +152,18 @@ button {
   transition: opacity 0.2s;
 }
 
-button:hover:not(:disabled) {
+.login-card button:hover:not(:disabled) {
   opacity: 0.9;
 }
 
-button:disabled {
-  background: #cbd5e1;
+.login-card button:disabled {
+  background: var(--surface-3);
   cursor: not-allowed;
 }
 </style>
+
+.login-theme {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+}

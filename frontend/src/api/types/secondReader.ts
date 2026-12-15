@@ -142,6 +142,30 @@ export interface CreateReadingPostPayload {
   title: string
   content: string
   rating: number
+  /** 關聯書目（可選；來自書目搜尋 /api/books/catalog）。編輯時未帶代表移除關聯。 */
+  bookId?: string | null
+}
+
+/** 編輯貼文為全覆蓋，與建立相同欄位 */
+export type UpdateReadingPostPayload = CreateReadingPostPayload
+
+/** 書目（與後端 CatalogBookDto 對應；欄位名稱 ISBN 全大寫） */
+export interface CatalogBookDto {
+  id: string
+  title: string
+  author: string
+  isbn: string
+  bookCategory: string
+}
+
+/** 編輯上架書籍（全覆蓋；注意後端欄位 bookCondition 為小駝峰） */
+export interface UpdateUserBookPayload {
+  bookCondition: 'New' | 'LikelyNew' | 'Good' | 'Fair' | 'Poor' | 'Bad'
+  sellerPayMethods: ('Cash' | 'BankTransfer' | 'Other')[]
+  sellerDeliveryMethods: ('FaceToFace' | 'Mail' | 'ConvenienceStore' | 'Other')[]
+  price: number
+  userBookStatus: 'Listed' | 'Drafted'
+  createdAt?: string
 }
 
 /** 後端 POST /api/books/isbn 回傳，供上架表單預填 */

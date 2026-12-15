@@ -268,21 +268,21 @@ onMounted(fetchAll)
   margin: 0;
 }
 .sub {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.95rem;
   margin: 0.35rem 0 0;
 }
 .error {
-  color: #b91c1c;
+  color: var(--danger);
   margin: 0.5rem 0;
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.9rem;
   margin: 0.2rem 0 0;
 }
 .empty {
-  color: #6b7280;
+  color: var(--text-muted);
   padding: 1rem 0;
 }
 .tabs {
@@ -291,16 +291,16 @@ onMounted(fetchAll)
   margin: 1.25rem 0 1rem;
 }
 .tab {
-  border: 1px solid #d1d5db;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   border-radius: 999px;
   padding: 0.45rem 1.1rem;
   font-size: 0.95rem;
   cursor: pointer;
 }
 .tab.active {
-  border-color: #111827;
-  color: #111827;
+  border-color: var(--accent);
+  color: var(--text);
   font-weight: 700;
 }
 .order-list {
@@ -310,10 +310,10 @@ onMounted(fetchAll)
   display: flex;
   flex-direction: column;
   gap: 0;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
 }
 .row {
   display: grid;
@@ -321,7 +321,7 @@ onMounted(fetchAll)
   gap: 1rem;
   padding: 1rem 1.1rem;
   align-items: center;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-soft);
 }
 .row:last-child {
   border-bottom: none;
@@ -330,7 +330,7 @@ onMounted(fetchAll)
   width: 48px;
   height: 48px;
   border-radius: 8px;
-  background: #f3f4f6;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   font-size: 1.25rem;
@@ -345,7 +345,7 @@ onMounted(fetchAll)
   font-size: 0.95rem;
   margin: 0 0 0.4rem;
   text-align: right;
-  color: #111827;
+  color: var(--text);
 }
 .right {
   text-align: right;
@@ -364,14 +364,14 @@ onMounted(fetchAll)
   font-size: 0.8rem;
 }
 .btn.primary {
-  background: #111827;
-  color: #fff;
-  border-color: #111827;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 .btn.ghost {
-  background: #fff;
-  color: #111827;
-  border-color: #d1d5db;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 .actions {
   display: flex;
@@ -384,6 +384,6 @@ onMounted(fetchAll)
   color: inherit;
 }
 .book-link:hover .title {
-  color: #5b21b6;
+  color: var(--purple-text);
 }
 </style>

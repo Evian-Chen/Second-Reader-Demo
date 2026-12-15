@@ -15,9 +15,9 @@ const onChange = (e: Event) => setLocale((e.target as HTMLSelectElement).value a
 
 <style scoped>
 .lang {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   padding: 0.3rem 0.6rem;
   font: inherit;
   font-size: 0.85rem;

@@ -23,6 +23,13 @@ const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
 const q = computed(() => String(route.query.q ?? '').trim())
+const searchInput = ref(String(route.query.q ?? ''))
+watch(q, (v) => (searchInput.value = v))
+const submitSearch = () => {
+  const text = searchInput.value.trim()
+  if (!text) return
+  void router.replace({ query: { ...route.query, q: text, tab: String(route.query.tab ?? 'posts') } })
+}
 const tab = computed<TabKey>(() => {
   const v = String(route.query.tab ?? 'posts')
   return v === 'books' || v === 'users' ? v : 'posts'
@@ -194,6 +201,17 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 
 <template>
   <section class="search-page">
+    <form class="search-form" role="search" @submit.prevent="submitSearch">
+      <input
+        v-model="searchInput"
+        class="search-input"
+        type="search"
+        :placeholder="t('nav.searchPlaceholder')"
+        :aria-label="t('nav.searchLabel')"
+        maxlength="50"
+        autofocus
+      />
+    </form>
     <h1 class="title">{{ t('search.title', { q }) }}</h1>
     <p v-if="!q" class="muted">{{ t('search.promptKeyword') }}</p>
 
@@ -258,26 +276,29 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 
 <style scoped>
 .search-page { max-width: 640px; margin: 0 auto; padding: 0 0 2.5rem; }
-.title { font-size: 1.4rem; font-weight: 800; margin: 0 0 1rem; color: #111827; word-break: break-word; }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid #e5e7eb; margin-bottom: 1rem; }
-.tab { border: 0; background: none; padding: 0.6rem 0.9rem; font: inherit; font-weight: 600; color: #6b7280; cursor: pointer; border-bottom: 2px solid transparent; }
-.tab.active { color: #111827; border-bottom-color: #111827; }
+.title { font-size: 1.4rem; font-weight: 800; margin: 0 0 1rem; color: var(--text); word-break: break-word; }
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.tab { border: 0; background: none; padding: 0.6rem 0.9rem; font: inherit; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
 .cnt { margin-left: 0.3rem; font-size: 0.8rem; opacity: 0.7; }
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
-.card { background: #fff; border: 1px solid #e8e8e8; border-radius: 14px; padding: 0.9rem 1.1rem; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.9rem 1.1rem; }
 .clickable { cursor: pointer; transition: border-color 0.15s; }
-.clickable:hover { border-color: #d1d5db; }
-.card-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.25rem; color: #111827; }
-.meta { font-size: 0.82rem; color: #9ca3af; margin: 0.15rem 0 0; }
-.body { color: #374151; font-size: 0.92rem; line-height: 1.6; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.clickable:hover { border-color: var(--border-strong); }
+.card-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.25rem; color: var(--text); }
+.meta { font-size: 0.82rem; color: var(--text-faint); margin: 0.15rem 0 0; }
+.body { color: var(--text-2); font-size: 0.92rem; line-height: 1.6; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .body.one { -webkit-line-clamp: 1; }
 .user { display: flex; gap: 0.8rem; align-items: center; }
-.av { width: 42px; height: 42px; border-radius: 999px; background: #e5e7eb; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+.av { width: 42px; height: 42px; border-radius: 999px; background: var(--surface-3); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
 .u-body { min-width: 0; }
-.muted { color: #6b7280; }
-.err { color: #b91c1c; }
-.empty { text-align: center; color: #9ca3af; padding: 1.5rem 0.5rem; }
+.muted { color: var(--text-muted); }
+.err { color: var(--danger); }
+.empty { text-align: center; color: var(--text-faint); padding: 1.5rem 0.5rem; }
 .sentinel { height: 1px; }
 .more { display: block; margin: 0.75rem auto 0; text-align: center; }
-.retry { border: 1px solid #e5e7eb; background: #fff; border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; font: inherit; }
+.retry { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; font: inherit; }
+.search-form { margin-bottom: 1rem; }
+.search-input { width: 100%; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.6rem 1rem; font: inherit; background: var(--surface); color: var(--text); }
+.search-input:focus { outline: none; border-color: var(--accent); }
 </style>

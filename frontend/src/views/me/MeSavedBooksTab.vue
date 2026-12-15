@@ -64,15 +64,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.error { color: #b91c1c; }
-.muted, .empty { color: #6b7280; }
+.error { color: var(--danger); }
+.muted, .empty { color: var(--text-muted); }
 .grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 0; overflow: hidden; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0; overflow: hidden; }
 .card-link { display: block; text-decoration: none; color: inherit; padding: 0.75rem; }
-.card-link:hover h3 { color: #5b21b6; }
-.cover { border-radius: 10px; aspect-ratio: 3/4; display: grid; place-items: center; font-size: 11px; font-weight: 700; text-align: center; padding: 6px; }
+.card-link:hover h3 { color: var(--purple-text); }
+.cover { color: #1f2937; border-radius: 10px; aspect-ratio: 3/4; display: grid; place-items: center; font-size: 11px; font-weight: 700; text-align: center; padding: 6px; }
 h3 { font-weight: 700; font-size: 16px; margin-top: 8px; }
-.sub { color: #525252; font-size: 14px; }
+.sub { color: var(--text-2); font-size: 14px; }
 .price { font-weight: 600; margin-top: 4px; }
-.seller { color: #6b7280; font-size: 12px; margin-top: 4px; }
+.seller { color: var(--text-muted); font-size: 12px; margin-top: 4px; }
 </style>

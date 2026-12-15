@@ -34,8 +34,8 @@ const profilePromptDismissed = ref(false)
 .layout-content {
   flex: 1;
   width: 100%;
-  background-color: #f5f5f5;
-  padding: 0;
+  background-color: var(--bg);
+  padding: 0 0 0 var(--rail-w);
 }
 .page-shell {
   max-width: 1220px;

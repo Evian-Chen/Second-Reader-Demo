@@ -2,19 +2,20 @@
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
-import PostComposerModal from '@/components/modals/PostComposerModal.vue'
-import BookUploadModal from '@/components/modals/BookUploadModal.vue'
-import NotificationDropdown from '@/components/NotificationDropdown.vue'
-import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
 import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
+import {
+  MagnifyingGlassIcon,
+  PencilSquareIcon,
+  SquaresPlusIcon,
+  ShoppingCartIcon,
+  BellIcon,
+} from '@heroicons/vue/24/outline'
 
 const { t, te } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
-const { showNotificationDropdown } = storeToRefs(uiStore)
 const router = useRouter()
 const route = useRoute()
 
@@ -24,7 +25,6 @@ const navSearch = ref('')
 const submitSearch = () => {
   const text = navSearch.value.trim()
   if (!text) return
-  uiStore.setNotificationDropdown(false)
   void router.push({ path: '/search', query: { q: text, tab: 'posts' } })
   closeSidebar()
 }
@@ -52,7 +52,6 @@ const closeSidebar = () => {
 }
 
 const navigateTo = (path: string) => {
-  uiStore.setNotificationDropdown(false)
   router.push(path)
   closeSidebar()
   showProfileMenu.value = false
@@ -60,7 +59,6 @@ const navigateTo = (path: string) => {
 
 const handleLogout = async () => {
   closeSidebar()
-  uiStore.setNotificationDropdown(false)
   await authStore.logout()
   void router.push('/login')
 }
@@ -74,34 +72,14 @@ const marketTabs = computed(() => [
   { label: t('nav.tabs.books'), path: '/books' },
 ])
 
-const openPostModal = () => {
+const requireLoginThen = (path: string) => {
   if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.openPostComposer()
+  navigateTo(path)
 }
-
-const openUploadModal = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.openBookUpload()
-}
-
-const toggleNotification = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) return navigateTo('/login')
-  uiStore.toggleNotificationDropdown()
-}
-
-const openFromSidebar = (fn: () => void) => {
-  closeSidebar()
-  showProfileMenu.value = false
-  fn()
-}
-
-const openNotifAndClose = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    void router.push('/login')
-    return closeSidebar()
-  }
-  openFromSidebar(() => uiStore.setNotificationDropdown(true))
-}
+const openPostPage = () => requireLoginThen('/posts/new')
+const openUploadPage = () => requireLoginThen('/books/new')
+const openNotificationsPage = () => requireLoginThen('/notifications')
+const openSearchPage = () => navigateTo('/search')
 
 const navKeyByPath: Record<string, string> = {
   '/books': 'nav.links.books',
@@ -137,42 +115,16 @@ const sidebarAccountLinks = computed(() => {
   return accountOrder.map((p) => map.get(p)).filter((x): x is NonNullable<typeof x> => Boolean(x))
 })
 
-const sidebarOpenComposer = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    openFromSidebar(() => void router.push('/login'))
-    return
-  }
-  openFromSidebar(() => uiStore.openPostComposer())
-}
-
-const sidebarOpenUpload = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    openFromSidebar(() => void router.push('/login'))
-    return
-  }
-  openFromSidebar(() => uiStore.openBookUpload())
-}
-
-const goCart = () => openFromSidebar(() => void router.push('/cart'))
+const goCart = () => navigateTo('/cart')
 
 watch(
   isSidebarOpen,
   (open) => {
     if (typeof document === 'undefined') return
     document.body.style.overflow = open ? 'hidden' : ''
-    if (open) {
-      showProfileMenu.value = false
-      uiStore.setNotificationDropdown(false)
-    }
+    if (open) showProfileMenu.value = false
   },
   { immediate: true }
-)
-
-watch(
-  () => showProfileMenu.value,
-  (open) => {
-    if (open) uiStore.setNotificationDropdown(false)
-  }
 )
 
 onBeforeUnmount(() => {
@@ -181,8 +133,75 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <aside :class="['rail', 'desktop-only', { expanded: showProfileMenu }]" :aria-label="t('nav.sidebar.title')">
+    <button class="rail-brand" type="button" :title="t('common.appName')" @click="navigateTo('/posts')">📚</button>
+
+    <div class="rail-main">
+      <button
+        :class="['rail-btn', { active: route.path.startsWith('/search') }]"
+        type="button"
+        :title="t('nav.searchLabel')"
+        :aria-label="t('nav.searchLabel')"
+        @click="openSearchPage"
+      >
+        <MagnifyingGlassIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.searchLabel') }}</span>
+      </button>
+      <button :class="['rail-btn', { active: route.path === '/posts/new' }]" type="button" :title="t('nav.actions.publishPost')" :aria-label="t('nav.actions.publishPost')" @click="openPostPage">
+        <PencilSquareIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.publishPost') }}</span>
+      </button>
+      <button :class="['rail-btn', { active: route.path === '/books/new' }]" type="button" :title="t('nav.actions.listBook')" :aria-label="t('nav.actions.listBook')" @click="openUploadPage">
+        <SquaresPlusIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.listBook') }}</span>
+      </button>
+      <button
+        :class="['rail-btn', { active: route.path.startsWith('/cart') }]"
+        type="button"
+        :title="t('nav.actions.cart')"
+        :aria-label="t('nav.actions.cart')"
+        @click="navigateTo('/cart')"
+      >
+        <ShoppingCartIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.cart') }}</span>
+      </button>
+      <button
+        :class="['rail-btn', { active: route.path.startsWith('/notifications') }]"
+        type="button"
+        :title="t('nav.actions.notifications')"
+        :aria-label="t('nav.actions.notifications')"
+        @click="openNotificationsPage"
+      >
+        <BellIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.notifications') }}</span>
+      </button>
+      <button class="rail-btn rail-profile" type="button" :title="displayName" :aria-label="displayName" :aria-expanded="showProfileMenu" @click="showProfileMenu = !showProfileMenu">
+        <span class="rail-avatar">{{ displayName.slice(0, 1) }}</span>
+        <span class="rail-label rail-id">
+          <strong>{{ displayName }}</strong>
+          <small>@{{ authStore.userProfile?.accountId || 'guest' }}</small>
+        </span>
+      </button>
+
+      <div v-if="showProfileMenu" class="rail-account">
+        <button type="button" @click="navigateTo('/me')">{{ t('nav.links.me') }}</button>
+        <button type="button" @click="navigateTo('/sales')">{{ t('nav.links.sales') }}</button>
+        <button type="button" @click="navigateTo('/orders')">{{ t('nav.links.orders') }}</button>
+        <button v-if="authStore.isLoggedIn" type="button" class="danger" @click="handleLogout">{{ t('nav.actions.logout') }}</button>
+        <button v-else type="button" class="primary" @click="navigateTo('/login')">{{ t('nav.actions.login') }}</button>
+      </div>
+    </div>
+
+    <div class="rail-bottom">
+      <ThemeToggle />
+      <LanguageSwitcher class="rail-lang" />
+    </div>
+  </aside>
+
+  <div v-if="showProfileMenu" class="rail-backdrop desktop-only" @click="showProfileMenu = false"></div>
+
   <nav class="top-navbar">
-    <div class="nav-container">
+    <div class="nav-container mobile-only">
       <div class="brand" @click="router.push('/posts')">
         <span class="brand-logo">📚</span>
         <div>
@@ -201,26 +220,7 @@ onBeforeUnmount(() => {
         @keyup.enter="submitSearch"
       />
 
-      <div class="actions desktop-only">
-        <LanguageSwitcher />
-        <button class="icon-btn" :title="t('nav.actions.publishPost')" @click="openPostModal">✎</button>
-        <button class="icon-btn" :title="t('nav.actions.listBook')" @click="openUploadModal">⊞</button>
-        <button class="icon-btn" :title="t('nav.actions.cart')" @click="navigateTo('/cart')">🛒</button>
-        <button class="icon-btn" :title="t('nav.actions.notifications')" @click="toggleNotification">🔔</button>
-        <button class="avatar-btn" @click="showProfileMenu = !showProfileMenu">{{ displayName.slice(0, 1) }}</button>
-      </div>
-
-      <div v-if="showProfileMenu" class="profile-menu desktop-only">
-        <p class="profile-name">{{ displayName }}</p>
-        <p class="profile-account">@{{ authStore.userProfile?.accountId || 'guest' }}</p>
-        <button @click="navigateTo('/me')">{{ t('nav.links.me') }}</button>
-        <button @click="navigateTo('/sales')">{{ t('nav.links.sales') }}</button>
-        <button @click="navigateTo('/orders')">{{ t('nav.links.orders') }}</button>
-        <button v-if="authStore.isLoggedIn" class="danger" @click="handleLogout">{{ t('nav.actions.logout') }}</button>
-        <button v-else class="primary" @click="navigateTo('/login')">{{ t('nav.actions.login') }}</button>
-      </div>
-
-      <button class="hamburger-btn mobile-only" type="button" :aria-label="t('nav.sidebar.title')" @click="toggleSidebar">
+      <button class="hamburger-btn" type="button" :aria-label="t('nav.sidebar.title')" @click="toggleSidebar">
         ☰
       </button>
     </div>
@@ -235,10 +235,6 @@ onBeforeUnmount(() => {
       </button>
     </div>
   </nav>
-  <PostComposerModal :open="uiStore.showPostModal" @close="uiStore.closePostComposer" />
-  <BookUploadModal :open="uiStore.showUploadModal" @close="uiStore.closeBookUpload" />
-  <NotificationDropdown :open="showNotificationDropdown" />
-
   <div v-if="isSidebarOpen" class="sidebar-overlay" @click="closeSidebar"></div>
 
   <aside :class="['sidebar', { 'is-open': isSidebarOpen }]">
@@ -256,14 +252,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="sb-lang"><LanguageSwitcher /></div>
+      <div class="sb-lang"><LanguageSwitcher /><ThemeToggle /></div>
 
       <p class="sb-section">{{ t('nav.sidebar.quick') }}</p>
       <div class="sb-quick">
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenComposer">✎ {{ t('nav.sidebar.post') }}</button>
-        <button type="button" class="sb-quick-btn" @click="sidebarOpenUpload">⊞ {{ t('nav.sidebar.list') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openPostPage">✎ {{ t('nav.sidebar.post') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openUploadPage">⊞ {{ t('nav.sidebar.list') }}</button>
         <button type="button" class="sb-quick-btn" @click="goCart">🛒 {{ t('nav.actions.cart') }}</button>
-        <button type="button" class="sb-quick-btn" @click="openNotifAndClose">🔔 {{ t('nav.actions.notifications') }}</button>
+        <button type="button" class="sb-quick-btn" @click="openNotificationsPage">🔔 {{ t('nav.actions.notifications') }}</button>
       </div>
 
       <p class="sb-section">{{ t('nav.sidebar.account') }}</p>
@@ -303,7 +299,7 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="btn-login w-full"
-          @click="openFromSidebar(() => void router.push('/login'))"
+          @click="navigateTo('/login')"
         >
           {{ t('nav.actions.login') }}
         </button>
@@ -314,12 +310,13 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .top-navbar {
+  padding-left: var(--rail-w);
   position: sticky;
   top: 0;
   z-index: 1000;
   width: 100%;
-  background-color: #ffffff;
-  border-bottom: 1px solid #ececec;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .nav-container {
@@ -345,14 +342,14 @@ onBeforeUnmount(() => {
   min-width: 0;
   max-width: 320px;
   margin: 0 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.4rem 0.9rem;
   font-size: 0.9rem;
   outline: none;
 }
 .nav-search:focus {
-  border-color: #111827;
+  border-color: var(--accent);
 }
 
 .brand-logo {
@@ -366,7 +363,7 @@ onBeforeUnmount(() => {
 }
 
 .brand-sub {
-  color: #7a7a7a;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -388,12 +385,12 @@ onBeforeUnmount(() => {
 
 .icon-btn:hover,
 .avatar-btn:hover {
-  background: #f1f1f1;
+  background: var(--surface-2);
 }
 
 .avatar-btn {
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -403,64 +400,20 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 0 20px 10px;
+  padding: 10px 20px;
 }
 
 .tab-btn {
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   padding: 10px 12px;
   font-size: 16px;
   cursor: pointer;
 }
 
 .tab-btn.active {
-  border-color: #111;
+  border-color: var(--accent);
   font-weight: 700;
-}
-
-.profile-menu {
-  position: absolute;
-  right: 20px;
-  top: 56px;
-  width: 220px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  padding: 12px;
-  display: grid;
-  gap: 6px;
-}
-
-.profile-name {
-  font-weight: 700;
-}
-
-.profile-account {
-  font-size: 12px;
-  color: #6b7280;
-  margin-bottom: 6px;
-}
-
-.profile-menu button {
-  border: 1px solid #ececec;
-  background: #fff;
-  text-align: left;
-  border-radius: 8px;
-  padding: 8px;
-  cursor: pointer;
-}
-
-.profile-menu .primary {
-  text-align: center;
-  background: #111827;
-  color: #fff;
-}
-
-.profile-menu .danger {
-  text-align: center;
-  color: #b91c1c;
 }
 
 .hamburger-btn,
@@ -468,7 +421,7 @@ onBeforeUnmount(() => {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #4a3728;
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -492,7 +445,7 @@ onBeforeUnmount(() => {
   width: 280px;
   max-width: min(280px, 100vw);
   height: 100vh;
-  background-color: #ffffff;
+  background-color: var(--surface);
   box-shadow: -4px 0 15px rgba(0, 0, 0, 0.1);
   z-index: 1101;
   transition: right 0.3s ease-in-out;
@@ -511,7 +464,7 @@ onBeforeUnmount(() => {
 .sb-title {
   font-size: 16px;
   font-weight: 700;
-  color: #111827;
+  color: var(--text);
 }
 
 .sidebar-header {
@@ -521,8 +474,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 0 1.25rem;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fff;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .sidebar-content {
@@ -541,14 +494,14 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-bottom: 1rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #f1f1f1;
+  border-bottom: 1px solid var(--border-soft);
 }
 .sb-avatar {
   width: 48px;
   height: 48px;
   border-radius: 999px;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -561,7 +514,7 @@ onBeforeUnmount(() => {
 .sb-name {
   font-weight: 700;
   font-size: 0.95rem;
-  color: #111827;
+  color: var(--text);
   margin: 0;
   line-height: 1.2;
   overflow: hidden;
@@ -570,14 +523,14 @@ onBeforeUnmount(() => {
 }
 .sb-handle {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0.2rem 0 0;
 }
 
 .sb-section {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #9ca3af;
+  color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin: 0.75rem 0 0.4rem;
@@ -593,38 +546,43 @@ onBeforeUnmount(() => {
   margin-bottom: 0.25rem;
 }
 .sb-quick-btn {
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
   border-radius: 10px;
   padding: 0.55rem 0.4rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--text);
   cursor: pointer;
   text-align: center;
 }
 .sb-quick-btn:hover {
-  border-color: #111827;
-  background: #fff;
+  border-color: var(--accent);
+  background: var(--surface);
 }
 
 .sb-lang {
   margin-bottom: 0.75rem;
 }
+.sb-lang {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 .sb-lang :deep(.lang) {
-  width: 100%;
+  flex: 1;
 }
 
 .sb-footer {
   margin-top: auto;
   padding-top: 1.25rem;
-  border-top: 1px solid #f1f1f1;
+  border-top: 1px solid var(--border-soft);
 }
 
 .sidebar-nav-item {
   display: block;
   width: 100%;
-  color: #4a3728;
+  color: var(--brand);
   font-weight: 500;
   cursor: pointer;
   padding: 0.75rem 0.5rem;
@@ -633,7 +591,7 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-nav-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--surface-2);
   border-radius: 8px;
 }
 
@@ -647,14 +605,14 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 .btn-logout {
-  border: 1px solid #fecaca;
-  background: #fff;
-  color: #b91c1c;
+  border: 1px solid var(--danger-border);
+  background: var(--surface);
+  color: var(--danger);
 }
 .btn-login {
-  border: 1px solid #111827;
-  background: #111827;
-  color: #fff;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .w-full {
   width: 100%;
@@ -664,9 +622,177 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* ===== 桌機：左側圖示列 ===== */
+.rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--rail-w);
+  z-index: 1001;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: width 0.2s ease;
+}
+.rail.expanded {
+  width: 240px;
+  z-index: 1201;
+  align-items: stretch;
+  padding-left: 12px;
+  padding-right: 12px;
+  box-shadow: 8px 0 24px var(--shadow-color);
+}
+.rail-brand {
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.rail-brand:hover {
+  background: var(--surface-2);
+}
+.rail-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rail-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rail-label {
+  display: none;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.rail.expanded .rail-btn {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0 11px;
+}
+.rail.expanded .rail-label {
+  display: block;
+}
+.rail.expanded .rail-main {
+  align-items: stretch;
+}
+.rail-id {
+  display: grid !important;
+  line-height: 1.25;
+}
+.rail:not(.expanded) .rail-id {
+  display: none !important;
+}
+.rail-id small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.rail-account {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+.rail-account button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+.rail-account button:hover {
+  background: var(--surface-2);
+}
+.rail-account .danger {
+  text-align: center;
+  color: var(--danger);
+}
+.rail-account .primary {
+  text-align: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.rail-btn:hover {
+  background: var(--surface-2);
+}
+.rail-btn.active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.rail-icon {
+  width: 26px;
+  height: 26px;
+}
+.rail-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rail-profile {
+  margin-top: 8px;
+}
+.rail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+}
+.rail-bottom :deep(.lang) {
+  width: 62px;
+  padding: 0.25rem 0.1rem;
+  font-size: 0.68rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.rail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1199;
+}
+
+
 @media (max-width: 768px) {
-  .nav-container {
-    padding: 0 1rem;
+  .nav-container.mobile-only {
+    display: flex;
+    padding: 10px 1rem;
   }
   .market-tabs {
     padding: 0 10px 10px;
@@ -676,8 +802,8 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .mobile-only {
-    display: block;
+  .hamburger-btn {
+    display: flex;
   }
 }
 </style>

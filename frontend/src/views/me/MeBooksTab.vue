@@ -64,13 +64,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.error { color: #b91c1c; }
-.muted, .empty { color: #6b7280; }
+.error { color: var(--danger); }
+.muted, .empty { color: var(--text-muted); }
 .grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.75rem; }
-.cover { border-radius: 10px; aspect-ratio: 3/4; display: grid; place-items: center; text-align: center; padding: 6px; font-size: 12px; font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.75rem; }
+.cover { color: #1f2937; border-radius: 10px; aspect-ratio: 3/4; display: grid; place-items: center; text-align: center; padding: 6px; font-size: 12px; font-weight: 600; }
 .title-short { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 h3 { font-weight: 700; font-size: 16px; margin-top: 8px; }
-.sub { color: #525252; font-size: 14px; }
+.sub { color: var(--text-2); font-size: 14px; }
 .price { font-weight: 600; margin-top: 4px; font-size: 14px; }
 </style>

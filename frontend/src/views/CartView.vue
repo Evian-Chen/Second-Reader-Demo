@@ -271,7 +271,7 @@ watch(
 .back {
   border: none;
   background: none;
-  color: #374151;
+  color: var(--text-2);
   font-size: 15px;
   cursor: pointer;
   padding: 0 0 0.5rem;
@@ -285,7 +285,7 @@ h1 {
   margin: 0 0 1rem;
 }
 .count {
-  color: #737373;
+  color: var(--text-muted);
   font-size: 1rem;
   font-weight: 600;
 }
@@ -304,9 +304,9 @@ h1 {
 }
 .card {
   position: relative;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   padding: 0.85rem 0.9rem 0.85rem 0.9rem;
   display: grid;
   grid-template-columns: 88px 1fr auto;
@@ -331,13 +331,13 @@ h1 {
   width: 88px;
   height: 110px;
   border-radius: 8px;
-  background: #f3f4f6;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   text-align: center;
   font-weight: 700;
   font-size: 12px;
-  color: #374151;
+  color: var(--text-2);
 }
 .body h3 {
   font-weight: 700;
@@ -346,7 +346,7 @@ h1 {
   padding-right: 2rem;
 }
 .meta {
-  color: #4b5563;
+  color: var(--text-2);
   font-size: 13px;
   margin: 0 0 10px;
 }
@@ -359,19 +359,19 @@ h1 {
   display: grid;
   gap: 4px;
   font-size: 13px;
-  color: #111827;
+  color: var(--text);
   font-weight: 600;
 }
 .req {
-  color: #b91c1c;
+  color: var(--danger);
   margin-left: 2px;
 }
 .sel {
   font-weight: 500;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 8px 10px;
-  background: #fff;
+  background: var(--surface);
 }
 .right {
   text-align: right;
@@ -390,12 +390,12 @@ h1 {
   font-size: 14px;
   font-weight: 600;
   margin-bottom: 6px;
-  color: #111827;
+  color: var(--text);
 }
 .note {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   font: inherit;
@@ -405,8 +405,8 @@ h1 {
 .summary {
   position: sticky;
   top: 100px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px 16px 20px;
 }
@@ -421,12 +421,12 @@ h1 {
   font-size: 15px;
 }
 .hint {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 14px;
 }
 .hr {
   border: 0;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border);
   margin: 8px 0;
 }
 .total {
@@ -435,9 +435,9 @@ h1 {
 }
 .checkout {
   width: 100%;
-  background: #111827;
-  color: #fff;
-  border: 1px solid #111827;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
   border-radius: 10px;
   padding: 12px 16px;
   font-size: 16px;
@@ -453,17 +453,17 @@ h1 {
   margin: 1rem 0 0.4rem;
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text);
 }
 .tips {
   margin: 0;
   padding-left: 1.1rem;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 .error {
-  color: #b91c1c;
+  color: var(--danger);
 }
 @media (max-width: 960px) {
   .layout {

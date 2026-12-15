@@ -7,13 +7,11 @@ import { formatDateTime } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
 const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
@@ -45,7 +43,7 @@ const load = async () => {
 }
 
 watch(
-  () => [uiStore.postFeedTick, accountId],
+  accountId,
   () => {
     void load()
   }
@@ -83,12 +81,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.error { color: #b91c1c; }
-.muted, .empty { color: #6b7280; }
+.error { color: var(--danger); }
+.muted, .empty { color: var(--text-muted); }
 .post-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
-.post-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; }
+.post-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .post-card h3 { font-weight: 700; margin-bottom: 8px; }
-.excerpt { color: #374151; }
-.meta { color: #6b7280; font-size: 13px; margin-top: 6px; }
-.time { color: #9ca3af; font-size: 12px; margin-top: 4px; }
+.excerpt { color: var(--text-2); }
+.meta { color: var(--text-muted); font-size: 13px; margin-top: 6px; }
+.time { color: var(--text-faint); font-size: 12px; margin-top: 4px; }
 </style>

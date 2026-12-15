@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
@@ -8,12 +9,11 @@ import type { OrderItemDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoMyListedBooks, demoSales, demoStoreStats } from '@/data/demoMocks'
 import { useAuthStore } from '@/stores/auth'
-import { useUiStore } from '@/stores/ui'
 import { bookConditionLabel } from '@/utils/orderDisplay'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
-const uiStore = useUiStore()
+const router = useRouter()
 
 const books = ref<UserBookSummaryDto[]>([])
 const sales = ref<OrderItemDto[]>([])
@@ -61,7 +61,7 @@ const fetchData = async () => {
 
 const listBook = () => {
   if (!isDemoMode && !authStore.isLoggedIn) return
-  uiStore.openBookUpload()
+  void router.push('/books/new')
 }
 
 onMounted(fetchData)
@@ -128,15 +128,15 @@ h1 {
   margin: 0;
 }
 .sub {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.95rem;
   margin: 0.35rem 0 0;
 }
 .cta {
   flex-shrink: 0;
-  background: #111827;
-  color: #fff;
-  border: 1px solid #111827;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
   border-radius: 999px;
   padding: 0.5rem 1.1rem;
   font-size: 0.95rem;
@@ -144,10 +144,10 @@ h1 {
   cursor: pointer;
 }
 .error {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .stats {
   display: grid;
@@ -155,28 +155,28 @@ h1 {
   gap: 1rem;
   margin-bottom: 2rem;
   padding: 1rem 0;
-  border-top: 1px solid #f3f4f4;
-  border-bottom: 1px solid #f3f4f4;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
 }
 .stat {
   text-align: center;
 }
 .label {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0 0 0.35rem;
 }
 .num {
   font-size: 1.5rem;
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
 }
 .revenue {
   font-size: 1.4rem;
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
 }
 .h2 {
   font-size: 1.1rem;
@@ -190,20 +190,20 @@ h1 {
 }
 .card {
   position: relative;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.75rem;
-  background: #fff;
+  background: var(--surface);
 }
 .cover {
   aspect-ratio: 3 / 4;
   max-height: 180px;
   border-radius: 8px;
-  background: #f3f4f6;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   font-weight: 800;
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.9rem;
   text-align: center;
   margin-bottom: 0.5rem;
@@ -212,12 +212,12 @@ h1 {
   position: absolute;
   top: 1rem;
   right: 1rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.1rem 0.45rem;
   font-size: 0.7rem;
-  color: #374151;
+  color: var(--text-2);
 }
 .title {
   font-size: 0.95rem;
@@ -227,17 +227,17 @@ h1 {
 }
 .author {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0 0 0.4rem;
 }
 .price {
   font-size: 0.95rem;
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
 }
 .empty {
-  color: #6b7280;
+  color: var(--text-muted);
   padding: 0.5rem 0 1.5rem;
   font-size: 0.95rem;
 }
