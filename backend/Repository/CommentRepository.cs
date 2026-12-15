@@ -78,6 +78,7 @@ namespace backend.Repository
                     await _notiRepo.InformCommentCreaterNewCommentAsync(user, rootComment.Id, newComment.Id);
                 if (post.AuthorId != user.Id)
                     await _notiRepo.InformPostCreaterNewCommentAsync(user, post.Id, newComment.Id);
+                await _context.SaveChangesAsync();  // 通知方法只 Add、不存檔，這裡一併儲存
             });
 
             return newComment.FromCommentModelToCommentDto();
