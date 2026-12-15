@@ -5,6 +5,15 @@
     <link rel="icon" href="/tiramisu.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Second Reader</title>
+    <script>
+      // 在畫面繪出前先套用主題，避免淺色閃一下（邏輯需與 stores/theme.ts 一致；預設淺色）
+      try {
+        var t = localStorage.getItem('second-reader:theme')
+        document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light')
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light')
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

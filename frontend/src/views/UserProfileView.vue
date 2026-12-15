@@ -269,17 +269,17 @@ onMounted(() => {
 .back {
   border: 0;
   background: none;
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.95rem;
   margin-bottom: 0.6rem;
   cursor: pointer;
   padding: 0;
 }
 .err {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .hero {
   display: flex;
@@ -288,18 +288,18 @@ onMounted(() => {
   align-items: flex-start;
   margin-bottom: 1rem;
   padding: 0.2rem 0 1rem;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border);
 }
 .big-av {
   width: 80px;
   height: 80px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--surface-3);
   display: grid;
   place-items: center;
   font-size: 1.6rem;
   font-weight: 800;
-  color: #111827;
+  color: var(--text);
   flex-shrink: 0;
 }
 .hero-text {
@@ -310,15 +310,15 @@ onMounted(() => {
   margin: 0 0 0.15rem;
   font-size: 1.4rem;
   font-weight: 800;
-  color: #111827;
+  color: var(--text);
 }
 .handle {
   margin: 0 0 0.35rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   font-size: 0.9rem;
 }
 .bio {
-  color: #4b5563;
+  color: var(--text-2);
   font-size: 0.92rem;
   line-height: 1.5;
   margin: 0 0 0.5rem;
@@ -327,7 +327,7 @@ onMounted(() => {
   display: flex;
   gap: 1rem;
   font-size: 0.88rem;
-  color: #4b5563;
+  color: var(--text-2);
 }
 .s {
   font-weight: 600;
@@ -336,9 +336,9 @@ onMounted(() => {
   margin-left: auto;
 }
 .follow {
-  border: 1px solid #111827;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  color: var(--text);
   border-radius: 999px;
   padding: 0.4rem 1rem;
   font-size: 0.88rem;
@@ -352,18 +352,18 @@ onMounted(() => {
   margin-bottom: 0.9rem;
 }
 .tab {
-  border: 1px solid #e5e7eb;
-  background: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
   border-radius: 10px;
   padding: 0.45rem 1rem;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .tab.on {
-  border-color: #111827;
-  color: #111827;
+  border-color: var(--accent);
+  color: var(--text);
 }
 .feed {
   list-style: none;
@@ -374,8 +374,8 @@ onMounted(() => {
   gap: 0.75rem;
 }
 .pcard {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 0.9rem 1rem;
   cursor: pointer;
@@ -391,7 +391,7 @@ onMounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--surface-2);
   font-size: 0.75rem;
   font-weight: 800;
   border: 0;
@@ -400,15 +400,15 @@ onMounted(() => {
 }
 .p-meta {
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin: 0;
 }
 .n {
-  color: #111827;
+  color: var(--text);
   font-weight: 700;
 }
 .pex {
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.92rem;
   line-height: 1.5;
   margin: 0 0 0.4rem;
@@ -421,10 +421,10 @@ onMounted(() => {
   display: flex;
   gap: 0.8rem;
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .empty {
-  color: #9ca3af;
+  color: var(--text-faint);
   padding: 0.5rem 0 1rem;
   font-size: 0.92rem;
 }
@@ -434,16 +434,16 @@ onMounted(() => {
   gap: 0.75rem;
 }
 .b-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.65rem;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
   text-align: left;
 }
 .bc {
   height: 100px;
-  background: #f3f4f6;
+  background: var(--surface-2);
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -455,17 +455,17 @@ onMounted(() => {
   font-weight: 800;
   margin: 0 0 0.2rem;
   line-height: 1.25;
-  color: #111827;
+  color: var(--text);
 }
 .ba {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0 0 0.2rem;
 }
 .bp {
   font-size: 0.88rem;
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
 }
 </style>

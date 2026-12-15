@@ -84,14 +84,14 @@ const submit = async () => {
 
 <style scoped>
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 1200; }
-.modal { width: min(700px, 92vw); background: #fff; border-radius: 14px; border: 1px solid #e5e7eb; }
-.head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #eee; }
+.modal { width: min(700px, 92vw); background: var(--surface); border-radius: 14px; border: 1px solid var(--border); }
+.head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); }
 .head h3 { font-weight: 700; }
 .head button { border: 0; background: transparent; cursor: pointer; }
 .body { display: grid; gap: 10px; padding: 16px; }
-input, textarea { border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+input, textarea { border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; }
 textarea { min-height: 120px; resize: vertical; }
 .footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
-.footer button { border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid #ddd; background: #fff; }
-.footer .primary { background: #111827; color: #fff; border-color: #111827; }
+.footer button { border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); }
+.footer .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 </style>

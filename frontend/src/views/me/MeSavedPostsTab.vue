@@ -52,12 +52,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.error { color: #b91c1c; }
-.muted, .empty { color: #6b7280; }
+.error { color: var(--danger); }
+.muted, .empty { color: var(--text-muted); }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; }
-.author { color: #6b7280; font-size: 13px; margin-bottom: 4px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.author { color: var(--text-muted); font-size: 13px; margin-bottom: 4px; }
 h3 { font-weight: 700; margin-bottom: 6px; }
-.excerpt { color: #374151; font-size: 14px; }
-.meta { color: #9ca3af; font-size: 12px; margin-top: 8px; }
+.excerpt { color: var(--text-2); font-size: 14px; }
+.meta { color: var(--text-faint); font-size: 12px; margin-top: 8px; }
 </style>

@@ -1,0 +1,102 @@
+/*
+ * 主題色票（唯一的顏色來源）
+ *
+ * - 元件只能用這裡的語意變數（var(--text)、var(--surface)…），不要寫死 hex。
+ * - 主題由 <html data-theme="light|dark"> 決定，由 stores/theme.ts 設定，
+ *   不再依瀏覽器 prefers-color-scheme，避免「系統深色、畫面淺色」造成文字看不清楚。
+ */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* 版面 */
+  --bg: #f5f5f5; /* 頁面底色 */
+  --surface: #ffffff; /* 卡片、導覽列、彈窗 */
+  --surface-2: #f3f4f6; /* 次要區塊、輸入框底、hover */
+  --surface-3: #e5e7eb; /* 骨架、進度條底 */
+  --overlay: rgba(0, 0, 0, 0.4);
+
+  /* 邊框 */
+  --border: #e5e7eb;
+  --border-soft: #f3f4f6;
+  --border-strong: #d1d5db;
+
+  /* 文字 */
+  --text: #111827;
+  --text-2: #374151;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+
+  /* 主要按鈕 / 強調（淺色主題為深底白字） */
+  --accent: #111827;
+  --on-accent: #ffffff;
+  --accent-hover: #1f2937;
+
+  /* 品牌（咖啡色） */
+  --brand: #4a3728;
+  --brand-2: #6e5b55;
+  --on-brand: #ffffff;
+
+  /* 狀態 */
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --warn-bg: #fffbeb;
+  --warn-border: #fde68a;
+  --warn-text: #854d0e;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+  --info-text: #1d4ed8;
+  --success-bg: #ecfdf5;
+  --success-border: #a7f3d0;
+  --success-text: #047857;
+  --purple-text: #5b21b6;
+
+  --shadow-color: rgba(0, 0, 0, 0.12);
+  --shadow-soft: rgba(0, 0, 0, 0.05);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --surface: #181b21;
+  --surface-2: #22262e;
+  --surface-3: #2d323b;
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  --border: #2d323b;
+  --border-soft: #22262e;
+  --border-strong: #3f4652;
+
+  --text: #f3f4f6;
+  --text-2: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-faint: #6b7280;
+
+  /* 深色主題反過來：淺底深字 */
+  --accent: #f3f4f6;
+  --on-accent: #111827;
+  --accent-hover: #ffffff;
+
+  --brand: #e2cdb2;
+  --brand-2: #a98f86;
+  --on-brand: #2a1f16;
+
+  --danger: #f87171;
+  --danger-bg: #3a1b1b;
+  --danger-border: #7f2d2d;
+  --warn-bg: #33290f;
+  --warn-border: #6b5516;
+  --warn-text: #fcd34d;
+  --info-bg: #14233d;
+  --info-border: #274a7d;
+  --info-text: #93c5fd;
+  --success-bg: #11291f;
+  --success-border: #1f5a43;
+  --success-text: #6ee7b7;
+  --purple-text: #c4b5fd;
+
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  --shadow-soft: rgba(0, 0, 0, 0.3);
+}

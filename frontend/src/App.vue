@@ -65,7 +65,7 @@ html,
   height: 30px;
   width: 30px;
   border-radius: 50%;
-  background: #6e5b55;
+  background: var(--brand-2);
   animation: loading-bounce 0.5s ease-in-out infinite alternate;
 }
 
@@ -77,7 +77,7 @@ html,
   height: 7px;
   width: 45px;
   border-radius: 4px;
-  box-shadow: 0 5px 0 #f2f2f2, -35px 50px 0 #f2f2f2, -70px 95px 0 #f2f2f2;
+  box-shadow: 0 5px 0 var(--surface-3), -35px 50px 0 var(--surface-3), -70px 95px 0 var(--surface-3);
   animation: loading-step 1s ease-in-out infinite;
 }
 
@@ -102,15 +102,15 @@ html,
 @keyframes loading-step {
   0% {
     box-shadow: 0 10px 0 rgba(0, 0, 0, 0),
-    0 10px 0 #f2f2f2,
-    -35px 50px 0 #f2f2f2,
-    -70px 90px 0 #f2f2f2;
+    0 10px 0 var(--surface-3),
+    -35px 50px 0 var(--surface-3),
+    -70px 90px 0 var(--surface-3);
   }
 
   100% {
-    box-shadow: 0 10px 0 #f2f2f2,
-    -35px 50px 0 #f2f2f2,
-    -70px 90px 0 #f2f2f2,
+    box-shadow: 0 10px 0 var(--surface-3),
+    -35px 50px 0 var(--surface-3),
+    -70px 90px 0 var(--surface-3),
     -70px 90px 0 rgba(0, 0, 0, 0);
   }
 }

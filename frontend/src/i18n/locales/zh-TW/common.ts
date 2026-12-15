@@ -28,6 +28,10 @@ export default {
     daysAgo: '{n} 天前',
   },
   currency: '{amount} 元',
+  theme: {
+    toDark: '切換為深色模式',
+    toLight: '切換為淺色模式',
+  },
   language: {
     label: '語言',
     'zh-TW': '繁體中文',

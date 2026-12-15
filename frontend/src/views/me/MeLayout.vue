@@ -47,17 +47,17 @@ const tabClass = (names: string | string[]) => {
 
 <style scoped>
 .page { padding: 1rem; }
-.profile-head { display: grid; grid-template-columns: 80px 1fr auto; gap: 16px; align-items: start; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
-.avatar { width: 80px; height: 80px; border-radius: 999px; background: #e5e7eb; display: grid; place-items: center; font-size: 28px; }
+.profile-head { display: grid; grid-template-columns: 80px 1fr auto; gap: 16px; align-items: start; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.avatar { width: 80px; height: 80px; border-radius: 999px; background: var(--surface-3); display: grid; place-items: center; font-size: 28px; }
 h1 { font-size: 28px; font-weight: 700; }
-.account { color: #6b7280; }
+.account { color: var(--text-muted); }
 .bio { margin-top: 8px; }
 .stats { margin-top: 10px; font-weight: 600; }
-.edit-btn { border: 1px solid #ddd; background: #fff; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.edit-btn { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
 .tabs { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.tab-link { border: 1px solid #ddd; background: #fff; border-radius: 8px; padding: 10px 12px; text-align: center; color: #111; font: inherit; cursor: pointer; }
-.tab-link:hover { border-color: #9ca3af; }
-.tab-link-active { border-color: #111; font-weight: 700; }
+.tab-link { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 8px; padding: 10px 12px; text-align: center; color: var(--text); font: inherit; cursor: pointer; }
+.tab-link:hover { border-color: var(--text-faint); }
+.tab-link-active { border-color: var(--accent); font-weight: 700; }
 .me-tab-panel { margin-top: 14px; min-height: 120px; }
 @media (max-width: 900px) {
   .profile-head { grid-template-columns: 1fr; }

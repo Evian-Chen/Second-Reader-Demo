@@ -328,9 +328,9 @@ const submit = async () => {
 }
 .modal {
   width: min(820px, 100%);
-  background: #fff;
+  background: var(--surface);
   border-radius: 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   max-height: 92vh;
   overflow: auto;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
@@ -340,17 +340,17 @@ const submit = async () => {
   justify-content: space-between;
   align-items: center;
   padding: 14px 16px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  background: #fff;
+  background: var(--surface);
   z-index: 1;
 }
 .head h3 {
   font-weight: 800;
   font-size: 1.1rem;
   margin: 0;
-  color: #111827;
+  color: var(--text);
 }
 .x {
   border: 0;
@@ -358,13 +358,13 @@ const submit = async () => {
   cursor: pointer;
   font-size: 1.2rem;
   line-height: 1;
-  color: #6b7280;
+  color: var(--text-muted);
   padding: 4px 8px;
   border-radius: 8px;
 }
 .x:hover {
-  background: #f3f4f6;
-  color: #111827;
+  background: var(--surface-2);
+  color: var(--text);
 }
 .body {
   padding: 16px;
@@ -372,25 +372,25 @@ const submit = async () => {
   gap: 12px;
 }
 .scan {
-  border: 1px dashed #c4c4c4;
+  border: 1px dashed var(--border-strong);
   border-radius: 12px;
   padding: 14px 14px 12px;
-  background: #fafafa;
+  background: var(--surface-2);
 }
 .scan-title {
   font-weight: 800;
   font-size: 0.95rem;
   margin: 0 0 0.4rem;
-  color: #111827;
+  color: var(--text);
 }
 .scan-desc {
   font-size: 0.86rem;
   line-height: 1.5;
-  color: #4b5563;
+  color: var(--text-2);
   margin: 0 0 0.75rem;
 }
 .scan-desc strong {
-  color: #111827;
+  color: var(--text);
 }
 .sr-only {
   position: absolute;
@@ -413,9 +413,9 @@ const submit = async () => {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  border: 1px solid #111827;
-  background: #111827;
-  color: #fff;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   border-radius: 999px;
   padding: 0.5rem 1.1rem;
   font-size: 0.9rem;
@@ -431,7 +431,7 @@ const submit = async () => {
 }
 .fn {
   font-size: 0.82rem;
-  color: #6b7280;
+  color: var(--text-muted);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -442,7 +442,7 @@ const submit = async () => {
   max-width: 200px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
 }
 .thumb img {
   display: block;
@@ -453,8 +453,8 @@ const submit = async () => {
 .spin {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--text);
   border-radius: 50%;
   animation: sp 0.7s linear infinite;
 }
@@ -466,7 +466,7 @@ const submit = async () => {
 .divider {
   text-align: center;
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin: 0.1rem 0 0.2rem;
   position: relative;
 }
@@ -477,7 +477,7 @@ const submit = async () => {
   top: 50%;
   width: 38%;
   height: 1px;
-  background: #e5e7eb;
+  background: var(--surface-3);
 }
 .divider::before {
   left: 0;
@@ -493,7 +493,7 @@ const submit = async () => {
 input,
 textarea,
 select {
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 10px;
   font: inherit;
@@ -522,21 +522,21 @@ textarea {
   padding: 0 16px 16px;
   position: sticky;
   bottom: 0;
-  background: linear-gradient(180deg, transparent, #fff 12px);
+  background: linear-gradient(180deg, transparent, var(--surface) 12px);
   padding-top: 8px;
 }
 .footer button {
   border-radius: 8px;
   padding: 9px 16px;
   cursor: pointer;
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   font-weight: 600;
 }
 .footer .primary {
-  background: #111827;
-  color: #fff;
-  border-color: #111827;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 @media (max-width: 720px) {
   .grid {

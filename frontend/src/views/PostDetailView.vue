@@ -477,7 +477,7 @@ onMounted(() => {
 .back {
   border: 0;
   background: none;
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.95rem;
   cursor: pointer;
   margin-bottom: 0.75rem;
@@ -487,14 +487,14 @@ onMounted(() => {
   text-decoration: underline;
 }
 .err {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .card {
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.1rem 1.2rem 1.2rem;
   margin-bottom: 1rem;
@@ -518,32 +518,32 @@ onMounted(() => {
   width: 48px;
   height: 48px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--surface-3);
   font-weight: 800;
   border: 0;
   cursor: pointer;
-  color: #111827;
+  color: var(--text);
   flex-shrink: 0;
 }
 .dn {
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
   font-size: 1rem;
   cursor: default;
 }
 .handle {
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin: 0.1rem 0 0;
 }
 .right-actions {
   flex-shrink: 0;
 }
 .follow {
-  border: 1px solid #111827;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  color: var(--text);
   border-radius: 999px;
   padding: 0.35rem 0.9rem;
   font-size: 0.85rem;
@@ -555,11 +555,11 @@ onMounted(() => {
   font-weight: 800;
   line-height: 1.3;
   margin: 0 0 0.5rem;
-  color: #111827;
+  color: var(--text);
   letter-spacing: -0.02em;
 }
 .body-t {
-  color: #374151;
+  color: var(--text-2);
   line-height: 1.75;
   margin: 0 0 1rem;
   white-space: pre-wrap;
@@ -571,16 +571,16 @@ onMounted(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 0.9rem;
-  background: #f3f4f6;
+  background: var(--surface-2);
   border-radius: 12px;
   cursor: pointer;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   margin-bottom: 0.9rem;
 }
 .e-thumb {
   width: 48px;
   height: 60px;
-  background: #e5e7eb;
+  background: var(--surface-3);
   border-radius: 6px;
   display: grid;
   place-items: center;
@@ -593,29 +593,29 @@ onMounted(() => {
 .e-t {
   font-weight: 800;
   margin: 0;
-  color: #111827;
+  color: var(--text);
   font-size: 0.95rem;
 }
 .e-a {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0.2rem 0 0;
 }
 .e-btn {
   font-size: 0.8rem;
   font-weight: 700;
-  color: #111827;
-  border: 1px solid #d1d5db;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0.35rem 0.6rem;
-  background: #fff;
+  background: var(--surface);
 }
 .inter {
   display: flex;
   gap: 1.2rem;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--border-soft);
   padding-top: 0.6rem;
-  color: #4b5563;
+  color: var(--text-2);
   font-size: 0.9rem;
 }
 .inter-i {
@@ -635,7 +635,7 @@ onMounted(() => {
   font-size: 1rem;
   font-weight: 800;
   margin: 0 0 0.75rem;
-  color: #111827;
+  color: var(--text);
 }
 .add {
   display: flex;
@@ -646,8 +646,8 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   font-size: 0.85rem;
@@ -663,7 +663,7 @@ onMounted(() => {
 .t1 {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.55rem 0.7rem;
   font: inherit;
@@ -671,8 +671,8 @@ onMounted(() => {
 }
 .send-plane {
   align-self: flex-end;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   border: 0;
   border-radius: 999px;
   padding: 0.45rem 1rem;
@@ -685,13 +685,13 @@ onMounted(() => {
 }
 .login-hint {
   font-size: 0.9rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0 0 0.5rem;
 }
 .link {
   background: none;
   border: 0;
-  color: #2563eb;
+  color: var(--info-text);
   font-weight: 700;
   cursor: pointer;
   padding: 0;
@@ -714,7 +714,7 @@ onMounted(() => {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--surface-3);
   font-size: 0.75rem;
   font-weight: 800;
   border: 0;
@@ -728,7 +728,7 @@ onMounted(() => {
 .c-name {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #4b5563;
+  color: var(--text-2);
   margin: 0 0 0.25rem;
   cursor: pointer;
   text-align: left;
@@ -739,7 +739,7 @@ onMounted(() => {
   font-size: 0.78rem;
 }
 .bubble {
-  background: #f3f4f6;
+  background: var(--surface-2);
   border-radius: 12px;
   padding: 0.55rem 0.75rem;
 }
@@ -748,7 +748,7 @@ onMounted(() => {
 }
 .c-txt {
   margin: 0;
-  color: #111827;
+  color: var(--text);
   font-size: 0.9rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -756,20 +756,20 @@ onMounted(() => {
 }
 .c-foot {
   font-size: 0.75rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin: 0.4rem 0 0;
 }
 .c-act {
   background: none;
   border: 0;
-  color: #6b7280;
+  color: var(--text-muted);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
   margin-left: 0.2rem;
 }
 .c-act.muted {
-  color: #9ca3af;
+  color: var(--text-faint);
   cursor: default;
 }
 .c-dot {
@@ -782,7 +782,7 @@ onMounted(() => {
   list-style: none;
   margin: 0.4rem 0 0 0.2rem;
   padding: 0 0 0 0.5rem;
-  border-left: 2px solid #e5e7eb;
+  border-left: 2px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -790,9 +790,9 @@ onMounted(() => {
 .replybox {
   margin-top: 0.5rem;
   padding: 0.5rem 0.6rem;
-  background: #fafafa;
+  background: var(--surface-2);
   border-radius: 10px;
-  border: 1px solid #f3f4f6;
+  border: 1px solid var(--border-soft);
 }
 .r-actions {
   display: flex;
@@ -809,17 +809,17 @@ onMounted(() => {
   cursor: pointer;
 }
 .btn-g {
-  border: 1px solid #d1d5db;
-  background: #fff;
-  color: #4b5563;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
 }
 .btn-b {
   border: 0;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .empty {
-  color: #9ca3af;
+  color: var(--text-faint);
   font-size: 0.9rem;
   margin: 0;
 }

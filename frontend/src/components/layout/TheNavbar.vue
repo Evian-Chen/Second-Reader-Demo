@@ -10,6 +10,7 @@ import { useUiStore } from '@/stores/ui'
 import { isDemoMode } from '@/config/demoMode'
 import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const { t, te } = useI18n()
 const authStore = useAuthStore()
@@ -207,6 +208,7 @@ onBeforeUnmount(() => {
         <button class="icon-btn" :title="t('nav.actions.listBook')" @click="openUploadModal">⊞</button>
         <button class="icon-btn" :title="t('nav.actions.cart')" @click="navigateTo('/cart')">🛒</button>
         <button class="icon-btn" :title="t('nav.actions.notifications')" @click="toggleNotification">🔔</button>
+        <ThemeToggle />
         <button class="avatar-btn" @click="showProfileMenu = !showProfileMenu">{{ displayName.slice(0, 1) }}</button>
       </div>
 
@@ -256,7 +258,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="sb-lang"><LanguageSwitcher /></div>
+      <div class="sb-lang"><LanguageSwitcher /><ThemeToggle /></div>
 
       <p class="sb-section">{{ t('nav.sidebar.quick') }}</p>
       <div class="sb-quick">
@@ -318,8 +320,8 @@ onBeforeUnmount(() => {
   top: 0;
   z-index: 1000;
   width: 100%;
-  background-color: #ffffff;
-  border-bottom: 1px solid #ececec;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
 .nav-container {
@@ -345,14 +347,14 @@ onBeforeUnmount(() => {
   min-width: 0;
   max-width: 320px;
   margin: 0 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.4rem 0.9rem;
   font-size: 0.9rem;
   outline: none;
 }
 .nav-search:focus {
-  border-color: #111827;
+  border-color: var(--accent);
 }
 
 .brand-logo {
@@ -366,7 +368,7 @@ onBeforeUnmount(() => {
 }
 
 .brand-sub {
-  color: #7a7a7a;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -388,12 +390,12 @@ onBeforeUnmount(() => {
 
 .icon-btn:hover,
 .avatar-btn:hover {
-  background: #f1f1f1;
+  background: var(--surface-2);
 }
 
 .avatar-btn {
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -407,15 +409,15 @@ onBeforeUnmount(() => {
 }
 
 .tab-btn {
-  border: 1px solid #ddd;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   padding: 10px 12px;
   font-size: 16px;
   cursor: pointer;
 }
 
 .tab-btn.active {
-  border-color: #111;
+  border-color: var(--accent);
   font-weight: 700;
 }
 
@@ -424,8 +426,8 @@ onBeforeUnmount(() => {
   right: 20px;
   top: 56px;
   width: 220px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   padding: 12px;
@@ -439,13 +441,13 @@ onBeforeUnmount(() => {
 
 .profile-account {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
   margin-bottom: 6px;
 }
 
 .profile-menu button {
-  border: 1px solid #ececec;
-  background: #fff;
+  border: 1px solid var(--border);
+  background: var(--surface);
   text-align: left;
   border-radius: 8px;
   padding: 8px;
@@ -454,13 +456,13 @@ onBeforeUnmount(() => {
 
 .profile-menu .primary {
   text-align: center;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .profile-menu .danger {
   text-align: center;
-  color: #b91c1c;
+  color: var(--danger);
 }
 
 .hamburger-btn,
@@ -468,7 +470,7 @@ onBeforeUnmount(() => {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #4a3728;
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -492,7 +494,7 @@ onBeforeUnmount(() => {
   width: 280px;
   max-width: min(280px, 100vw);
   height: 100vh;
-  background-color: #ffffff;
+  background-color: var(--surface);
   box-shadow: -4px 0 15px rgba(0, 0, 0, 0.1);
   z-index: 1101;
   transition: right 0.3s ease-in-out;
@@ -511,7 +513,7 @@ onBeforeUnmount(() => {
 .sb-title {
   font-size: 16px;
   font-weight: 700;
-  color: #111827;
+  color: var(--text);
 }
 
 .sidebar-header {
@@ -521,8 +523,8 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 0 1.25rem;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fff;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .sidebar-content {
@@ -541,14 +543,14 @@ onBeforeUnmount(() => {
   align-items: center;
   margin-bottom: 1rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #f1f1f1;
+  border-bottom: 1px solid var(--border-soft);
 }
 .sb-avatar {
   width: 48px;
   height: 48px;
   border-radius: 999px;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -561,7 +563,7 @@ onBeforeUnmount(() => {
 .sb-name {
   font-weight: 700;
   font-size: 0.95rem;
-  color: #111827;
+  color: var(--text);
   margin: 0;
   line-height: 1.2;
   overflow: hidden;
@@ -570,14 +572,14 @@ onBeforeUnmount(() => {
 }
 .sb-handle {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 0.2rem 0 0;
 }
 
 .sb-section {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #9ca3af;
+  color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin: 0.75rem 0 0.4rem;
@@ -593,38 +595,43 @@ onBeforeUnmount(() => {
   margin-bottom: 0.25rem;
 }
 .sb-quick-btn {
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
   border-radius: 10px;
   padding: 0.55rem 0.4rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #111827;
+  color: var(--text);
   cursor: pointer;
   text-align: center;
 }
 .sb-quick-btn:hover {
-  border-color: #111827;
-  background: #fff;
+  border-color: var(--accent);
+  background: var(--surface);
 }
 
 .sb-lang {
   margin-bottom: 0.75rem;
 }
+.sb-lang {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 .sb-lang :deep(.lang) {
-  width: 100%;
+  flex: 1;
 }
 
 .sb-footer {
   margin-top: auto;
   padding-top: 1.25rem;
-  border-top: 1px solid #f1f1f1;
+  border-top: 1px solid var(--border-soft);
 }
 
 .sidebar-nav-item {
   display: block;
   width: 100%;
-  color: #4a3728;
+  color: var(--brand);
   font-weight: 500;
   cursor: pointer;
   padding: 0.75rem 0.5rem;
@@ -633,7 +640,7 @@ onBeforeUnmount(() => {
 }
 
 .sidebar-nav-item:hover {
-  background-color: #f3f4f6;
+  background-color: var(--surface-2);
   border-radius: 8px;
 }
 
@@ -647,14 +654,14 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 .btn-logout {
-  border: 1px solid #fecaca;
-  background: #fff;
-  color: #b91c1c;
+  border: 1px solid var(--danger-border);
+  background: var(--surface);
+  color: var(--danger);
 }
 .btn-login {
-  border: 1px solid #111827;
-  background: #111827;
-  color: #fff;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .w-full {
   width: 100%;

@@ -1,6 +1,7 @@
 import api from '@/api/axiosInstance'
 import type {
   CartDto,
+  CatalogBookDto,
   CheckoutCartPayload,
   CommentDto,
   CreateReadingPostPayload,
@@ -13,6 +14,8 @@ import type {
   SavedBookDto,
   SavedPostDto,
   UpdateMePayload,
+  UpdateReadingPostPayload,
+  UpdateUserBookPayload,
   UploadUserBookPayload,
   UserBookListingDetailDto,
   UserBookSummaryDto,
@@ -70,6 +73,26 @@ export const secondReaderService = {
     return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword } })
   },
 
+  /** 發文選書用：依關鍵字找書目（Book 表），回傳最多 limit 筆 */
+  searchCatalogForPost(keyword: string, limit = 20) {
+    return api.get<CatalogBookDto[]>('/api/books/catalog', { params: { keyword, limit } })
+  },
+
+  /** 以 ISBN 取得書目；資料庫沒有時後端會向 Google Books 查詢並建立（冪等） */
+  getOrCreateCatalogBook(isbn: string) {
+    return api.post<CatalogBookDto>('/api/books/catalog', { isbn })
+  },
+
+  /** 編輯上架書籍（全覆蓋，僅賣家） */
+  updateBook(userBookId: string, payload: UpdateUserBookPayload) {
+    return api.put<UserBookListingDetailDto>(`/api/books/${userBookId}`, payload)
+  },
+
+  /** 下架書籍；hard = true 時連同資料庫書籍資料一併刪除 */
+  deleteBook(userBookId: string, hard = false) {
+    return api.delete<UserBookSummaryDto>(`/api/books/${userBookId}`, { params: hard ? { hard } : undefined })
+  },
+
   searchPosts(keyword: string, pageNum = 1, pageSize = 20) {
     return api.get<ReadingPostDto[]>('/api/reading-posts/search', { params: { keyword, pageNum, pageSize } })
   },
@@ -93,6 +116,28 @@ export const secondReaderService = {
 
   getPostsByAccountId(accountId: string) {
     return api.get<ReadingPostDto[]>(`/api/reading-posts/${encodeURIComponent(accountId)}`)
+  },
+
+  /** 與某本書目關聯的貼文 */
+  getPostsByBookId(bookId: string) {
+    return api.get<ReadingPostDto[]>(`/api/reading-posts/book/${bookId}`)
+  },
+
+  /** 編輯貼文（全覆蓋，僅作者；未帶 bookId 代表移除書目關聯） */
+  updatePost(postId: string, payload: UpdateReadingPostPayload) {
+    return api.put<ReadingPostDto>(`/api/reading-posts/${postId}`, payload)
+  },
+
+  deletePost(postId: string) {
+    return api.delete(`/api/reading-posts/${postId}`)
+  },
+
+  savePost(postId: string) {
+    return api.post(`/api/me/saved/posts/${postId}`)
+  },
+
+  unsavePost(postId: string) {
+    return api.delete(`/api/me/saved/posts/${postId}`)
   },
 
   getSavedPosts() {
@@ -148,6 +193,11 @@ export const secondReaderService = {
     return api.delete(`/api/me/cart/items/${userBookId}`)
   },
 
+  /** 清空購物車（購物車本來就是空的時後端回 404 CART_EMPTY） */
+  clearCart() {
+    return api.delete('/api/me/cart')
+  },
+
   checkoutCart(payload: CheckoutCartPayload) {
     return api.post<OrderDto>('/api/me/cart/checkout', payload)
   },
@@ -164,6 +214,10 @@ export const secondReaderService = {
     return api.get<MyWaitlistEntryDto[]>('/api/me/waiting/books')
   },
 
+  getOrderItemById(orderItemId: string) {
+    return api.get<OrderItemDto>(`/api/me/order/item/${orderItemId}`)
+  },
+
   getOrderById(orderId: string) {
     return api.get<OrderDto>(`/api/me/order/${orderId}`)
   },
@@ -174,6 +228,10 @@ export const secondReaderService = {
 
   getSales(status?: string) {
     return api.get<OrderItemDto[]>('/api/me/sales', { params: { status } })
+  },
+
+  getSaleItemById(orderItemId: string) {
+    return api.get<OrderItemDto>(`/api/me/sales/${orderItemId}`)
   },
 
   acceptSaleItem(orderItemId: string) {
@@ -190,6 +248,11 @@ export const secondReaderService = {
 
   getNotifications(unReadOnly = false, pageNum = 1, pageSize = 20) {
     return api.get<NotificationDto[]>('/api/me/notification', { params: { unReadOnly, pageNum, pageSize } })
+  },
+
+  /** 只讀取，不改變已讀狀態 */
+  getNotificationById(id: string) {
+    return api.get<NotificationDto>(`/api/me/notification/${id}`)
   },
 
   markNotificationRead(id: string) {
@@ -218,5 +281,10 @@ export const secondReaderService = {
 
   createComment(payload: { content: string; postId: string; parentId?: string; rootId?: string }) {
     return api.post<CommentDto>('/api/comments', payload)
+  },
+
+  /** 軟刪除留言（僅作者；回 204） */
+  deleteComment(commentId: string) {
+    return api.delete(`/api/comments/${commentId}`)
   },
 }

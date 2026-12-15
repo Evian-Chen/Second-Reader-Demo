@@ -28,6 +28,10 @@ export default {
     daysAgo: '{n} d ago',
   },
   currency: 'NT$ {amount}',
+  theme: {
+    toDark: 'Switch to dark mode',
+    toLight: 'Switch to light mode',
+  },
   language: {
     label: 'Language',
     'zh-TW': '繁體中文',

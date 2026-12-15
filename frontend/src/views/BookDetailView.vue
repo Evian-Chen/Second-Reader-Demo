@@ -410,20 +410,20 @@ watch(userBookId, () => {
 .back {
   border: none;
   background: none;
-  color: #4b5563;
+  color: var(--text-2);
   font-size: 0.95rem;
   cursor: pointer;
   margin-bottom: 0.75rem;
   padding: 0.25rem 0;
 }
 .back:hover {
-  color: #111827;
+  color: var(--text);
 }
 .error {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .grid {
   display: grid;
@@ -441,9 +441,9 @@ watch(userBookId, () => {
 }
 .cover {
   border-radius: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   aspect-ratio: 3/4;
-  background: #f9fafb;
+  background: var(--surface-2);
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -452,7 +452,7 @@ watch(userBookId, () => {
   font-weight: 800;
   text-align: center;
   line-height: 1.3;
-  color: #1f2937;
+  color: var(--text);
 }
 .content {
   min-width: 0;
@@ -468,7 +468,7 @@ watch(userBookId, () => {
   font-weight: 800;
   margin: 0;
   line-height: 1.25;
-  color: #0f172a;
+  color: var(--text);
 }
 .save-btn {
   border: none;
@@ -483,13 +483,13 @@ watch(userBookId, () => {
   cursor: not-allowed;
 }
 .heart {
-  color: #9ca3af;
+  color: var(--text-faint);
 }
 .heart.on {
-  color: #b91c1c;
+  color: var(--danger);
 }
 .author {
-  color: #52525b;
+  color: var(--text-2);
   margin: 0.35rem 0 0.75rem;
   font-size: 1.05rem;
 }
@@ -506,17 +506,17 @@ watch(userBookId, () => {
   border-radius: 999px;
 }
 .tag.cond {
-  background: #fef9c3;
-  color: #854d0e;
+  background: var(--warn-bg);
+  color: var(--warn-text);
 }
 .tag.cat {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--surface-2);
+  color: var(--text-2);
 }
 .price {
   font-size: 1.75rem;
   font-weight: 800;
-  color: #5b21b6;
+  color: var(--purple-text);
   margin: 0.25rem 0 1rem;
 }
 .seller-card {
@@ -524,10 +524,10 @@ watch(userBookId, () => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.75rem 0.9rem;
-  background: #fafafa;
+  background: var(--surface-2);
   margin-bottom: 1.25rem;
 }
 .seller-meta {
@@ -540,11 +540,11 @@ watch(userBookId, () => {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--surface-3);
   display: grid;
   place-items: center;
   font-weight: 700;
-  color: #374151;
+  color: var(--text-2);
 }
 .seller-name {
   margin: 0;
@@ -555,23 +555,23 @@ watch(userBookId, () => {
 .listed {
   margin: 0.15rem 0 0;
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .h2 {
   font-size: 1rem;
   font-weight: 700;
   margin: 0 0 0.5rem;
-  color: #111827;
+  color: var(--text);
 }
 .desc {
-  color: #4b5563;
+  color: var(--text-2);
   line-height: 1.6;
   font-size: 0.95rem;
   margin: 0 0 1rem;
   white-space: pre-wrap;
 }
 .queue-line {
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.9rem;
   margin: 0 0 0.9rem;
 }
@@ -580,7 +580,7 @@ watch(userBookId, () => {
   opacity: 0.5;
 }
 .inline-note {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 .cta-row {
@@ -601,9 +601,9 @@ watch(userBookId, () => {
   cursor: not-allowed;
 }
 .btn.primary {
-  background: #111827;
-  color: #fff;
-  border-color: #111827;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
   padding: 0.6rem 1rem;
   font-size: 0.95rem;
 }
@@ -612,9 +612,9 @@ watch(userBookId, () => {
   min-width: 0;
 }
 .btn.outline {
-  background: #fff;
-  color: #111827;
-  border-color: #d1d5db;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 .btn.sm {
   font-size: 0.8rem;
@@ -622,27 +622,27 @@ watch(userBookId, () => {
   white-space: nowrap;
 }
 .btn.ghost {
-  background: #fff;
-  border-color: #d1d5db;
-  color: #111827;
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
   padding: 0.5rem 0.65rem;
   font-size: 1.1rem;
   line-height: 1;
 }
 .info-banner {
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
   border-radius: 8px;
   padding: 0.65rem 0.8rem;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #57534e;
+  color: var(--text-2);
 }
 .section-rec {
   margin: 1.75rem 0 0.75rem;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--text);
 }
 .rec-grid {
   list-style: none;
@@ -659,10 +659,10 @@ watch(userBookId, () => {
   text-decoration: none;
   color: inherit;
   display: block;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   transition: box-shadow 0.12s;
 }
 .rec-link:hover {
@@ -670,6 +670,7 @@ watch(userBookId, () => {
 }
 .rec-cover {
   aspect-ratio: 3/4;
+  color: #1f2937;
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -691,7 +692,7 @@ watch(userBookId, () => {
 .rec-price {
   margin: 0 0.45rem 0.5rem;
   font-size: 0.8rem;
-  color: #5b21b6;
+  color: var(--purple-text);
   font-weight: 700;
 }
 </style>

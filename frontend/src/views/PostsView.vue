@@ -295,11 +295,11 @@ onBeforeUnmount(() => {
   font-size: 1.75rem;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #111827;
+  color: var(--text);
   margin: 0 0 0.25rem;
 }
 .tagline {
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 0.95rem;
   margin: 0 0 1.25rem;
 }
@@ -310,14 +310,14 @@ onBeforeUnmount(() => {
   margin-bottom: 1rem;
 }
 .banner.soft {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: var(--info-bg);
+  color: var(--info-text);
+  border: 1px solid var(--info-border);
 }
 .banner.demo {
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
 }
 .toolbar {
   margin-bottom: 0.9rem;
@@ -326,8 +326,8 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 999px;
   padding: 0.2rem 0.75rem 0.2rem 0.6rem;
 }
@@ -350,8 +350,8 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
   width: 100%;
   text-align: left;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 0.75rem 0.9rem;
   margin-bottom: 1.1rem;
@@ -359,30 +359,30 @@ onBeforeUnmount(() => {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .composer-stub:hover {
-  border-color: #111827;
+  border-color: var(--accent);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
 .stub-av {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  background: #e5e7eb;
-  color: #374151;
+  background: var(--surface-3);
+  color: var(--text-2);
   font-weight: 800;
   display: grid;
   place-items: center;
   font-size: 0.9rem;
 }
 .stub-ph {
-  color: #9ca3af;
+  color: var(--text-faint);
   font-size: 0.95rem;
 }
 .err {
-  color: #b91c1c;
+  color: var(--danger);
   margin: 0.5rem 0;
 }
 .muted {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .feed {
   list-style: none;
@@ -393,8 +393,8 @@ onBeforeUnmount(() => {
   gap: 1rem;
 }
 .post {
-  background: #fff;
-  border: 1px solid #e8e8e8;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 1.15rem 1.2rem 1rem;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
@@ -402,7 +402,7 @@ onBeforeUnmount(() => {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .post:hover {
-  border-color: #d1d5db;
+  border-color: var(--border-strong);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
 }
 .post-head {
@@ -415,8 +415,8 @@ onBeforeUnmount(() => {
   width: 42px;
   height: 42px;
   border-radius: 999px;
-  background: linear-gradient(145deg, #f3f4f6, #e5e7eb);
-  color: #111827;
+  background: linear-gradient(145deg, var(--surface-2), var(--surface-3));
+  color: var(--text);
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -435,7 +435,7 @@ onBeforeUnmount(() => {
   font-weight: 800;
   font-size: 0.95rem;
   margin: 0;
-  color: #111827;
+  color: var(--text);
   cursor: pointer;
   text-align: left;
   display: block;
@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
 }
 .post-meta .time {
   font-size: 0.8rem;
-  color: #9ca3af;
+  color: var(--text-faint);
   margin: 0.1rem 0 0;
 }
 .post-title {
@@ -454,11 +454,11 @@ onBeforeUnmount(() => {
   font-weight: 800;
   line-height: 1.35;
   margin: 0 0 0.5rem;
-  color: #111827;
+  color: var(--text);
   letter-spacing: -0.02em;
 }
 .post-body {
-  color: #374151;
+  color: var(--text-2);
   font-size: 0.95rem;
   line-height: 1.7;
   margin: 0 0 0.9rem;
@@ -476,8 +476,8 @@ onBeforeUnmount(() => {
   margin-bottom: 0.6rem;
 }
 .chip {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-2);
+  color: var(--text-2);
   font-size: 0.8rem;
   padding: 0.2rem 0.5rem;
   border-radius: 6px;
@@ -486,13 +486,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid var(--border-soft);
   padding-top: 0.6rem;
 }
 .tool {
-  border: 1px solid #e5e7eb;
-  background: #fff;
-  color: #374151;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
   font-size: 0.88rem;
   font-weight: 600;
   border-radius: 999px;
@@ -505,11 +505,11 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 .tool.ghost {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 .tool.primary {
-  border-color: #111827;
-  color: #111827;
+  border-color: var(--accent);
+  color: var(--text);
 }
 .cc {
   font-weight: 500;
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
 }
 .empty {
   text-align: center;
-  color: #9ca3af;
+  color: var(--text-faint);
   padding: 1.5rem 0.5rem;
   font-size: 0.95rem;
 }
