@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { useAuthStore } from '@/stores/auth'
-import { useRoute, useRouter } from 'vue-router'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isDemoMode } from '@/config/demoMode'
-import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import { isDemoMode } from '@/config/demoMode'
+import { useAuthStore } from '@/stores/auth'
 import {
+  BellIcon,
   MagnifyingGlassIcon,
   PencilSquareIcon,
-  SquaresPlusIcon,
   ShoppingCartIcon,
-  BellIcon,
+  SquaresPlusIcon,
 } from '@heroicons/vue/24/outline'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 
 const { t, te } = useI18n()
 const authStore = useAuthStore()
@@ -134,7 +134,10 @@ onBeforeUnmount(() => {
 
 <template>
   <aside :class="['rail', 'desktop-only', { expanded: showProfileMenu }]" :aria-label="t('nav.sidebar.title')">
-    <button class="rail-brand" type="button" :title="t('common.appName')" @click="navigateTo('/posts')">📚</button>
+    <button class="rail-brand" type="button" :title="t('common.appName')" @click="navigateTo('/posts')">
+      <img class="brand-img brand-img-icon" src="/brand-icon.webp" :alt="t('common.appName')" />
+      <img class="brand-img brand-img-logo" src="/brand-logo.webp" :alt="t('common.appName')" />
+    </button>
 
     <div class="rail-main">
       <button
@@ -203,11 +206,7 @@ onBeforeUnmount(() => {
   <nav class="top-navbar">
     <div class="nav-container mobile-only">
       <div class="brand" @click="router.push('/posts')">
-        <span class="brand-logo">📚</span>
-        <div>
-          <p class="brand-title">{{ t('common.appName') }}</p>
-          <p class="brand-sub">{{ t('nav.tagline') }}</p>
-        </div>
+        <img class="brand-img brand-img-mobile" src="/brand-logo.webp" :alt="t('common.appName')" />
       </div>
 
       <input
@@ -350,21 +349,6 @@ onBeforeUnmount(() => {
 }
 .nav-search:focus {
   border-color: var(--accent);
-}
-
-.brand-logo {
-  font-size: 22px;
-}
-
-.brand-title {
-  font-size: 16px;
-  line-height: 1;
-  font-weight: 700;
-}
-
-.brand-sub {
-  color: var(--text-muted);
-  font-size: 11px;
 }
 
 .actions {
@@ -651,12 +635,50 @@ onBeforeUnmount(() => {
 .rail-brand {
   border: 0;
   background: transparent;
-  font-size: 26px;
-  line-height: 1;
+  padding: 4px;
   width: 48px;
   height: 48px;
   border-radius: 12px;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand-img {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+/* 側欄收合：只顯示圖示；展開：顯示完整 logo */
+.brand-img-logo {
+  display: none;
+}
+.rail.expanded .brand-img-icon {
+  display: none;
+}
+.rail.expanded .rail-brand {
+  position: relative;
+  display: block;
+  width: 240px;
+  height: 79px;
+  margin: 0 -12px;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.rail.expanded .brand-img-logo {
+  display: block;
+  position: absolute;
+  width: 345px;
+  height: 194px;
+  max-width: none;
+  left: -52px;
+  top: -58px;
+}
+.brand-img-mobile {
+  height: 30px;
 }
 .rail-brand:hover {
   background: var(--surface-2);
@@ -701,6 +723,9 @@ onBeforeUnmount(() => {
 }
 .rail.expanded .rail-main {
   align-items: stretch;
+  /* 展開時靠上對齊，避免置中時內容溢出被上方裁掉；搜尋按鈕與 logo 之間留空間 */
+  justify-content: flex-start;
+  padding-top: 20px;
 }
 .rail-id {
   display: grid !important;
