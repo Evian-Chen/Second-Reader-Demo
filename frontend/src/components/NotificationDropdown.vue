@@ -102,7 +102,7 @@ watch(
 <style scoped>
 .panel { position: fixed; right: 12px; top: 58px; left: auto; width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 480px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.12); z-index: 1205; overflow: hidden; }
 @media (min-width: 769px) {
-  .panel { position: absolute; right: 70px; left: auto; top: 56px; width: 320px; max-height: none; }
+  .panel { position: fixed; left: calc(var(--rail-w) + 8px); right: auto; top: 12px; width: 340px; max-height: min(80vh, 560px); }
 }
 .head { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid var(--border); }
 .head h4 { font-weight: 700; }

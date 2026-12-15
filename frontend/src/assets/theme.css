@@ -56,6 +56,16 @@
   --shadow-soft: rgba(0, 0, 0, 0.05);
 }
 
+/* 桌機左側圖示列寬度；手機沒有圖示列 */
+:root {
+  --rail-w: 72px;
+}
+@media (max-width: 768px) {
+  :root {
+    --rail-w: 0px;
+  }
+}
+
 :root[data-theme='dark'] {
   color-scheme: dark;
 

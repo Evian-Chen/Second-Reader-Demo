@@ -11,6 +11,13 @@ import { isDemoMode } from '@/config/demoMode'
 import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import {
+  MagnifyingGlassIcon,
+  PencilSquareIcon,
+  SquaresPlusIcon,
+  ShoppingCartIcon,
+  BellIcon,
+} from '@heroicons/vue/24/outline'
 
 const { t, te } = useI18n()
 const authStore = useAuthStore()
@@ -21,11 +28,13 @@ const route = useRoute()
 
 const isSidebarOpen = ref(false)
 const showProfileMenu = ref(false)
+const showSearchPanel = ref(false)
 const navSearch = ref('')
 const submitSearch = () => {
   const text = navSearch.value.trim()
   if (!text) return
   uiStore.setNotificationDropdown(false)
+  showSearchPanel.value = false
   void router.push({ path: '/search', query: { q: text, tab: 'posts' } })
   closeSidebar()
 }
@@ -172,9 +181,26 @@ watch(
 watch(
   () => showProfileMenu.value,
   (open) => {
-    if (open) uiStore.setNotificationDropdown(false)
+    if (open) {
+      uiStore.setNotificationDropdown(false)
+      showSearchPanel.value = false
+    }
   }
 )
+
+const toggleSearchPanel = () => {
+  showSearchPanel.value = !showSearchPanel.value
+  if (showSearchPanel.value) {
+    showProfileMenu.value = false
+    uiStore.setNotificationDropdown(false)
+  }
+}
+
+// 側欄的浮層（搜尋 / 個人選單）點外面就關閉
+const closeRailPanels = () => {
+  showProfileMenu.value = false
+  showSearchPanel.value = false
+}
 
 onBeforeUnmount(() => {
   if (typeof document !== 'undefined') document.body.style.overflow = ''
@@ -182,8 +208,88 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <aside :class="['rail', 'desktop-only', { expanded: showProfileMenu }]" :aria-label="t('nav.sidebar.title')">
+    <button class="rail-brand" type="button" :title="t('common.appName')" @click="navigateTo('/posts')">📚</button>
+
+    <div class="rail-main">
+      <button
+        :class="['rail-btn', { active: showSearchPanel }]"
+        type="button"
+        :title="t('nav.searchLabel')"
+        :aria-label="t('nav.searchLabel')"
+        @click="toggleSearchPanel"
+      >
+        <MagnifyingGlassIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.searchLabel') }}</span>
+      </button>
+      <button class="rail-btn" type="button" :title="t('nav.actions.publishPost')" :aria-label="t('nav.actions.publishPost')" @click="openPostModal">
+        <PencilSquareIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.publishPost') }}</span>
+      </button>
+      <button class="rail-btn" type="button" :title="t('nav.actions.listBook')" :aria-label="t('nav.actions.listBook')" @click="openUploadModal">
+        <SquaresPlusIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.listBook') }}</span>
+      </button>
+      <button
+        :class="['rail-btn', { active: route.path.startsWith('/cart') }]"
+        type="button"
+        :title="t('nav.actions.cart')"
+        :aria-label="t('nav.actions.cart')"
+        @click="navigateTo('/cart')"
+      >
+        <ShoppingCartIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.cart') }}</span>
+      </button>
+      <button
+        :class="['rail-btn', { active: showNotificationDropdown }]"
+        type="button"
+        :title="t('nav.actions.notifications')"
+        :aria-label="t('nav.actions.notifications')"
+        @click="toggleNotification"
+      >
+        <BellIcon class="rail-icon" />
+        <span class="rail-label">{{ t('nav.actions.notifications') }}</span>
+      </button>
+      <button class="rail-btn rail-profile" type="button" :title="displayName" :aria-label="displayName" :aria-expanded="showProfileMenu" @click="showProfileMenu = !showProfileMenu">
+        <span class="rail-avatar">{{ displayName.slice(0, 1) }}</span>
+        <span class="rail-label rail-id">
+          <strong>{{ displayName }}</strong>
+          <small>@{{ authStore.userProfile?.accountId || 'guest' }}</small>
+        </span>
+      </button>
+
+      <div v-if="showProfileMenu" class="rail-account">
+        <button type="button" @click="navigateTo('/me')">{{ t('nav.links.me') }}</button>
+        <button type="button" @click="navigateTo('/sales')">{{ t('nav.links.sales') }}</button>
+        <button type="button" @click="navigateTo('/orders')">{{ t('nav.links.orders') }}</button>
+        <button v-if="authStore.isLoggedIn" type="button" class="danger" @click="handleLogout">{{ t('nav.actions.logout') }}</button>
+        <button v-else type="button" class="primary" @click="navigateTo('/login')">{{ t('nav.actions.login') }}</button>
+      </div>
+    </div>
+
+    <div class="rail-bottom">
+      <ThemeToggle />
+      <LanguageSwitcher class="rail-lang" />
+    </div>
+  </aside>
+
+  <div v-if="showProfileMenu || showSearchPanel" class="rail-backdrop desktop-only" @click="closeRailPanels"></div>
+
+  <div v-if="showSearchPanel" class="rail-flyout search-flyout desktop-only">
+    <input
+      v-model="navSearch"
+      class="nav-search"
+      type="search"
+      :placeholder="t('nav.searchPlaceholder')"
+      :aria-label="t('nav.searchLabel')"
+      maxlength="50"
+      autofocus
+      @keyup.enter="submitSearch"
+    />
+  </div>
+
   <nav class="top-navbar">
-    <div class="nav-container">
+    <div class="nav-container mobile-only">
       <div class="brand" @click="router.push('/posts')">
         <span class="brand-logo">📚</span>
         <div>
@@ -202,27 +308,7 @@ onBeforeUnmount(() => {
         @keyup.enter="submitSearch"
       />
 
-      <div class="actions desktop-only">
-        <LanguageSwitcher />
-        <button class="icon-btn" :title="t('nav.actions.publishPost')" @click="openPostModal">✎</button>
-        <button class="icon-btn" :title="t('nav.actions.listBook')" @click="openUploadModal">⊞</button>
-        <button class="icon-btn" :title="t('nav.actions.cart')" @click="navigateTo('/cart')">🛒</button>
-        <button class="icon-btn" :title="t('nav.actions.notifications')" @click="toggleNotification">🔔</button>
-        <ThemeToggle />
-        <button class="avatar-btn" @click="showProfileMenu = !showProfileMenu">{{ displayName.slice(0, 1) }}</button>
-      </div>
-
-      <div v-if="showProfileMenu" class="profile-menu desktop-only">
-        <p class="profile-name">{{ displayName }}</p>
-        <p class="profile-account">@{{ authStore.userProfile?.accountId || 'guest' }}</p>
-        <button @click="navigateTo('/me')">{{ t('nav.links.me') }}</button>
-        <button @click="navigateTo('/sales')">{{ t('nav.links.sales') }}</button>
-        <button @click="navigateTo('/orders')">{{ t('nav.links.orders') }}</button>
-        <button v-if="authStore.isLoggedIn" class="danger" @click="handleLogout">{{ t('nav.actions.logout') }}</button>
-        <button v-else class="primary" @click="navigateTo('/login')">{{ t('nav.actions.login') }}</button>
-      </div>
-
-      <button class="hamburger-btn mobile-only" type="button" :aria-label="t('nav.sidebar.title')" @click="toggleSidebar">
+      <button class="hamburger-btn" type="button" :aria-label="t('nav.sidebar.title')" @click="toggleSidebar">
         ☰
       </button>
     </div>
@@ -316,6 +402,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .top-navbar {
+  padding-left: var(--rail-w);
   position: sticky;
   top: 0;
   z-index: 1000;
@@ -405,7 +492,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 0 20px 10px;
+  padding: 10px 20px;
 }
 
 .tab-btn {
@@ -419,50 +506,6 @@ onBeforeUnmount(() => {
 .tab-btn.active {
   border-color: var(--accent);
   font-weight: 700;
-}
-
-.profile-menu {
-  position: absolute;
-  right: 20px;
-  top: 56px;
-  width: 220px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  padding: 12px;
-  display: grid;
-  gap: 6px;
-}
-
-.profile-name {
-  font-weight: 700;
-}
-
-.profile-account {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-}
-
-.profile-menu button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  text-align: left;
-  border-radius: 8px;
-  padding: 8px;
-  cursor: pointer;
-}
-
-.profile-menu .primary {
-  text-align: center;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.profile-menu .danger {
-  text-align: center;
-  color: var(--danger);
 }
 
 .hamburger-btn,
@@ -671,9 +714,197 @@ onBeforeUnmount(() => {
   display: none;
 }
 
+/* ===== 桌機：左側圖示列 ===== */
+.rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--rail-w);
+  z-index: 1001;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: width 0.2s ease;
+}
+.rail.expanded {
+  width: 240px;
+  z-index: 1201;
+  align-items: stretch;
+  padding-left: 12px;
+  padding-right: 12px;
+  box-shadow: 8px 0 24px var(--shadow-color);
+}
+.rail-brand {
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.rail-brand:hover {
+  background: var(--surface-2);
+}
+.rail-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.rail-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rail-label {
+  display: none;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.rail.expanded .rail-btn {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0 11px;
+}
+.rail.expanded .rail-label {
+  display: block;
+}
+.rail.expanded .rail-main {
+  align-items: stretch;
+}
+.rail-id {
+  display: grid !important;
+  line-height: 1.25;
+}
+.rail:not(.expanded) .rail-id {
+  display: none !important;
+}
+.rail-id small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.rail-account {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-soft);
+}
+.rail-account button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+.rail-account button:hover {
+  background: var(--surface-2);
+}
+.rail-account .danger {
+  text-align: center;
+  color: var(--danger);
+}
+.rail-account .primary {
+  text-align: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.rail-btn:hover {
+  background: var(--surface-2);
+}
+.rail-btn.active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.rail-icon {
+  width: 26px;
+  height: 26px;
+}
+.rail-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.rail-profile {
+  margin-top: 8px;
+}
+.rail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+}
+.rail-bottom :deep(.lang) {
+  width: 62px;
+  padding: 0.25rem 0.1rem;
+  font-size: 0.68rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.rail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1199;
+}
+.rail-flyout {
+  position: fixed;
+  left: calc(var(--rail-w) + 8px);
+  z-index: 1200;
+}
+.search-flyout {
+  top: 12px;
+  width: 300px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px var(--shadow-color);
+  padding: 10px;
+}
+.search-flyout .nav-search {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
 @media (max-width: 768px) {
-  .nav-container {
-    padding: 0 1rem;
+  .nav-container.mobile-only {
+    display: flex;
+    padding: 10px 1rem;
   }
   .market-tabs {
     padding: 0 10px 10px;
@@ -683,8 +914,8 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .mobile-only {
-    display: block;
+  .hamburger-btn {
+    display: flex;
   }
 }
 </style>
