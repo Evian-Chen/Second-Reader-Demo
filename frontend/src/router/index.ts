@@ -51,6 +51,12 @@ const router = createRouter({
           meta: { title: 'Post' },
         },
         {
+          path: 'post/:postId/edit',
+          name: 'post-edit',
+          component: () => import('@/views/PostComposeView.vue'),
+          meta: { requiresAuth: true, title: 'EditPost' },
+        },
+        {
           path: 'search',
           name: 'search',
           component: () => import('@/views/SearchView.vue'),

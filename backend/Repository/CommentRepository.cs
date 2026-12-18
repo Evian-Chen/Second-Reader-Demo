@@ -84,6 +84,20 @@ namespace backend.Repository
             return newComment.FromCommentModelToCommentDto();
         }
 
+        public async Task<CommentDto> UpdateCommentAsync(Guid commentId, UpdateCommentDto updateCommentDto, AppUser user)
+        {
+            var existing = await _context.Comments.FirstOrDefaultAsync(c => c.Id == commentId)
+                                ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such comment.");
+            if (existing.AuthorId != user.Id)
+                throw new ForbiddenException(ErrorCodes.CommentNotOwner, "This user does not own this comment.");
+            if (existing.IsDeleted)  // 已刪除的留言不能再編輯
+                throw new NotFoundException(ErrorCodes.CommentNotFound, "No such comment.");
+
+            existing.Content = updateCommentDto.Content.Trim();
+            await _context.SaveChangesAsync();
+            return existing.FromCommentModelToCommentDto();
+        }
+
         public async Task DeleteCommentAsync(Guid commentId, AppUser user)
         {
             var existing = await _context.Comments.AsNoTracking().FirstOrDefaultAsync(c => c.Id == commentId)

@@ -279,6 +279,80 @@ const submitReply = async (root: CommentDto) => {
   }
 }
 
+/** 作者本人才會看到編輯 / 刪除（離線預覽不提供） */
+const canManagePost = computed(() => !isDemoMode && !!isSelf.value)
+
+const editPost = () => {
+  if (!post.value) return
+  void router.push({ name: 'post-edit', params: { postId: encodeRouteGuid(post.value.id) } })
+}
+
+const removePost = async () => {
+  if (!post.value) return
+  if (!window.confirm(t('posts.detail.deletePostConfirm'))) return
+  try {
+    await secondReaderService.deletePost(post.value.id)
+    notify.success(t('posts.detail.postDeleted'))
+    void router.push({ name: 'posts' })
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.deleteFailed'))
+  }
+}
+
+/** 正在編輯的留言（根留言或回覆共用一個編輯框） */
+const editingCommentId = ref<string | null>(null)
+const editCommentText = ref('')
+
+const isOwnComment = (c: CommentDto) =>
+  !isDemoMode && !!authStore.userProfile && c.authorAccountId === authStore.userProfile.accountId
+
+const startEditComment = (c: CommentDto) => {
+  editingCommentId.value = c.id
+  editCommentText.value = c.content
+}
+
+const cancelEditComment = () => {
+  editingCommentId.value = null
+  editCommentText.value = ''
+}
+
+/** 留言變動後重新載入：貼文（計數）、根留言，以及目前展開的回覆 */
+async function refreshAfterCommentChange() {
+  if (!post.value) return
+  const { data: p } = await secondReaderService.getPostById(post.value.id)
+  post.value = p
+  await loadRootComments(post.value.id)
+  if (expandedRepliesForRoot.value) {
+    await loadChildComments(expandedRepliesForRoot.value)
+  }
+}
+
+const saveEditComment = async (c: CommentDto) => {
+  const text = editCommentText.value.trim()
+  if (!text) {
+    notify.warning(t('posts.detail.commentRequired'))
+    return
+  }
+  try {
+    await secondReaderService.updateComment(c.id, text)
+    cancelEditComment()
+    await refreshAfterCommentChange()
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.editFailed'))
+  }
+}
+
+const removeComment = async (c: CommentDto) => {
+  if (!window.confirm(t('posts.detail.deleteCommentConfirm'))) return
+  try {
+    await secondReaderService.deleteComment(c.id)
+    notify.success(t('posts.detail.commentDeleted'))
+    await refreshAfterCommentChange()
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.deleteFailed'))
+  }
+}
+
 const toggleFollow = async () => {
   if (isSelf.value || !post.value || isDemoMode) {
     if (isDemoMode) {
@@ -368,6 +442,10 @@ onMounted(() => {
             </div>
           </div>
           <div class="right-actions">
+            <template v-if="canManagePost">
+              <button type="button" class="follow" @click="editPost">{{ t('posts.detail.edit') }}</button>
+              <button type="button" class="follow danger" @click="removePost">{{ t('posts.detail.delete') }}</button>
+            </template>
             <button
               v-if="!isSelf && (isDemoMode || authStore.isLoggedIn)"
               type="button"
@@ -427,7 +505,14 @@ onMounted(() => {
                 <p class="c-name" @click="goProfile(c.authorAccountId)">
                   {{ displayCommentAuthor(c.authorAccountId) }}
                 </p>
-                <div class="bubble">
+                <div v-if="editingCommentId === c.id" class="replybox">
+                  <textarea v-model="editCommentText" rows="2" class="t1" />
+                  <div class="r-actions">
+                    <button type="button" class="btn-g" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
+                    <button type="button" class="btn-b" @click="saveEditComment(c)">{{ t('posts.detail.save') }}</button>
+                  </div>
+                </div>
+                <div v-else class="bubble">
                   <p class="c-txt">{{ c.content }}</p>
                 </div>
                 <p class="c-foot">
@@ -435,6 +520,12 @@ onMounted(() => {
                   <button type="button" class="c-act" @click="openReply(c)">{{ t('posts.detail.reply') }}</button>
                   <span class="c-dot">·</span>
                   <span class="c-act muted">{{ t('posts.detail.like') }}</span>
+                  <template v-if="isOwnComment(c) && editingCommentId !== c.id">
+                    <span class="c-dot">·</span>
+                    <button type="button" class="c-act" @click="startEditComment(c)">{{ t('posts.detail.edit') }}</button>
+                    <span class="c-dot">·</span>
+                    <button type="button" class="c-act danger" @click="removeComment(c)">{{ t('posts.detail.delete') }}</button>
+                  </template>
                 </p>
                 <div v-if="c.childCommentCount > 0" class="c-subtoggle">
                   <button type="button" class="link" @click="expandReplies(c)">
@@ -446,9 +537,21 @@ onMounted(() => {
                     <p class="c-name sub">
                       {{ displayCommentAuthor(ch.authorAccountId) }} · {{ formatTimeAgo(ch.createdAt) }}
                     </p>
-                    <div class="bubble sub">
+                    <div v-if="editingCommentId === ch.id" class="replybox">
+                      <textarea v-model="editCommentText" rows="2" class="t1" />
+                      <div class="r-actions">
+                        <button type="button" class="btn-g" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
+                        <button type="button" class="btn-b" @click="saveEditComment(ch)">{{ t('posts.detail.save') }}</button>
+                      </div>
+                    </div>
+                    <div v-else class="bubble sub">
                       <p class="c-txt">{{ ch.content }}</p>
                     </div>
+                    <p v-if="isOwnComment(ch) && editingCommentId !== ch.id" class="c-foot">
+                      <button type="button" class="c-act" @click="startEditComment(ch)">{{ t('posts.detail.edit') }}</button>
+                      <span class="c-dot">·</span>
+                      <button type="button" class="c-act danger" @click="removeComment(ch)">{{ t('posts.detail.delete') }}</button>
+                    </p>
                   </li>
                 </ul>
                 <div v-if="replyOpenFor === c.id" class="replybox">
@@ -786,6 +889,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+.follow.danger,
+.c-act.danger {
+  color: var(--danger);
 }
 .replybox {
   margin-top: 0.5rem;

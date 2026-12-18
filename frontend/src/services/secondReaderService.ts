@@ -283,6 +283,11 @@ export const secondReaderService = {
     return api.post<CommentDto>('/api/comments', payload)
   },
 
+  /** 編輯留言內容（僅作者；已刪除的留言不可編輯） */
+  updateComment(commentId: string, content: string) {
+    return api.put<CommentDto>(`/api/comments/${commentId}`, { content })
+  },
+
   /** 軟刪除留言（僅作者；回 204） */
   deleteComment(commentId: string) {
     return api.delete(`/api/comments/${commentId}`)

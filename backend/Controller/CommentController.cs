@@ -48,6 +48,21 @@ namespace backend.Controller
         }
 
         /// <summary>
+        /// 編輯一筆留言內容（只有作者；已刪除的留言不可編輯）
+        /// </summary>
+        [HttpPut("{commentId:guid}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<CommentDto>> UpdateComment([FromRoute] Guid commentId, [FromBody] UpdateCommentDto updateCommentDto)
+        {
+            var updated = await _commRepo.UpdateCommentAsync(commentId, updateCommentDto, user);
+            return Ok(updated);
+        }
+
+        /// <summary>
         /// 刪除一筆留言(soft delete)
         /// </summary>
         /// <param name="commentId"></param>

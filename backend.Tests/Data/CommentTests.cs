@@ -169,6 +169,47 @@ public class CommentTests
     }
 
     [Fact]
+    public async Task Author_can_edit_own_comment_and_content_is_trimmed()
+    {
+        using var f = new Fixture();
+        var root = await f.Comment(f.Commenter, "old");
+
+        using (var s = new Services(f.Db))
+        {
+            var updated = await f.Repo(s).UpdateCommentAsync(root.Id, new UpdateCommentDto { Content = "  new text  " }, s.User(f.Commenter));
+            Assert.Equal("new text", updated.Content);
+        }
+
+        using var ctx = f.Db.NewContext();
+        Assert.Equal("new text", (await ctx.Comments.AsNoTracking().SingleAsync(c => c.Id == root.Id)).Content);
+        Assert.Equal((1, 0), f.Counts(root.Id));   // 編輯不影響計數
+    }
+
+    [Fact]
+    public async Task Only_the_author_can_edit_a_comment()
+    {
+        using var f = new Fixture();
+        var root = await f.Comment(f.Commenter, "mine");
+        using var s = new Services(f.Db);
+
+        var ex = await Assert.ThrowsAsync<ForbiddenException>(() =>
+            f.Repo(s).UpdateCommentAsync(root.Id, new UpdateCommentDto { Content = "hacked" }, s.User(f.Third)));
+        Assert.Equal(ErrorCodes.CommentNotOwner, ex.Code);
+    }
+
+    [Fact]
+    public async Task Deleted_comments_cannot_be_edited()
+    {
+        using var f = new Fixture();
+        var root = await f.Comment(f.Commenter, "bye");
+        using (var s = new Services(f.Db)) await f.Repo(s).DeleteCommentAsync(root.Id, s.User(f.Commenter));
+
+        using var s2 = new Services(f.Db);
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            f.Repo(s2).UpdateCommentAsync(root.Id, new UpdateCommentDto { Content = "revive" }, s2.User(f.Commenter)));
+    }
+
+    [Fact]
     public async Task Only_the_author_can_delete_a_comment()
     {
         using var f = new Fixture();
