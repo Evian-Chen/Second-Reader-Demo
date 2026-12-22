@@ -8,6 +8,7 @@ import { isDemoMode } from '@/config/demoMode'
 import { demoNotifications } from '@/data/demoMocks'
 import { notificationLink } from '@/utils/notifications'
 import { useInfiniteList } from '@/composables/useInfiniteList'
+import { BellIcon } from '@heroicons/vue/24/outline'
 import NotificationItem from '@/components/NotificationItem.vue'
 
 const { t } = useI18n()
@@ -57,35 +58,26 @@ onMounted(refresh)
 
 <template>
   <section class="page">
-    <h1>{{ t('notification.title') }}</h1>
-    <div class="toolbar">
-      <label><input v-model="unReadOnly" type="checkbox" @change="refresh" /> {{ t('notification.unread') }}</label>
-      <button @click="readAll">{{ t('notification.readAll') }}</button>
-    </div>
+    <header class="page-head">
+      <h1>{{ t('notification.title') }}</h1>
+      <div class="row">
+        <label class="row muted"><input v-model="unReadOnly" type="checkbox" @change="refresh" /> {{ t('notification.unread') }}</label>
+        <button type="button" class="btn btn-sm" @click="readAll">{{ t('notification.readAll') }}</button>
+      </div>
+    </header>
     <p v-if="error" class="error">{{ t('notification.loadFailed') }}</p>
-    <p v-if="loading && !isDemoMode">{{ t('notification.loading') }}</p>
+    <p v-if="loading && !isDemoMode" class="state">{{ t('notification.loading') }}</p>
     <ul v-else class="list">
-      <li v-for="n in notifications" :key="n.id" class="card" @click="openNotification(n)">
+      <li v-for="n in notifications" :key="n.id" class="card card-link" @click="openNotification(n)">
         <NotificationItem :notification="n" />
       </li>
-      <li v-if="notifications.length === 0 && !error" class="muted">{{ t('notification.empty') }}</li>
+      <li v-if="notifications.length === 0 && !error" class="state"><BellIcon class="icon" />{{ t('notification.empty') }}</li>
     </ul>
     <template v-if="!isDemoMode && !loading && !error">
       <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
-      <p v-if="loadingMore" class="muted more">{{ t('notification.loadingMore') }}</p>
-      <button v-else-if="failedMore" class="more" @click="list.retry()">{{ t('notification.retry') }}</button>
-      <p v-else-if="!hasMore && notifications.length > 0" class="muted more">{{ t('notification.end') }}</p>
+      <p v-if="loadingMore" class="state">{{ t('notification.loadingMore') }}</p>
+      <button v-else-if="failedMore" type="button" class="btn btn-sm" @click="list.retry()">{{ t('notification.retry') }}</button>
+      <p v-else-if="!hasMore && notifications.length > 0" class="state">{{ t('notification.end') }}</p>
     </template>
   </section>
 </template>
-
-<style scoped>
-.page { padding: 1rem; }
-.toolbar { display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: center; }
-.list { list-style: none; padding: 0; display: grid; gap: 0.75rem; }
-.card { border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; cursor: pointer; }
-.muted { color: var(--text-faint); }
-.sentinel { height: 1px; }
-.more { display: block; margin: 0.75rem auto 0; text-align: center; }
-.error { color: var(--danger); }
-</style>

@@ -15,7 +15,7 @@ export default {
   shippingHint: 'Depends on delivery method',
   total: 'Total',
   checkout: 'Place order',
-  tipsTitle: '💡 Tips',
+  tipsTitle: 'Tips',
   tip1: 'You can set delivery and payment methods separately for each book, as agreed with the seller.',
   tip2: 'After you place the order, the seller must confirm it before payment and pickup.',
   tip3: 'Actual shipping cost depends on your chosen delivery method and the seller\'s notes.',

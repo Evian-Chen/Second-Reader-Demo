@@ -14,7 +14,7 @@ export default {
   },
   card: {
     viewProfile: '查看 {name} 的主頁',
-    rating: '⭐ {rating} / 10',
+    rating: '{rating} / 10',
     likes: '讚 {n}',
     comments: '留言 {n}',
     stats: '讚 {likes} · 留言 {comments}',
@@ -79,7 +79,7 @@ export default {
     loadFailed: '無法載入這篇貼文',
   },
   me: {
-    empty: '還沒有貼文，點擊上方 ✎ 發表第一篇心得吧。',
+    empty: '還沒有貼文，點擊「發表貼文」寫下第一篇心得吧。',
     loadFailed: '無法載入你的貼文。',
     meta: '評分 {rating} / 10 · 讚 {likes} · 留言 {comments}',
     savedEmpty: '還沒有收藏的貼文。',

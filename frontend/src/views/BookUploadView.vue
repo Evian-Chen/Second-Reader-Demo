@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CameraIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
@@ -168,19 +169,22 @@ const submit = async () => {
     loading.value = false
   }
 }
+
+const deliveryChoices = ['Mail', 'FaceToFace', 'ConvenienceStore'] as const
+const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
 </script>
 
 <template>
-  <div class="upload-page">
-    <section class="modal" aria-labelledby="book-upload-title">
-      <div class="head">
+  <div class="page">
+    <section class="card stack" aria-labelledby="book-upload-title">
+      <div class="page-head">
         <h1 id="book-upload-title">{{ t('books.upload.title') }}</h1>
-        <button type="button" class="x" :aria-label="t('books.upload.close')" @click="cancel()">✕</button>
+        <button type="button" class="icon-btn" :aria-label="t('books.upload.close')" @click="cancel()"><XMarkIcon class="icon" /></button>
       </div>
-      <div class="body">
-        <div class="scan">
-          <p class="scan-title">{{ t('books.upload.scanTitle') }}</p>
-          <i18n-t keypath="books.upload.scanDesc" tag="p" class="scan-desc">
+      <div class="stack">
+        <div class="scan stack">
+          <h3>{{ t('books.upload.scanTitle') }}</h3>
+          <i18n-t keypath="books.upload.scanDesc" tag="p" class="muted">
             <template #isbn
               ><strong>{{ t('books.upload.scanDescIsbn') }}</strong></template
             >
@@ -194,115 +198,72 @@ const submit = async () => {
             :disabled="ocrLoading || loading"
             @change="onFileInputChange"
           />
-          <div class="scan-row">
+          <div class="row">
             <button
               type="button"
-              class="scan-btn"
+              class="btn btn-primary"
               :disabled="ocrLoading || loading"
               @click="triggerPickImage"
             >
               <span v-if="ocrLoading" class="spin" aria-hidden="true" />
-              <span v-else class="icon" aria-hidden="true">📷</span>
+              <CameraIcon v-else class="icon-sm" />
               {{ ocrLoading ? t('books.upload.recognizing') : t('books.upload.pickPhoto') }}
             </button>
-            <span v-if="selectedFileName" class="fn">{{ selectedFileName }}</span>
+            <span v-if="selectedFileName" class="faint">{{ selectedFileName }}</span>
           </div>
           <div v-if="lastPreviewUrl" class="thumb">
             <img :src="lastPreviewUrl" :alt="t('books.upload.previewAlt')" />
           </div>
         </div>
 
-        <p class="divider">{{ t('books.upload.orManual') }}</p>
+        <p class="faint divider">{{ t('books.upload.orManual') }}</p>
 
         <div class="grid">
-          <input v-model="form.title" :placeholder="t('books.upload.titlePlaceholder')" :disabled="loading" />
-          <input v-model="form.author" :placeholder="t('books.upload.authorPlaceholder')" :disabled="loading" />
-          <input v-model="form.isbn" :placeholder="t('books.upload.isbnPlaceholder')" :disabled="loading" />
-          <input v-model.number="form.price" type="number" min="1" :placeholder="t('books.upload.pricePlaceholder')" :disabled="loading" />
+          <input class="input" v-model="form.title" :placeholder="t('books.upload.titlePlaceholder')" :disabled="loading" />
+          <input class="input" v-model="form.author" :placeholder="t('books.upload.authorPlaceholder')" :disabled="loading" />
+          <input class="input" v-model="form.isbn" :placeholder="t('books.upload.isbnPlaceholder')" :disabled="loading" />
+          <input class="input" v-model.number="form.price" type="number" min="1" :placeholder="t('books.upload.pricePlaceholder')" :disabled="loading" />
         </div>
         <textarea
+          class="input"
+          rows="4"
           v-model="form.description"
           :placeholder="t('books.upload.descriptionPlaceholder')"
           :disabled="loading"
         />
         <div class="grid">
-          <select v-model="form.bookCondition" :disabled="loading">
+          <select class="input" v-model="form.bookCondition" :disabled="loading">
             <option v-for="c in ['New', 'LikelyNew', 'Good', 'Fair', 'Poor', 'Bad']" :key="c" :value="c">
               {{ t(`books.upload.condition.${c}`) }}
             </option>
           </select>
           <input
+            class="input"
             v-model="form.category"
             :placeholder="t('books.upload.categoryPlaceholder')"
             :disabled="loading"
           />
         </div>
-        <div class="group">
-          <p>{{ t('books.upload.deliveryMethods') }}</p>
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.deliveryMethods.includes('Mail')"
-              @change="toggleValue(form.deliveryMethods, 'Mail')"
-            />
-            {{ t('books.upload.delivery.Mail') }}</label
-          >
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.deliveryMethods.includes('FaceToFace')"
-              @change="toggleValue(form.deliveryMethods, 'FaceToFace')"
-            />
-            {{ t('books.upload.delivery.FaceToFace') }}</label
-          >
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.deliveryMethods.includes('ConvenienceStore')"
-              @change="toggleValue(form.deliveryMethods, 'ConvenienceStore')"
-            />
-            {{ t('books.upload.delivery.ConvenienceStore') }}</label
-          >
-        </div>
-        <div class="group">
-          <p>{{ t('books.upload.payMethods') }}</p>
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.payMethods.includes('Cash')"
-              @change="toggleValue(form.payMethods, 'Cash')"
-            />
-            {{ t('books.upload.pay.Cash') }}</label
-          >
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.payMethods.includes('BankTransfer')"
-              @change="toggleValue(form.payMethods, 'BankTransfer')"
-            />
-            {{ t('books.upload.pay.BankTransfer') }}</label
-          >
-          <label
-            ><input
-              type="checkbox"
-              :disabled="loading"
-              :checked="form.payMethods.includes('Other')"
-              @change="toggleValue(form.payMethods, 'Other')"
-            />
-            {{ t('books.upload.pay.Other') }}</label
-          >
-        </div>
+        <fieldset class="group">
+          <legend>{{ t('books.upload.deliveryMethods') }}</legend>
+          <label v-for="v in deliveryChoices" :key="v" class="row">
+            <input type="checkbox" :disabled="loading" :checked="form.deliveryMethods.includes(v)" @change="toggleValue(form.deliveryMethods, v)" />
+            {{ t(`books.upload.delivery.${v}`) }}
+          </label>
+        </fieldset>
+        <fieldset class="group">
+          <legend>{{ t('books.upload.payMethods') }}</legend>
+          <label v-for="v in payChoices" :key="v" class="row">
+            <input type="checkbox" :disabled="loading" :checked="form.payMethods.includes(v)" @change="toggleValue(form.payMethods, v)" />
+            {{ t(`books.upload.pay.${v}`) }}
+          </label>
+        </fieldset>
       </div>
-      <div class="footer">
-        <button type="button" class="ghost" :disabled="loading || ocrLoading" @click="cancel()">
+      <div class="row end">
+        <button type="button" class="btn" :disabled="loading || ocrLoading" @click="cancel()">
           {{ t('books.upload.cancel') }}
         </button>
-        <button type="button" class="primary" :disabled="loading || ocrLoading" @click="submit">
+        <button type="button" class="btn btn-primary" :disabled="loading || ocrLoading" @click="submit">
           {{ loading ? t('books.upload.submitting') : t('books.upload.submit') }}
         </button>
       </div>
@@ -311,136 +272,36 @@ const submit = async () => {
 </template>
 
 <style scoped>
-.upload-page {
-  padding: 0;
-}
-.modal {
-  width: min(820px, 100%);
-  margin: 0 auto;
-  background: var(--surface);
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
-}
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  z-index: 1;
-}
-.head h1 {
-  font-weight: 800;
-  font-size: 1.1rem;
-  margin: 0;
-  color: var(--text);
-}
-.x {
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font-size: 1.2rem;
-  line-height: 1;
-  color: var(--text-muted);
-  padding: 4px 8px;
-  border-radius: 8px;
-}
-.x:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.body {
-  padding: 16px;
-  display: grid;
-  gap: 12px;
-}
 .scan {
+  padding: var(--space-4);
   border: 1px dashed var(--border-strong);
-  border-radius: 12px;
-  padding: 14px 14px 12px;
+  border-radius: var(--radius);
   background: var(--surface-2);
-}
-.scan-title {
-  font-weight: 800;
-  font-size: 0.95rem;
-  margin: 0 0 0.4rem;
-  color: var(--text);
-}
-.scan-desc {
-  font-size: 0.86rem;
-  line-height: 1.5;
-  color: var(--text-2);
-  margin: 0 0 0.75rem;
-}
-.scan-desc strong {
-  color: var(--text);
 }
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
-  padding: 0;
-  margin: -1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-  border: 0;
-}
-.scan-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-.scan-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  border-radius: 999px;
-  padding: 0.5rem 1.1rem;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.scan-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.icon {
-  font-size: 1rem;
-}
-.fn {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .thumb {
-  margin-top: 10px;
   max-width: 200px;
-  border-radius: 8px;
   overflow: hidden;
   border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 .thumb img {
   display: block;
   width: 100%;
-  height: auto;
-  vertical-align: middle;
 }
 .spin {
-  width: 14px;
-  height: 14px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   border: 2px solid var(--surface-3);
   border-top-color: var(--text);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   animation: sp 0.7s linear infinite;
 }
 @keyframes sp {
@@ -450,80 +311,28 @@ const submit = async () => {
 }
 .divider {
   text-align: center;
-  font-size: 0.8rem;
-  color: var(--text-faint);
-  margin: 0.1rem 0 0.2rem;
-  position: relative;
-}
-.divider::before,
-.divider::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  width: 38%;
-  height: 1px;
-  background: var(--surface-3);
-}
-.divider::before {
-  left: 0;
-}
-.divider::after {
-  right: 0;
 }
 .grid {
   display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr 1fr;
-}
-input,
-textarea,
-select {
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 10px;
-  font: inherit;
-}
-textarea {
-  min-height: 90px;
-  resize: vertical;
-  line-height: 1.55;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .group {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-2) var(--space-4);
+  border: 0;
+  padding: 0;
+  font-size: var(--fs-sm);
 }
-.group p {
+.group legend {
+  margin-bottom: var(--space-2);
   font-weight: 700;
-  margin-right: 6px;
-  min-width: 4rem;
-  font-size: 0.9rem;
 }
-.footer {
-  display: flex;
+.end {
   justify-content: flex-end;
-  gap: 8px;
-  padding: 0 16px 16px;
-  position: sticky;
-  bottom: 0;
-  background: linear-gradient(180deg, transparent, var(--surface) 12px);
-  padding-top: 8px;
 }
-.footer button {
-  border-radius: 8px;
-  padding: 9px 16px;
-  cursor: pointer;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  font-weight: 600;
-}
-.footer .primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
-}
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .grid {
     grid-template-columns: 1fr;
   }

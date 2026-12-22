@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { XMarkIcon } from '@heroicons/vue/24/outline'
 import { reactive, watch, ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { secondReaderService } from '@/services/secondReaderService'
@@ -82,40 +83,27 @@ const submit = async () => {
 
 <template>
   <div v-if="open" class="overlay" @click.self="emit('close')">
-    <section class="modal">
-      <div class="head">
-        <h3>{{ t('profile.edit.title') }}</h3>
-        <button :aria-label="t('common.actions.close')" @click="emit('close')">✕</button>
+    <section class="card dialog stack">
+      <div class="page-head">
+        <h2>{{ t('profile.edit.title') }}</h2>
+        <button type="button" class="icon-btn" :aria-label="t('common.actions.close')" @click="emit('close')"><XMarkIcon class="icon" /></button>
       </div>
-      <div class="body">
-        <template v-if="isFirstSetup">
-          <input v-model="form.accountId" :placeholder="t('profile.edit.accountId')" maxlength="30" />
-          <p class="hint">{{ t('profile.edit.accountIdHint') }}</p>
-        </template>
-        <input v-model="form.displayName" :placeholder="t('profile.edit.displayName')" />
-        <textarea v-model="form.bio" :placeholder="t('profile.edit.bio')" maxlength="200" />
-        <input v-model="form.instagram" placeholder="Instagram" />
-        <input v-model="form.threads" placeholder="Threads" />
-      </div>
-      <div class="footer">
-        <button class="ghost" @click="emit('close')">{{ t('common.actions.cancel') }}</button>
-        <button class="primary" :disabled="loading" @click="submit">{{ loading ? t('profile.edit.saving') : t('profile.edit.save') }}</button>
+      <template v-if="isFirstSetup">
+        <input v-model="form.accountId" class="input" :placeholder="t('profile.edit.accountId')" maxlength="30" />
+        <p class="faint">{{ t('profile.edit.accountIdHint') }}</p>
+      </template>
+      <input v-model="form.displayName" class="input" :placeholder="t('profile.edit.displayName')" />
+      <textarea v-model="form.bio" class="input" rows="3" :placeholder="t('profile.edit.bio')" maxlength="200" />
+      <input v-model="form.instagram" class="input" placeholder="Instagram" />
+      <input v-model="form.threads" class="input" placeholder="Threads" />
+      <div class="row end">
+        <button type="button" class="btn" @click="emit('close')">{{ t('common.actions.cancel') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="loading" @click="submit">{{ loading ? t('profile.edit.saving') : t('profile.edit.save') }}</button>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; z-index: 1200; }
-.modal { width: min(760px, 94vw); background: var(--surface); border-radius: 14px; border: 1px solid var(--border); }
-.head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); }
-.head h3 { font-weight: 700; }
-.head button { border: 0; background: transparent; cursor: pointer; }
-.body { display: grid; gap: 10px; padding: 16px; }
-input, textarea { border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; font: inherit; }
-textarea { min-height: 90px; resize: vertical; }
-.hint { font-size: 12px; color: var(--text-muted); margin: -4px 0 0; }
-.footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
-.footer button { border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); }
-.footer .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.end { justify-content: flex-end; }
 </style>

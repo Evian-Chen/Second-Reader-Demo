@@ -15,7 +15,7 @@ export default {
   },
   card: {
     viewProfile: "View {name}'s profile",
-    rating: '⭐ {rating} / 10',
+    rating: '{rating} / 10',
     likes: 'Likes {n}',
     comments: 'Comments {n}',
     stats: 'Likes {likes} · Comments {comments}',
@@ -80,7 +80,7 @@ export default {
     loadFailed: 'Unable to load this post',
   },
   me: {
-    empty: 'No posts yet. Click ✎ above to write your first review.',
+    empty: 'No posts yet. Click "New post" to write your first review.',
     loadFailed: 'Unable to load your posts.',
     meta: 'Rating {rating} / 10 · Likes {likes} · Comments {comments}',
     savedEmpty: 'No saved posts yet.',

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import BookCard from '@/components/BookCard.vue'
+import { ArrowLeftIcon, BookOpenIcon, ChatBubbleLeftIcon, HeartIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
+import { formatPrice } from '@/i18n/format'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -169,29 +172,29 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <button type="button" class="back" @click="router.back()">← {{ t('common.actions.back') }}</button>
+    <button type="button" class="btn btn-text back" @click="router.back()"><ArrowLeftIcon class="icon-sm" />{{ t('common.actions.back') }}</button>
 
-    <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-if="error" class="error">{{ error }}</p>
+    <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="user || isDemoMode">
-      <header class="hero">
-        <div class="big-av" aria-hidden="true">{{ (displayName || accountId).slice(0, 1) }}</div>
-        <div class="hero-text">
-          <h1 class="h1">{{ displayName }}</h1>
-          <p class="handle">@{{ accountId }}</p>
+      <header class="card hero">
+        <div class="avatar avatar-lg" aria-hidden="true">{{ (displayName || accountId).slice(0, 1) }}</div>
+        <div class="grow">
+          <h1>{{ displayName }}</h1>
+          <p class="faint">@{{ accountId }}</p>
           <p v-if="bio" class="bio">{{ bio }}</p>
-          <div class="stats">
+          <div class="row muted">
             <span class="s">{{ t('profile.stats.posts', { n: posts.length }) }}</span>
             <span class="s">{{ t('profile.stats.followers', { n: followerCount }) }}</span>
             <span class="s">{{ t('profile.stats.following', { n: followingCount }) }}</span>
           </div>
         </div>
-        <div class="actions">
+        <div>
           <button
             v-if="!isSelf"
             type="button"
-            class="follow"
+            class="btn btn-sm"
             :disabled="followBusy"
             @click="toggleFollow"
           >
@@ -203,269 +206,83 @@ onMounted(() => {
       <div class="tabs">
         <button
           type="button"
-          :class="['tab', { on: tab === 'posts' }]"
+          :class="['tab', { active: tab === 'posts' }]"
           @click="tab = 'posts'"
         >
           {{ t('profile.tabs.posts') }}
         </button>
         <button
           type="button"
-          :class="['tab', { on: tab === 'books' }]"
+          :class="['tab', { active: tab === 'books' }]"
           @click="tab = 'books'"
         >
           {{ t('profile.tabs.books') }}
         </button>
       </div>
 
-      <ul v-show="tab === 'posts'" class="feed">
+      <ul v-show="tab === 'posts'" class="list">
         <li
           v-for="p in posts"
           :key="p.id"
-          class="pcard"
+          class="card card-link stack"
           @click="goPost(p)"
         >
-          <div class="p-row" @click.stop>
+          <div class="row" @click.stop>
             <button
               type="button"
-              class="s-av"
+              class="avatar avatar-sm"
               @click="router.push({ name: 'user-profile', params: { accountId: p.accountId } })"
             >
               {{ p.accountId.slice(0, 1).toUpperCase() }}
             </button>
             <div>
-              <p class="p-meta">
+              <p class="faint">
                 <span class="n">{{ displayName }}</span> · {{ formatTimeAgo(p.updatedAt) }}
               </p>
             </div>
           </div>
-          <p class="pex">{{ p.content.slice(0, 180) }}{{ p.content.length > 180 ? '…' : '' }}</p>
-          <div class="p-foot">
-            <span>♥ {{ p.likes }}</span>
-            <span>💬 {{ p.commentCount }}</span>
+          <p class="pre clamp-3">{{ p.content.slice(0, 180) }}{{ p.content.length > 180 ? '…' : '' }}</p>
+          <div class="row muted">
+            <span class="chip"><HeartIcon class="icon-sm" />{{ p.likes }}</span>
+            <span class="chip"><ChatBubbleLeftIcon class="icon-sm" />{{ p.commentCount }}</span>
           </div>
         </li>
       </ul>
-      <p v-show="tab === 'posts' && !posts.length" class="empty">{{ t('profile.noPosts') }}</p>
+      <p v-show="tab === 'posts' && !posts.length" class="state"><NewspaperIcon class="icon" />{{ t('profile.noPosts') }}</p>
 
-      <div v-show="tab === 'books'" class="book-grid">
-        <article v-for="b in books" :key="b.userBookId" class="b-card" @click="goBook(b.userBookId)">
-          <div class="bc">📕</div>
-          <h3 class="bt">{{ b.title }}</h3>
-          <p class="ba">{{ b.author }}</p>
-          <p class="bp">NT$ {{ b.price }}</p>
-        </article>
-      </div>
-      <p v-show="tab === 'books' && !books.length" class="empty">{{ t('profile.noBooks') }}</p>
+      <ul v-show="tab === 'books'" class="book-grid">
+        <li v-for="(b, idx) in books" :key="b.userBookId">
+          <BookCard
+            class="card-link"
+            :title="b.title"
+            :author="b.author"
+            :price="formatPrice(b.price)"
+            :hue="(idx * 47) % 360"
+            @click="goBook(b.userBookId)"
+          />
+        </li>
+      </ul>
+      <p v-show="tab === 'books' && !books.length" class="state"><BookOpenIcon class="icon" />{{ t('profile.noBooks') }}</p>
     </template>
   </div>
 </template>
 
 <style scoped>
-.page {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 0 0 2rem;
-}
-.back {
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font-size: 0.95rem;
-  margin-bottom: 0.6rem;
-  cursor: pointer;
-  padding: 0;
-}
-.err {
-  color: var(--danger);
-}
-.muted {
-  color: var(--text-muted);
-}
 .hero {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem 1.25rem;
   align-items: flex-start;
-  margin-bottom: 1rem;
-  padding: 0.2rem 0 1rem;
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-4);
 }
-.big-av {
-  width: 80px;
-  height: 80px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  display: grid;
-  place-items: center;
-  font-size: 1.6rem;
-  font-weight: 800;
-  color: var(--text);
-  flex-shrink: 0;
-}
-.hero-text {
-  flex: 1;
-  min-width: 0;
-}
-.h1 {
-  margin: 0 0 0.15rem;
-  font-size: 1.4rem;
-  font-weight: 800;
-  color: var(--text);
-}
-.handle {
-  margin: 0 0 0.35rem;
-  color: var(--text-faint);
-  font-size: 0.9rem;
+.hero .grow {
+  flex-basis: 200px;
 }
 .bio {
-  color: var(--text-2);
-  font-size: 0.92rem;
-  line-height: 1.5;
-  margin: 0 0 0.5rem;
-}
-.stats {
-  display: flex;
-  gap: 1rem;
-  font-size: 0.88rem;
-  color: var(--text-2);
-}
-.s {
-  font-weight: 600;
-}
-.actions {
-  margin-left: auto;
-}
-.follow {
-  border: 1px solid var(--accent);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 0.4rem 1rem;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 0.9rem;
-}
-.tab {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 10px;
-  padding: 0.45rem 1rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-  cursor: pointer;
-  color: var(--text-muted);
-}
-.tab.on {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.feed {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.pcard {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 0.9rem 1rem;
-  cursor: pointer;
-  text-align: left;
-}
-.p-row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-bottom: 0.4rem;
-}
-.s-av {
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  font-size: 0.75rem;
-  font-weight: 800;
-  border: 0;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.p-meta {
-  font-size: 0.8rem;
-  color: var(--text-faint);
-  margin: 0;
+  margin: var(--space-2) 0;
+  font-size: var(--fs-sm);
 }
 .n {
   color: var(--text);
   font-weight: 700;
-}
-.pex {
-  color: var(--text-2);
-  font-size: 0.92rem;
-  line-height: 1.5;
-  margin: 0 0 0.4rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.p-foot {
-  display: flex;
-  gap: 0.8rem;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-.empty {
-  color: var(--text-faint);
-  padding: 0.5rem 0 1rem;
-  font-size: 0.92rem;
-}
-.book-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 0.75rem;
-}
-.b-card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.65rem;
-  background: var(--surface);
-  cursor: pointer;
-  text-align: left;
-}
-.bc {
-  height: 100px;
-  background: var(--surface-2);
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font-size: 1.5rem;
-  margin-bottom: 0.4rem;
-}
-.bt {
-  font-size: 0.88rem;
-  font-weight: 800;
-  margin: 0 0 0.2rem;
-  line-height: 1.25;
-  color: var(--text);
-}
-.ba {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin: 0 0 0.2rem;
-}
-.bp {
-  font-size: 0.88rem;
-  font-weight: 800;
-  margin: 0;
-  color: var(--text);
 }
 </style>

@@ -43,25 +43,23 @@ const devLogin = async () => {
     <!-- Clerk：Google 與其他登入方式在 Clerk Dashboard 設定；登入成功後由 ClerkAuthSync 同步到 store 並導向 -->
     <SignIn v-if="authMode === 'clerk'" routing="hash" fallback-redirect-url="/books" force-redirect-url="/books" />
 
-    <div v-else class="login-card">
-      <div class="login-header">
-        <h2>SecondReader</h2>
-      </div>
+    <div v-else class="card login-card stack">
+      <h1 class="login-title">SecondReader</h1>
 
-      <div class="form-group">
-        <label>{{ t('auth.login.tokenLabel') }}</label>
+      <label class="field">
+        {{ t('auth.login.tokenLabel') }}
         <textarea
           v-model="token"
+          class="input"
+          rows="5"
           :placeholder="t('auth.login.tokenPlaceholder')"
           @keyup.ctrl.enter="devLogin"
         />
-      </div>
+      </label>
 
-      <div v-if="errorMessage" class="error-msg">
-        {{ errorMessage }}
-      </div>
+      <p v-if="errorMessage" class="banner banner-danger">{{ errorMessage }}</p>
 
-      <button :disabled="isLoading" @click="devLogin">
+      <button type="button" class="btn btn-primary btn-block" :disabled="isLoading" @click="devLogin">
         {{ isLoading ? t('auth.login.verifying') : t('auth.login.continue') }}
       </button>
     </div>
@@ -74,96 +72,22 @@ const devLogin = async () => {
   justify-content: center;
   align-items: flex-start;
   min-height: 100vh;
-  padding-top: 10vh;
-  background-color: var(--surface-2);
+  padding: 10vh var(--space-4) var(--space-4);
+  background: var(--surface-2);
 }
-
 .login-card {
   width: 100%;
   max-width: 400px;
-  background: var(--surface);
-  padding: 2.5rem;
-  border-radius: 16px;
+  padding: var(--space-6);
 }
-
-.login-header {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.logo-emoji {
-  font-size: 3rem;
-  display: block;
-  margin-bottom: 0.5rem;
-}
-
-h2 {
+.login-title {
   color: var(--brand);
-  font-weight: 700;
-  margin: 0;
-}
-
-.form-group {
-  margin-bottom: 1.25rem;
-}
-
-.error-msg {
-  background-color: var(--danger-bg);
-  color: var(--danger);
-  padding: 0.75rem;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  margin-bottom: 1rem;
-  border: 1px solid var(--danger-border);
   text-align: center;
 }
-
-label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  margin-bottom: 0.5rem;
-}
-
-textarea {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 1rem;
-  transition: all 0.2s;
-  min-height: 9rem;
-  resize: vertical;
-  font-family: inherit;
-}
-
-.login-card button {
-  width: 100%;
-  background: var(--brand);
-  color: var(--on-brand);
-  border: none;
-  padding: 0.75rem;
-  font-size: 1rem;
-  font-weight: 600;
-  border-radius: 8px;
-  cursor: pointer;
-  margin-top: 1rem;
-  transition: opacity 0.2s;
-}
-
-.login-card button:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.login-card button:disabled {
-  background: var(--surface-3);
-  cursor: not-allowed;
-}
-</style>
-
+/* 與 app header 內的位置一致 */
 .login-theme {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: calc((var(--header-h) - var(--control)) / 2);
+  right: var(--space-4);
 }
+</style>

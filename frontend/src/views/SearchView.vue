@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BookOpenIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -200,11 +201,12 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 </script>
 
 <template>
-  <section class="search-page">
-    <form class="search-form" role="search" @submit.prevent="submitSearch">
+  <section class="page">
+    <form class="search-box" role="search" @submit.prevent="submitSearch">
+      <MagnifyingGlassIcon class="icon-sm" />
       <input
         v-model="searchInput"
-        class="search-input"
+        class="input input-pill"
         type="search"
         :placeholder="t('nav.searchPlaceholder')"
         :aria-label="t('nav.searchLabel')"
@@ -212,8 +214,8 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
         autofocus
       />
     </form>
-    <h1 class="title">{{ t('search.title', { q }) }}</h1>
-    <p v-if="!q" class="muted">{{ t('search.promptKeyword') }}</p>
+    <h1>{{ t('search.title', { q }) }}</h1>
+    <p v-if="!q" class="state"><MagnifyingGlassIcon class="icon" />{{ t('search.promptKeyword') }}</p>
 
     <template v-else>
       <div class="tabs" role="tablist">
@@ -226,79 +228,58 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
           :class="['tab', { active: tab === k }]"
           @click="setTab(k)"
         >
-          {{ t(`search.tabs.${k}`) }}<span v-if="counts[k] !== null" class="cnt">{{ counts[k] }}{{ stateOf(k).hasMore ? '+' : '' }}</span>
+          {{ t(`search.tabs.${k}`) }}<span v-if="counts[k] !== null" class="faint">{{ counts[k] }}{{ stateOf(k).hasMore ? '+' : '' }}</span>
         </button>
       </div>
 
-      <p v-if="cur.error" class="err">{{ cur.error }}</p>
-      <p v-else-if="cur.loading" class="muted">{{ t('search.searching') }}</p>
+      <p v-if="cur.error" class="error">{{ cur.error }}</p>
+      <p v-else-if="cur.loading" class="state">{{ t('search.searching') }}</p>
 
       <ul v-else-if="tab === 'posts'" class="list">
-        <li v-for="p in posts.items" :key="p.id" class="card clickable" @click="goPost(p.id)">
-          <p class="meta">@{{ p.accountId }} · {{ formatTimeAgo(p.updatedAt) }}</p>
-          <h2 class="card-title">{{ p.title }}</h2>
-          <p class="body">{{ p.content }}</p>
-          <p v-if="p.book" class="meta">📖 {{ p.book.title }}</p>
-          <p class="meta">{{ t('search.postStats', { likes: p.likes, comments: p.commentCount }) }}</p>
+        <li v-for="p in posts.items" :key="p.id" class="card card-link" @click="goPost(p.id)">
+          <p class="faint">@{{ p.accountId }} · {{ formatTimeAgo(p.updatedAt) }}</p>
+          <h2 class="name">{{ p.title }}</h2>
+          <p class="pre clamp-3">{{ p.content }}</p>
+          <p v-if="p.book" class="faint row"><BookOpenIcon class="icon-sm" />{{ p.book.title }}</p>
+          <p class="faint">{{ t('search.postStats', { likes: p.likes, comments: p.commentCount }) }}</p>
         </li>
       </ul>
 
       <ul v-else-if="tab === 'books'" class="list">
-        <li v-for="b in books.items" :key="b.id" class="card clickable" @click="goBooks(b.title)">
-          <h2 class="card-title">{{ b.title }}</h2>
-          <p class="meta">{{ t('search.bookMeta', { author: b.author || t('search.unknownAuthor'), isbn: b.isbn }) }}</p>
-          <p class="meta">{{ b.listedCount > 0 ? t('search.listed', { n: b.listedCount }) : t('search.notListed') }}</p>
+        <li v-for="b in books.items" :key="b.id" class="card card-link" @click="goBooks(b.title)">
+          <h2 class="name">{{ b.title }}</h2>
+          <p class="faint">{{ t('search.bookMeta', { author: b.author || t('search.unknownAuthor'), isbn: b.isbn }) }}</p>
+          <p class="faint">{{ b.listedCount > 0 ? t('search.listed', { n: b.listedCount }) : t('search.notListed') }}</p>
         </li>
       </ul>
 
       <ul v-else class="list">
-        <li v-for="u in users.items" :key="u.accountId" class="card clickable user" @click="goUser(u.accountId)">
-          <div class="av">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
-          <div class="u-body">
-            <p class="card-title">{{ u.displayName || u.accountId }}</p>
-            <p class="meta">{{ t('search.userMeta', { accountId: u.accountId, n: u.followerCount }) }}</p>
-            <p v-if="u.bio" class="body one">{{ u.bio }}</p>
+        <li v-for="u in users.items" :key="u.accountId" class="card card-link row user" @click="goUser(u.accountId)">
+          <div class="avatar">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
+          <div class="grow">
+            <p class="name">{{ u.displayName || u.accountId }}</p>
+            <p class="faint">{{ t('search.userMeta', { accountId: u.accountId, n: u.followerCount }) }}</p>
+            <p v-if="u.bio" class="muted one">{{ u.bio }}</p>
           </div>
         </li>
       </ul>
 
-      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="empty">{{ t('search.empty') }}</p>
+      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="state">{{ t('search.empty') }}</p>
 
       <template v-if="!isDemoMode && !cur.loading && !cur.error">
         <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
-        <p v-if="cur.loadingMore" class="muted more">{{ t('common.state.loadingMore') }}</p>
-        <button v-else-if="cur.failedMore" type="button" class="retry more" @click="retryMore">{{ t('common.state.retryLoad') }}</button>
-        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="muted more">{{ t('common.state.end') }}</p>
+        <p v-if="cur.loadingMore" class="state">{{ t('common.state.loadingMore') }}</p>
+        <button v-else-if="cur.failedMore" type="button" class="btn btn-sm" @click="retryMore">{{ t('common.state.retryLoad') }}</button>
+        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="state">{{ t('common.state.end') }}</p>
       </template>
     </template>
   </section>
 </template>
 
 <style scoped>
-.search-page { max-width: 640px; margin: 0 auto; padding: 0 0 2.5rem; }
-.title { font-size: 1.4rem; font-weight: 800; margin: 0 0 1rem; color: var(--text); word-break: break-word; }
-.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
-.tab { border: 0; background: none; padding: 0.6rem 0.9rem; font: inherit; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
-.tab.active { color: var(--text); border-bottom-color: var(--accent); }
-.cnt { margin-left: 0.3rem; font-size: 0.8rem; opacity: 0.7; }
-.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.8rem; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 0.9rem 1.1rem; }
-.clickable { cursor: pointer; transition: border-color 0.15s; }
-.clickable:hover { border-color: var(--border-strong); }
-.card-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 0.25rem; color: var(--text); }
-.meta { font-size: 0.82rem; color: var(--text-faint); margin: 0.15rem 0 0; }
-.body { color: var(--text-2); font-size: 0.92rem; line-height: 1.6; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.body.one { -webkit-line-clamp: 1; }
-.user { display: flex; gap: 0.8rem; align-items: center; }
-.av { width: 42px; height: 42px; border-radius: 999px; background: var(--surface-3); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
-.u-body { min-width: 0; }
-.muted { color: var(--text-muted); }
-.err { color: var(--danger); }
-.empty { text-align: center; color: var(--text-faint); padding: 1.5rem 0.5rem; }
-.sentinel { height: 1px; }
-.more { display: block; margin: 0.75rem auto 0; text-align: center; }
-.retry { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 0.35rem 0.8rem; cursor: pointer; font: inherit; }
-.search-form { margin-bottom: 1rem; }
-.search-input { width: 100%; border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.6rem 1rem; font: inherit; background: var(--surface); color: var(--text); }
-.search-input:focus { outline: none; border-color: var(--accent); }
+h1 { word-break: break-word; }
+.tab .faint { margin-left: var(--space-1); }
+.name { font-size: var(--fs-md); font-weight: 700; }
+.user { flex-wrap: nowrap; }
+.one { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 </style>

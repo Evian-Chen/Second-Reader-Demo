@@ -1,0 +1,435 @@
+/*
+ * 尺寸規範與共用元件樣式（唯一的尺寸來源；顏色在 theme.css）
+ *
+ * - 間距：--space-1..6（4 / 8 / 12 / 16 / 24 / 32）
+ * - 字級：--fs-xs 12、--fs-sm 14、--fs-md 16、--fs-lg 20、--fs-xl 24
+ * - 圓角：--radius-sm 8（按鈕、輸入框）、--radius 12（卡片）、--radius-full
+ * - 控制項高度：--control-sm 32、--control 40
+ * - 圖示：--icon-sm 16、--icon 20（一律用 @heroicons/vue）
+ * - 內容寬度：.page 640（閱讀、列表、表單）、.page.page-wide 1080（格狀、雙欄）
+ * - 斷點：<= 768px 手機；<= 1024px 雙欄改單欄（CSS 變數不能用在 @media，請直接寫數字）
+ */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 20px;
+  --fs-xl: 24px;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-full: 999px;
+
+  --control-sm: 32px;
+  --control: 40px;
+
+  --icon-sm: 16px;
+  --icon: 20px;
+
+  --page-narrow: 640px;
+  --page-wide: 1080px;
+  --header-h: 56px;
+}
+
+/* 捲軸出現與否不讓版面（含右上角按鈕）左右跳動 */
+html {
+  scrollbar-gutter: stable;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+h1 {
+  font-size: var(--fs-xl);
+}
+h2 {
+  font-size: var(--fs-lg);
+}
+h3 {
+  font-size: var(--fs-md);
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+.icon {
+  width: var(--icon);
+  height: var(--icon);
+  flex-shrink: 0;
+}
+.icon-sm {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex-shrink: 0;
+}
+
+/* ===== 版面 ===== */
+.page {
+  width: 100%;
+  max-width: var(--page-narrow);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.page-wide {
+  max-width: var(--page-wide);
+}
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ===== 文字 ===== */
+.muted {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.faint {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+.error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.price {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ===== 按鈕 ===== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+.btn-sm {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-3);
+}
+.btn-block {
+  width: 100%;
+}
+/* 只有文字（或圖示＋文字）的按鈕：返回、回覆、編輯 */
+.btn-text {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: var(--control-sm);
+  color: var(--text-muted);
+}
+.btn-text:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+.btn-text.btn-danger {
+  color: var(--danger);
+}
+.back {
+  align-self: flex-start;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ===== 表單 ===== */
+.input {
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+}
+textarea.input {
+  resize: vertical;
+  line-height: 1.6;
+}
+.input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.input-pill {
+  border-radius: var(--radius-full);
+  padding-inline: var(--space-4);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.search-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.search-box > .icon-sm {
+  position: absolute;
+  left: var(--space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.search-box > .input {
+  padding-left: 36px;
+}
+
+/* ===== 卡片與清單 ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+.card-link {
+  cursor: pointer;
+}
+.card-link:hover {
+  border-color: var(--border-strong);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* ===== 分頁籤（全站唯一樣式） ===== */
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* ===== 頭像、標籤、提示 ===== */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-3);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+button.avatar {
+  cursor: pointer;
+}
+.avatar-sm {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  font-size: var(--fs-xs);
+}
+.avatar-lg {
+  width: 72px;
+  height: 72px;
+  font-size: var(--fs-xl);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+}
+.chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.banner {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-sm);
+  background: var(--info-bg);
+  color: var(--info-text);
+  font-size: var(--fs-sm);
+}
+.banner-success {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+.banner-warn {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.banner-danger {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* 載入中 / 沒有資料 */
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.state > .icon {
+  width: 32px;
+  height: 32px;
+  color: var(--text-faint);
+}
+.sentinel {
+  height: 1px;
+}
+
+/* ===== 書籍格狀清單（搭配 components/BookCard.vue） ===== */
+.book-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+/* ===== 彈窗 ===== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--overlay);
+}
+.dialog {
+  width: min(var(--page-narrow), 100%);
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .book-grid {
+    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  }
+  /* 手機避免 iOS 聚焦輸入框時自動放大 */
+  .input {
+    font-size: var(--fs-md);
+  }
+}

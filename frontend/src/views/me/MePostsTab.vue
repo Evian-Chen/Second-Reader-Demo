@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PencilSquareIcon } from '@heroicons/vue/24/outline'
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -65,28 +66,15 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading && !isDemoMode" class="muted">{{ t('common.state.loading') }}</p>
-    <p v-else-if="!list.length" class="empty">{{ t('posts.me.empty') }}</p>
-    <ul v-else class="post-list">
-      <li v-for="post in list" :key="post.id" class="post-card">
-        <h3>{{ post.title }}</h3>
-        <p class="excerpt">{{ post.content }}</p>
-        <p class="meta">{{ t('posts.me.meta', { rating: post.rating, likes: post.likes, comments: post.commentCount }) }}</p>
-        <p class="time">{{ formatDateTime(post.updatedAt) }}</p>
-      </li>
-    </ul>
-  </div>
+  <p v-if="error" class="error">{{ error }}</p>
+  <p v-else-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
+  <p v-else-if="!list.length" class="state"><PencilSquareIcon class="icon" />{{ t('posts.me.empty') }}</p>
+  <ul v-else class="list">
+    <li v-for="post in list" :key="post.id" class="card stack">
+      <h3>{{ post.title }}</h3>
+      <p class="pre clamp-3">{{ post.content }}</p>
+      <p class="muted">{{ t('posts.me.meta', { rating: post.rating, likes: post.likes, comments: post.commentCount }) }}</p>
+      <p class="faint">{{ formatDateTime(post.updatedAt) }}</p>
+    </li>
+  </ul>
 </template>
-
-<style scoped>
-.error { color: var(--danger); }
-.muted, .empty { color: var(--text-muted); }
-.post-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
-.post-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-.post-card h3 { font-weight: 700; margin-bottom: 8px; }
-.excerpt { color: var(--text-2); }
-.meta { color: var(--text-muted); font-size: 13px; margin-top: 6px; }
-.time { color: var(--text-faint); font-size: 12px; margin-top: 4px; }
-</style>

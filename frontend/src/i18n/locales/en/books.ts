@@ -22,12 +22,10 @@ export default {
     reset: 'Reset',
     guestHint: 'Guests can browse the marketplace. Log in to add books to your cart, join a queue or save them.',
     demoHint: 'DEMO mode: click a card to open the book page.',
-    viewDetail: 'View details →',
     loadFailed: 'Failed to load books. Please check the API or token.',
     searchFailed: 'Search failed. Please try again later.',
   },
   detail: {
-    back: '← Back',
     invalid: 'Invalid book',
     notFound: 'Book not found',
     loadFailed: 'Unable to load the book',

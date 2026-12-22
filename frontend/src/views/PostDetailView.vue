@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeftIcon, BookOpenIcon, ChatBubbleLeftIcon, HeartIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -419,37 +420,37 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <button type="button" class="back" @click="router.back()">← {{ t('common.actions.back') }}</button>
+    <button type="button" class="btn btn-text back" @click="router.back()"><ArrowLeftIcon class="icon-sm" />{{ t('common.actions.back') }}</button>
 
-    <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-if="error" class="error">{{ error }}</p>
+    <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="post">
-      <article class="card post-main">
-        <div class="row top">
-          <div class="who">
+      <article class="card stack">
+        <div class="page-head">
+          <div class="row">
             <button
               type="button"
-              class="av"
+              class="avatar"
               :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
               @click="goProfile(post.accountId)"
             >
               {{ post.accountId.slice(0, 1).toUpperCase() }}
             </button>
-            <div class="idblock">
+            <div>
               <p class="dn">{{ displayName }}</p>
-              <p class="handle">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>
+              <p class="faint">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>
             </div>
           </div>
-          <div class="right-actions">
+          <div class="row">
             <template v-if="canManagePost">
-              <button type="button" class="follow" @click="editPost">{{ t('posts.detail.edit') }}</button>
-              <button type="button" class="follow danger" @click="removePost">{{ t('posts.detail.delete') }}</button>
+              <button type="button" class="btn btn-sm" @click="editPost">{{ t('posts.detail.edit') }}</button>
+              <button type="button" class="btn btn-sm btn-danger" @click="removePost">{{ t('posts.detail.delete') }}</button>
             </template>
             <button
               v-if="!isSelf && (isDemoMode || authStore.isLoggedIn)"
               type="button"
-              class="follow"
+              class="btn btn-sm"
               :disabled="followBusy"
               @click="toggleFollow"
             >
@@ -459,76 +460,76 @@ onMounted(() => {
           </div>
         </div>
 
-        <h1 class="title">{{ post.title }}</h1>
-        <p class="body-t">{{ post.content }}</p>
+        <h1>{{ post.title }}</h1>
+        <p class="pre">{{ post.content }}</p>
 
         <div class="embed" role="link" @click="goEmbeddedBook">
-          <div class="e-thumb" aria-hidden="true">📕</div>
-          <div class="e-text">
+          <BookOpenIcon class="icon" />
+          <div class="grow">
             <p class="e-t">{{ embeddedBook?.title ?? t('posts.detail.noBook') }}</p>
-            <p class="e-a">{{ embeddedBook?.author ?? t('posts.detail.browseBooks') }}</p>
+            <p class="faint">{{ embeddedBook?.author ?? t('posts.detail.browseBooks') }}</p>
           </div>
-          <span class="e-btn">{{ t('posts.detail.viewBook') }}</span>
+          <span class="btn btn-sm">{{ t('posts.detail.viewBook') }}</span>
         </div>
 
-        <div class="inter" @click.stop>
-          <span class="inter-i"
-            ><button type="button" :disabled="!canAct" @click="like(1)">♥</button> {{ post.likes }}</span
-          >
-          <span class="inter-i">💬 {{ post.commentCount }}</span>
+        <div class="row muted" @click.stop>
+          <button type="button" class="btn btn-sm" :disabled="!canAct" :aria-label="t('posts.detail.like')" @click="like(1)">
+            <HeartIcon class="icon-sm" />{{ post.likes }}
+          </button>
+          <span class="chip"><ChatBubbleLeftIcon class="icon-sm" />{{ post.commentCount }}</span>
         </div>
       </article>
 
-      <section class="card comment-section" :aria-label="t('posts.detail.commentsLabel')">
-        <h2 class="c-head">{{ t('posts.detail.commentsHeading', { n: post.commentCount }) }}</h2>
-        <div v-if="canAct" class="add">
-          <div class="me-av">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
-          <div class="add-col">
-            <textarea v-model="newComment" class="t1" rows="2" :placeholder="t('posts.detail.commentPlaceholder')" />
-            <button type="button" class="send-plane" :disabled="loading" @click="submitRootComment">
-              {{ t('posts.detail.sendComment') }} <span aria-hidden="true">➤</span>
+      <section class="card stack" :aria-label="t('posts.detail.commentsLabel')">
+        <h2>{{ t('posts.detail.commentsHeading', { n: post.commentCount }) }}</h2>
+        <div v-if="canAct" class="comment">
+          <div class="avatar">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
+          <div class="grow stack">
+            <textarea v-model="newComment" class="input" rows="2" :placeholder="t('posts.detail.commentPlaceholder')" />
+            <button type="button" class="btn btn-primary btn-sm send" :disabled="loading" @click="submitRootComment">
+              {{ t('posts.detail.sendComment') }} <PaperAirplaneIcon class="icon-sm" />
             </button>
           </div>
         </div>
-        <p v-else class="login-hint">
-          <button type="button" class="link" @click="router.push('/login')">{{ t('posts.detail.login') }}</button>
+        <p v-else class="muted">
+          <button type="button" class="btn btn-text link" @click="router.push('/login')">{{ t('posts.detail.login') }}</button>
           {{ t('posts.detail.loginToComment') }}
         </p>
 
-        <ul v-if="rootComments.length" class="clist">
-          <li v-for="c in rootComments" :key="c.id" class="citem">
-            <div class="c-top">
-              <button type="button" class="c-av" @click="goProfile(c.authorAccountId)">
+        <ul v-if="rootComments.length" class="list">
+          <li v-for="c in rootComments" :key="c.id">
+            <div class="comment">
+              <button type="button" class="avatar avatar-sm" @click="goProfile(c.authorAccountId)">
                 {{ c.authorAccountId.slice(0, 1).toUpperCase() }}
               </button>
-              <div class="c-main">
+              <div class="grow">
                 <p class="c-name" @click="goProfile(c.authorAccountId)">
                   {{ displayCommentAuthor(c.authorAccountId) }}
                 </p>
                 <div v-if="editingCommentId === c.id" class="replybox">
-                  <textarea v-model="editCommentText" rows="2" class="t1" />
+                  <textarea v-model="editCommentText" rows="2" class="input" />
                   <div class="r-actions">
-                    <button type="button" class="btn-g" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
-                    <button type="button" class="btn-b" @click="saveEditComment(c)">{{ t('posts.detail.save') }}</button>
+                    <button type="button" class="btn btn-sm" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
+                    <button type="button" class="btn btn-primary btn-sm" @click="saveEditComment(c)">{{ t('posts.detail.save') }}</button>
                   </div>
                 </div>
                 <div v-else class="bubble">
                   <p class="c-txt">{{ c.content }}</p>
                 </div>
-                <p class="c-foot">
+                <p class="row faint">
                   <span>{{ formatTimeAgo(c.createdAt) }} ·</span>
-                  <button type="button" class="c-act" @click="openReply(c)">{{ t('posts.detail.reply') }}</button>
+                  <button type="button" class="btn btn-text c-act" @click="openReply(c)">{{ t('posts.detail.reply') }}</button>
                   <span class="c-dot">·</span>
-                  <span class="c-act muted">{{ t('posts.detail.like') }}</span>
+                  <span class="c-act">{{ t('posts.detail.like') }}</span>
                   <template v-if="isOwnComment(c) && editingCommentId !== c.id">
                     <span class="c-dot">·</span>
-                    <button type="button" class="c-act" @click="startEditComment(c)">{{ t('posts.detail.edit') }}</button>
+                    <button type="button" class="btn btn-text c-act" @click="startEditComment(c)">{{ t('posts.detail.edit') }}</button>
                     <span class="c-dot">·</span>
-                    <button type="button" class="c-act danger" @click="removeComment(c)">{{ t('posts.detail.delete') }}</button>
+                    <button type="button" class="btn btn-text btn-danger c-act" @click="removeComment(c)">{{ t('posts.detail.delete') }}</button>
                   </template>
                 </p>
-                <div v-if="c.childCommentCount > 0" class="c-subtoggle">
-                  <button type="button" class="link" @click="expandReplies(c)">
+                <div v-if="c.childCommentCount > 0" class="subtoggle">
+                  <button type="button" class="btn btn-text link" @click="expandReplies(c)">
                     {{ expandedRepliesForRoot === c.id ? t('posts.detail.collapseReplies') : t('posts.detail.expandReplies') }}
                   </button>
                 </div>
@@ -538,396 +539,106 @@ onMounted(() => {
                       {{ displayCommentAuthor(ch.authorAccountId) }} · {{ formatTimeAgo(ch.createdAt) }}
                     </p>
                     <div v-if="editingCommentId === ch.id" class="replybox">
-                      <textarea v-model="editCommentText" rows="2" class="t1" />
+                      <textarea v-model="editCommentText" rows="2" class="input" />
                       <div class="r-actions">
-                        <button type="button" class="btn-g" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
-                        <button type="button" class="btn-b" @click="saveEditComment(ch)">{{ t('posts.detail.save') }}</button>
+                        <button type="button" class="btn btn-sm" @click="cancelEditComment">{{ t('posts.detail.cancel') }}</button>
+                        <button type="button" class="btn btn-primary btn-sm" @click="saveEditComment(ch)">{{ t('posts.detail.save') }}</button>
                       </div>
                     </div>
                     <div v-else class="bubble sub">
                       <p class="c-txt">{{ ch.content }}</p>
                     </div>
-                    <p v-if="isOwnComment(ch) && editingCommentId !== ch.id" class="c-foot">
-                      <button type="button" class="c-act" @click="startEditComment(ch)">{{ t('posts.detail.edit') }}</button>
+                    <p v-if="isOwnComment(ch) && editingCommentId !== ch.id" class="row faint">
+                      <button type="button" class="btn btn-text c-act" @click="startEditComment(ch)">{{ t('posts.detail.edit') }}</button>
                       <span class="c-dot">·</span>
-                      <button type="button" class="c-act danger" @click="removeComment(ch)">{{ t('posts.detail.delete') }}</button>
+                      <button type="button" class="btn btn-text btn-danger c-act" @click="removeComment(ch)">{{ t('posts.detail.delete') }}</button>
                     </p>
                   </li>
                 </ul>
                 <div v-if="replyOpenFor === c.id" class="replybox">
-                  <textarea v-model="replyText" rows="2" class="t1" :placeholder="t('posts.detail.replyPlaceholder')" />
+                  <textarea v-model="replyText" rows="2" class="input" :placeholder="t('posts.detail.replyPlaceholder')" />
                   <div class="r-actions">
-                    <button type="button" class="btn-g" @click="replyOpenFor = null">{{ t('posts.detail.cancel') }}</button>
-                    <button type="button" class="btn-b" @click="submitReply(c)">{{ t('posts.detail.send') }}</button>
+                    <button type="button" class="btn btn-sm" @click="replyOpenFor = null">{{ t('posts.detail.cancel') }}</button>
+                    <button type="button" class="btn btn-primary btn-sm" @click="submitReply(c)">{{ t('posts.detail.send') }}</button>
                   </div>
                 </div>
               </div>
             </div>
           </li>
         </ul>
-        <p v-else class="empty">{{ t('posts.detail.noComments') }}</p>
+        <p v-else class="state"><ChatBubbleLeftIcon class="icon" />{{ t('posts.detail.noComments') }}</p>
       </section>
     </template>
   </div>
 </template>
 
 <style scoped>
-.page {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 0 0 2rem;
-}
-.back {
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font-size: 0.95rem;
-  cursor: pointer;
-  margin-bottom: 0.75rem;
-  padding: 0;
-}
-.back:hover {
-  text-decoration: underline;
-}
-.err {
-  color: var(--danger);
-}
-.muted {
-  color: var(--text-muted);
-}
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.1rem 1.2rem 1.2rem;
-  margin-bottom: 1rem;
-}
-.post-main {
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
-}
-.row.top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-.who {
-  display: flex;
-  gap: 0.6rem;
-  min-width: 0;
-}
-.av {
-  width: 48px;
-  height: 48px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  font-weight: 800;
-  border: 0;
-  cursor: pointer;
-  color: var(--text);
-  flex-shrink: 0;
-}
-.dn {
-  font-weight: 800;
-  margin: 0;
-  color: var(--text);
-  font-size: 1rem;
-  cursor: default;
-}
-.handle {
-  font-size: 0.8rem;
-  color: var(--text-faint);
-  margin: 0.1rem 0 0;
-}
-.right-actions {
-  flex-shrink: 0;
-}
-.follow {
-  border: 1px solid var(--accent);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 0.35rem 0.9rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  line-height: 1.3;
-  margin: 0 0 0.5rem;
-  color: var(--text);
-  letter-spacing: -0.02em;
-}
-.body-t {
-  color: var(--text-2);
-  line-height: 1.75;
-  margin: 0 0 1rem;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: 0.98rem;
-}
 .embed {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.9rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
-  border-radius: 12px;
   cursor: pointer;
-  border: 1px solid var(--border);
-  margin-bottom: 0.9rem;
 }
-.e-thumb {
-  width: 48px;
-  height: 60px;
-  background: var(--surface-3);
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  font-size: 1.4rem;
-}
-.e-text {
-  flex: 1;
-  min-width: 0;
-}
-.e-t {
-  font-weight: 800;
-  margin: 0;
-  color: var(--text);
-  font-size: 0.95rem;
-}
-.e-a {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  margin: 0.2rem 0 0;
-}
-.e-btn {
-  font-size: 0.8rem;
+.e-t,
+.dn {
+  font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--text);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 0.35rem 0.6rem;
-  background: var(--surface);
 }
-.inter {
+.comment {
   display: flex;
-  gap: 1.2rem;
-  border-top: 1px solid var(--border-soft);
-  padding-top: 0.6rem;
-  color: var(--text-2);
-  font-size: 0.9rem;
-}
-.inter-i {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.inter-i button {
-  border: 0;
-  background: none;
-  cursor: pointer;
-  font-size: 1.1rem;
-  padding: 0;
-  line-height: 1;
-}
-.c-head {
-  font-size: 1rem;
-  font-weight: 800;
-  margin: 0 0 0.75rem;
-  color: var(--text);
-}
-.add {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-.me-av {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-  font-size: 0.85rem;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-.add-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.t1 {
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.55rem 0.7rem;
-  font: inherit;
-  resize: vertical;
-}
-.send-plane {
-  align-self: flex-end;
-  background: var(--accent);
-  color: var(--on-accent);
-  border: 0;
-  border-radius: 999px;
-  padding: 0.45rem 1rem;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.login-hint {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  margin: 0 0 0.5rem;
-}
-.link {
-  background: none;
-  border: 0;
-  color: var(--info-text);
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0;
-  text-decoration: underline;
-}
-.clist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.c-top {
-  display: flex;
-  gap: 0.5rem;
   align-items: flex-start;
+  gap: var(--space-2);
 }
-.c-av {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  font-size: 0.75rem;
-  font-weight: 800;
-  border: 0;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.c-main {
-  flex: 1;
-  min-width: 0;
+.send {
+  align-self: flex-end;
 }
 .c-name {
-  font-size: 0.82rem;
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-sm);
   font-weight: 700;
-  color: var(--text-2);
-  margin: 0 0 0.25rem;
   cursor: pointer;
-  text-align: left;
 }
 .c-name.sub {
-  margin-bottom: 0.2rem;
   cursor: default;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 .bubble {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
   background: var(--surface-2);
-  border-radius: 12px;
-  padding: 0.55rem 0.75rem;
-}
-.bubble.sub {
-  margin-top: 0.2rem;
 }
 .c-txt {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-size: var(--fs-sm);
   white-space: pre-wrap;
   word-break: break-word;
 }
-.c-foot {
-  font-size: 0.75rem;
-  color: var(--text-faint);
-  margin: 0.4rem 0 0;
-}
 .c-act {
-  background: none;
-  border: 0;
-  color: var(--text-muted);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  margin-left: 0.2rem;
+  font-size: var(--fs-xs);
 }
-.c-act.muted {
-  color: var(--text-faint);
-  cursor: default;
-}
-.c-dot {
-  margin: 0 0.15rem;
-}
-.c-subtoggle {
-  margin-top: 0.25rem;
+.link {
+  color: var(--info-text);
 }
 .sublist {
-  list-style: none;
-  margin: 0.4rem 0 0 0.2rem;
-  padding: 0 0 0 0.5rem;
-  border-left: 2px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-}
-.follow.danger,
-.c-act.danger {
-  color: var(--danger);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
 }
 .replybox {
-  margin-top: 0.5rem;
-  padding: 0.5rem 0.6rem;
-  background: var(--surface-2);
-  border-radius: 10px;
-  border: 1px solid var(--border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 .r-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
-}
-.btn-g,
-.btn-b {
-  border-radius: 8px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.btn-g {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-2);
-}
-.btn-b {
-  border: 0;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.empty {
-  color: var(--text-faint);
-  font-size: 0.9rem;
-  margin: 0;
+  gap: var(--space-2);
 }
 </style>

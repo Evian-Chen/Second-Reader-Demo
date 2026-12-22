@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -84,44 +85,34 @@ const submit = async () => {
 </script>
 
 <template>
-  <section class="compose-page">
-    <div class="head">
-      <button class="back" type="button" @click="cancel()">← {{ t('posts.composer.cancel') }}</button>
-      <h1>{{ isEditing ? t('posts.composer.editTitle') : t('posts.composer.title') }}</h1>
-    </div>
-    <p v-if="loadError" class="err">{{ loadError }}</p>
-    <div v-else class="body">
-      <input v-model="title" :placeholder="t('posts.composer.titlePlaceholder')" />
-      <textarea v-model="content" :placeholder="t('posts.composer.contentPlaceholder')" />
-      <input v-model.number="rating" type="number" min="1" max="5" />
-    </div>
-    <div class="footer">
-      <button class="ghost" @click="cancel()">{{ t('posts.composer.cancel') }}</button>
-      <button v-if="!loadError" class="primary" :disabled="loading" @click="submit">
-        {{
-          loading
-            ? isEditing
-              ? t('posts.composer.saving')
-              : t('posts.composer.publishing')
-            : isEditing
-              ? t('posts.composer.save')
-              : t('posts.composer.publish')
-        }}
-      </button>
+  <section class="page">
+    <button class="btn btn-text back" type="button" @click="cancel()"><ArrowLeftIcon class="icon-sm" />{{ t('common.actions.back') }}</button>
+    <h1>{{ isEditing ? t('posts.composer.editTitle') : t('posts.composer.title') }}</h1>
+    <div class="card stack">
+      <p v-if="loadError" class="error">{{ loadError }}</p>
+      <template v-else>
+        <input v-model="title" class="input" :placeholder="t('posts.composer.titlePlaceholder')" />
+        <textarea v-model="content" class="input" rows="10" :placeholder="t('posts.composer.contentPlaceholder')" />
+        <input v-model.number="rating" class="input" type="number" min="1" max="5" />
+      </template>
+      <div class="row end">
+        <button type="button" class="btn" @click="cancel()">{{ t('posts.composer.cancel') }}</button>
+        <button v-if="!loadError" type="button" class="btn btn-primary" :disabled="loading" @click="submit">
+          {{
+            loading
+              ? isEditing
+                ? t('posts.composer.saving')
+                : t('posts.composer.publishing')
+              : isEditing
+                ? t('posts.composer.save')
+                : t('posts.composer.publish')
+          }}
+        </button>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.compose-page { max-width: 700px; margin: 0 auto; background: var(--surface); border-radius: 14px; border: 1px solid var(--border); }
-.head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
-.head h1 { font-weight: 700; font-size: 1.15rem; }
-.back { border: 0; background: transparent; cursor: pointer; color: var(--text-muted); }
-.body { display: grid; gap: 10px; padding: 16px; }
-.err { padding: 16px; color: var(--danger, #c0392b); }
-input, textarea { border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; }
-textarea { min-height: 220px; resize: vertical; }
-.footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
-.footer button { border-radius: 8px; padding: 9px 14px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); }
-.footer .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.end { justify-content: flex-end; }
 </style>

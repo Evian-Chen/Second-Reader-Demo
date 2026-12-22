@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { MoonIcon, SunIcon } from '@heroicons/vue/24/outline'
 import { useThemeStore } from '@/stores/theme'
 
 const { t } = useI18n()
@@ -12,32 +13,14 @@ const label = computed(() => (isDark.value ? t('common.theme.toLight') : t('comm
 <template>
   <button
     type="button"
-    class="theme-toggle"
+    class="icon-btn theme-toggle"
     role="switch"
     :aria-checked="isDark"
     :aria-label="label"
     :title="label"
     @click="themeStore.toggle()"
   >
-    {{ isDark ? '☀️' : '🌙' }}
+    <SunIcon v-if="isDark" class="icon" />
+    <MoonIcon v-else class="icon" />
   </button>
 </template>
-
-<style scoped>
-.theme-toggle {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 999px;
-  width: 34px;
-  height: 34px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-}
-.theme-toggle:hover {
-  background: var(--surface-2);
-}
-</style>

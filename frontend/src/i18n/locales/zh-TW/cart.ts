@@ -15,7 +15,7 @@ export default {
   shippingHint: '依出貨方式而定',
   total: '總計',
   checkout: '確認下單',
-  tipsTitle: '💡 小提醒',
+  tipsTitle: '小提醒',
   tip1: '每本書的出貨、付款方式可與賣家約定內容分開填寫。',
   tip2: '下單後尚須待賣家確認，確認後再進行付款與取貨。',
   tip3: '實際運費以您選擇的出貨方式與賣家說明為準。',

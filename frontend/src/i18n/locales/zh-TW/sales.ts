@@ -1,7 +1,7 @@
 export default {
   title: '我的賣場',
   subtitle: '管理你的二手書上架',
-  listBook: '+ 上架書籍',
+  listBook: '上架書籍',
   stats: {
     listed: '上架書籍',
     sold: '已售出',

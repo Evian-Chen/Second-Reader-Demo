@@ -8,19 +8,16 @@ const onChange = (e: Event) => setLocale((e.target as HTMLSelectElement).value a
 </script>
 
 <template>
-  <select class="lang" :value="locale" :aria-label="t('common.language.label')" @change="onChange">
+  <select class="input lang" :value="locale" :aria-label="t('common.language.label')" @change="onChange">
     <option v-for="l in SUPPORTED_LOCALES" :key="l" :value="l">{{ t(`common.language.${l}`) }}</option>
   </select>
 </template>
 
 <style scoped>
 .lang {
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  padding: 0.3rem 0.6rem;
-  font: inherit;
-  font-size: 0.85rem;
+  width: auto;
+  min-height: var(--control-sm);
+  padding-block: var(--space-1);
   cursor: pointer;
 }
 </style>

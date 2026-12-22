@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import BookCard from '@/components/BookCard.vue'
+import { ArrowLeftIcon, HeartIcon, LinkIcon, QueueListIcon } from '@heroicons/vue/24/outline'
+import { HeartIcon as HeartSolidIcon } from '@heroicons/vue/24/solid'
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { CartDto, UserBookListingDetailDto, UserBookSummaryDto, WaitlistDto } from '@/api/types/secondReader'
@@ -283,11 +286,11 @@ watch(userBookId, () => {
 </script>
 
 <template>
-  <section class="page">
-    <button type="button" class="back" @click="router.back()">{{ t('books.detail.back') }}</button>
+  <section class="page page-wide">
+    <button type="button" class="btn btn-text back" @click="router.back()"><ArrowLeftIcon class="icon-sm" />{{ t('common.actions.back') }}</button>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading" class="muted">{{ t('common.state.loading') }}</p>
+    <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
 
     <template v-else-if="detail">
       <div class="grid">
@@ -299,53 +302,53 @@ watch(userBookId, () => {
 
         <div class="content">
           <div class="title-row">
-            <h1 class="title">{{ detail.book.title }}</h1>
+            <h1>{{ detail.book.title }}</h1>
             <button
               type="button"
-              class="save-btn"
+              class="icon-btn"
               :disabled="!canAct"
               :aria-pressed="isSaved"
               :title="!canAct ? t('books.detail.saveLoginRequired') : isSaved ? t('books.detail.unsave') : t('books.detail.save')"
               @click="onToggleSave"
             >
-              <span v-if="isSaved" class="heart on">♥</span>
-              <span v-else class="heart">♡</span>
+              <HeartSolidIcon v-if="isSaved" class="icon saved" />
+              <HeartIcon v-else class="icon" />
             </button>
           </div>
-          <p class="author">{{ detail.book.author }}</p>
+          <p class="muted">{{ detail.book.author }}</p>
           <div class="tags">
-            <span class="tag cond">{{ conditionLabel(detail.bookCondition) }}</span>
-            <span class="tag cat">{{ detail.book.bookCategory }}</span>
+            <span class="chip chip-warn">{{ conditionLabel(detail.bookCondition) }}</span>
+            <span class="chip">{{ detail.book.bookCategory }}</span>
           </div>
-          <p class="price">{{ formatPrice(detail.price) }}</p>
+          <p class="price big">{{ formatPrice(detail.price) }}</p>
 
-          <div class="seller-card">
-            <div class="seller-meta">
+          <div class="card page-head">
+            <div class="row">
               <div class="avatar" aria-hidden="true">{{ detail.sellerAccountId.slice(0, 1) }}</div>
               <div>
                 <p class="seller-name">@{{ detail.sellerAccountId }}</p>
-                <p class="listed">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
+                <p class="faint">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
               </div>
             </div>
-            <button type="button" class="btn outline sm" @click="goStore">{{ t('books.detail.viewStore') }}</button>
+            <button type="button" class="btn btn-sm" @click="goStore">{{ t('books.detail.viewStore') }}</button>
           </div>
 
-          <h2 class="h2">{{ t('books.detail.descriptionTitle') }}</h2>
-          <p class="desc">{{ detail.book.description || t('books.detail.noDescription') }}</p>
+          <h2>{{ t('books.detail.descriptionTitle') }}</h2>
+          <p class="pre">{{ detail.book.description || t('books.detail.noDescription') }}</p>
 
-          <p class="queue-line">
-            <span class="q-icon" aria-hidden="true">≡</span>
+          <p class="row muted">
+            <QueueListIcon class="icon-sm" />
             <i18n-t keypath="books.detail.queueCount" tag="span">
               <template #n><strong>{{ waitingCount }}</strong></template>
             </i18n-t>
-            <span v-if="inMyCart" class="inline-note">{{ t('books.detail.inMyCart') }}</span>
-            <span v-else-if="imInQueue" class="inline-note">{{ t('books.detail.inQueue') }}</span>
+            <span v-if="inMyCart">{{ t('books.detail.inMyCart') }}</span>
+            <span v-else-if="imInQueue">{{ t('books.detail.inQueue') }}</span>
           </p>
 
-          <div class="cta-row">
+          <div class="row">
             <button
               type="button"
-              class="btn primary wide"
+              class="btn btn-primary cta"
               :disabled="!canAddToCart || actionBusy"
               :title="
                 isOwner
@@ -362,17 +365,17 @@ watch(userBookId, () => {
             </button>
             <button
               type="button"
-              class="btn primary wide"
+              class="btn btn-primary cta"
               :disabled="!canUseQueue || actionBusy"
               :title="!canAct ? t('books.detail.loginRequired') : inMyCart ? t('books.detail.alreadyInCart') : !canUseQueue ? t('books.detail.noReservation') : ''"
               @click="onToggleQueue"
             >
               {{ queueButtonLabel }}
             </button>
-            <button type="button" class="btn ghost share" :disabled="actionBusy" @click="sharePage">⎘</button>
+            <button type="button" class="btn" :disabled="actionBusy" :aria-label="t('books.detail.linkCopied')" @click="sharePage"><LinkIcon class="icon-sm" /></button>
           </div>
 
-          <div class="info-banner" role="status">
+          <div class="banner banner-warn" role="status">
             <i18n-t keypath="books.detail.queueRule" tag="span">
               <template #title
                 ><strong>{{ t('books.detail.queueRuleTitle') }}</strong></template
@@ -382,19 +385,15 @@ watch(userBookId, () => {
         </div>
       </div>
 
-      <h2 class="h2 section-rec">{{ t('books.detail.related') }}</h2>
-      <ul class="rec-grid">
-        <li v-for="(b, idx) in relatedBooks" :key="b.userBookId" class="rec-card">
-          <RouterLink :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }" class="rec-link">
-            <div
-              class="rec-cover"
-              :style="{ background: `hsl(${(idx * 53) % 360} 50% 90%)` }"
-            >
-              <span class="t">{{ b.title.slice(0, 10) }}</span>
-            </div>
-            <p class="rec-title">{{ b.title }}</p>
-            <p class="rec-price">{{ formatPrice(b.price) }}</p>
-          </RouterLink>
+      <h2>{{ t('books.detail.related') }}</h2>
+      <ul class="book-grid">
+        <li v-for="(b, idx) in relatedBooks" :key="b.userBookId">
+          <BookCard
+            :title="b.title"
+            :price="formatPrice(b.price)"
+            :hue="(idx * 53) % 360"
+            :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }"
+          />
         </li>
       </ul>
     </template>
@@ -402,297 +401,61 @@ watch(userBookId, () => {
 </template>
 
 <style scoped>
-.page {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 1rem 1.1rem 2.5rem;
-}
-.back {
-  border: none;
-  background: none;
-  color: var(--text-2);
-  font-size: 0.95rem;
-  cursor: pointer;
-  margin-bottom: 0.75rem;
-  padding: 0.25rem 0;
-}
-.back:hover {
-  color: var(--text);
-}
-.error {
-  color: var(--danger);
-}
-.muted {
-  color: var(--text-muted);
-}
 .grid {
   display: grid;
-  gap: 1.5rem;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-5);
   align-items: start;
 }
-@media (max-width: 800px) {
-  .grid {
-    grid-template-columns: 1fr;
-  }
-}
-.visual {
-  position: relative;
-}
 .cover {
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  aspect-ratio: 3/4;
-  background: var(--surface-2);
   display: grid;
   place-items: center;
-  padding: 1rem;
-}
-.cover-text {
-  font-weight: 800;
+  aspect-ratio: 3 / 4;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-weight: 700;
   text-align: center;
-  line-height: 1.3;
-  color: var(--text);
 }
 .content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
 }
 .title-row {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  align-items: flex-start;
+  gap: var(--space-2);
 }
-.title {
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin: 0;
-  line-height: 1.25;
-  color: var(--text);
-}
-.save-btn {
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 1.5rem;
-  line-height: 1;
-  padding: 0.1rem 0.25rem;
-}
-.save-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.heart {
-  color: var(--text-faint);
-}
-.heart.on {
+.saved {
   color: var(--danger);
-}
-.author {
-  color: var(--text-2);
-  margin: 0.35rem 0 0.75rem;
-  font-size: 1.05rem;
 }
 .tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.75rem;
+  gap: var(--space-2);
 }
-.tag {
-  display: inline-block;
-  font-size: 0.8rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-}
-.tag.cond {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-}
-.tag.cat {
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-.price {
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: var(--purple-text);
-  margin: 0.25rem 0 1rem;
-}
-.seller-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.75rem 0.9rem;
-  background: var(--surface-2);
-  margin-bottom: 1.25rem;
-}
-.seller-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-}
-.avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  color: var(--text-2);
+.price.big {
+  font-size: var(--fs-xl);
 }
 .seller-name {
-  margin: 0;
+  font-size: var(--fs-sm);
   font-weight: 600;
-  font-size: 0.95rem;
   word-break: break-all;
 }
-.listed {
-  margin: 0.15rem 0 0;
-  font-size: 0.8rem;
-  color: var(--text-muted);
+.cta {
+  flex: 1 1 120px;
 }
-.h2 {
-  font-size: 1rem;
-  font-weight: 700;
-  margin: 0 0 0.5rem;
-  color: var(--text);
-}
-.desc {
-  color: var(--text-2);
-  line-height: 1.6;
-  font-size: 0.95rem;
-  margin: 0 0 1rem;
-  white-space: pre-wrap;
-}
-.queue-line {
-  color: var(--text-2);
-  font-size: 0.9rem;
-  margin: 0 0 0.9rem;
-}
-.q-icon {
-  margin-right: 0.25rem;
-  opacity: 0.5;
-}
-.inline-note {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-.cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.9rem;
-}
-.btn {
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.btn.primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
-  padding: 0.6rem 1rem;
-  font-size: 0.95rem;
-}
-.btn.wide {
-  flex: 1 1 180px;
-  min-width: 0;
-}
-.btn.outline {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
-}
-.btn.sm {
-  font-size: 0.8rem;
-  padding: 0.35rem 0.7rem;
-  white-space: nowrap;
-}
-.btn.ghost {
-  background: var(--surface);
-  border-color: var(--border-strong);
-  color: var(--text);
-  padding: 0.5rem 0.65rem;
-  font-size: 1.1rem;
-  line-height: 1;
-}
-.info-banner {
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  border-radius: 8px;
-  padding: 0.65rem 0.8rem;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--text-2);
-}
-.section-rec {
-  margin: 1.75rem 0 0.75rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--text);
-}
-.rec-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 0.75rem;
-}
-.rec-card {
-  min-width: 0;
-}
-.rec-link {
-  text-decoration: none;
-  color: inherit;
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--surface);
-  transition: box-shadow 0.12s;
-}
-.rec-link:hover {
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
-}
-.rec-cover {
-  aspect-ratio: 3/4;
-  color: #1f2937;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  padding: 4px;
-}
-.rec-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  margin: 0.4rem 0.45rem 0.1rem;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.rec-price {
-  margin: 0 0.45rem 0.5rem;
-  font-size: 0.8rem;
-  color: var(--purple-text);
-  font-weight: 700;
+@media (max-width: 768px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .cover {
+    width: min(240px, 100%);
+    margin: 0 auto;
+  }
 }
 </style>

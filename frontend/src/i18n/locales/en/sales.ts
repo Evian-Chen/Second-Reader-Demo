@@ -1,7 +1,7 @@
 export default {
   title: 'My Store',
   subtitle: 'Manage your listed second-hand books',
-  listBook: '+ List a book',
+  listBook: 'List a book',
   stats: {
     listed: 'Listed books',
     sold: 'Sold',

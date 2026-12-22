@@ -22,12 +22,10 @@ export default {
     reset: '重設',
     guestHint: '訪客可瀏覽市集，點進書籍可加入購物車、排隊或收藏（需先登入）。',
     demoHint: 'DEMO 模式：點擊卡片進入書籍頁。',
-    viewDetail: '點擊檢視詳情 →',
     loadFailed: '取得書籍失敗，請檢查 API 或 token。',
     searchFailed: '搜尋失敗，請稍後再試。',
   },
   detail: {
-    back: '← 返回',
     invalid: '無效的書籍',
     notFound: '找不到此書籍',
     loadFailed: '無法載入書籍',

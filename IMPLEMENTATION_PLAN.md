@@ -360,6 +360,17 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 - 全站搜尋入口與三個 Tab 的結果頁（貼文 / 書籍 / 使用者，見 Phase 7B）。
 - 空狀態與錯誤狀態（目前列表回 404 的地方改為空狀態）。
 
+**待辦：「我的」頁面的貼文 / 粉絲 / 追蹤中數字**
+- [ ] `views/me/MeLayout.vue` 目前寫死 `posts: 2, followers: 4, following: 2`，改用真實資料。
+- [ ] 三個數字各自可點擊，點開顯示對應清單：
+  - 貼文 → 自己的貼文列表（現有「貼文」分頁）。
+  - 粉絲 → 粉絲名單。
+  - 追蹤中 → 追蹤中名單。
+  - 名單中每個人可點進其個人頁；清單需有載入中與空狀態。
+- [ ] 公開個人頁（`UserProfileView`）的同一組數字套用相同行為。
+
+> 備註：`GET /api/users/{accountId}/followers`、`/followings` 已存在，但只回 accountId、沒有顯示名稱，也沒有分頁；名單要顯示名稱或資料量變大時需調整。粉絲 / 追蹤中數字可用 `userProfile.followerCount / followingCount`；貼文總數目前沒有欄位，需後端提供。
+
 ---
 
 ## Phase 11：細節與優化（一次列出、一次修）

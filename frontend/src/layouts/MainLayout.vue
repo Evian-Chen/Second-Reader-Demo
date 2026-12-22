@@ -38,8 +38,11 @@ const profilePromptDismissed = ref(false)
   padding: 0 0 0 var(--rail-w);
 }
 .page-shell {
-  max-width: 1220px;
-  margin: 0 auto;
-  padding: 18px 20px 28px;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+}
+@media (max-width: 768px) {
+  .page-shell {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
 }
 </style>
