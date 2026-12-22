@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BookCard from '@/components/BookCard.vue'
+import { encodeRouteGuid } from '@/utils/routeObfuscation'
 import { BookOpenIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -106,6 +107,7 @@ onMounted(fetchData)
           :price="formatPrice(b.price)"
           :tag="b.bookCondition ? bookConditionLabel(b.bookCondition) : undefined"
           :hue="(idx * 47) % 360"
+          :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }"
         />
       </li>
     </ul>

@@ -28,4 +28,11 @@ export default {
     save: '儲存變更',
     saveFailed: '儲存失敗，請稍後再試。',
   },
+  list: {
+    followers: '粉絲',
+    following: '追蹤中',
+    emptyFollowers: '還沒有粉絲。',
+    emptyFollowing: '還沒有追蹤任何人。',
+    loadFailed: '無法載入名單。',
+  },
 }

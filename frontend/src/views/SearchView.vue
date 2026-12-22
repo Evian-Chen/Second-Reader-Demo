@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { BookOpenIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import PostCard from '@/components/PostCard.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
 import { useRoute, useRouter } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { BookSearchResultDto, ReadingPostDto, UserSearchResultDto } from '@/api/types/secondReader'
+import type { BookSearchResultDto, ReadingPostDto, SearchSummaryDto, UserSearchResultDto } from '@/api/types/secondReader'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 import { demoBooks, demoPublicProfiles, demoProfileFollowStats } from '@/data/demoMocks'
-import { formatTimeAgo } from '@/utils/timeFormat'
-import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 type TabKey = 'posts' | 'books' | 'users'
 const PAGE_SIZE = 20
@@ -189,13 +188,36 @@ onMounted(() => {
 onBeforeUnmount(() => { observer?.disconnect(); observer = null })
 
 const cur = computed(() => stateOf(tab.value) as TabState<unknown>)
-const counts = computed(() => ({
-  posts: posts.value.loadedFor ? posts.value.items.length : null,
-  books: books.value.loadedFor ? books.value.items.length : null,
-  users: users.value.loadedFor ? users.value.items.length : null,
-}))
+/** 三個分頁的總筆數；取不到就不顯示 */
+const summary = ref<SearchSummaryDto | null>(null)
+watch(
+  q,
+  async (value) => {
+    summary.value = null
+    if (!value) return
+    if (isDemoMode) {
+      summary.value = {
+        posts: demoResults('posts').length,
+        books: demoResults('books').length,
+        users: demoResults('users').length,
+      }
+      return
+    }
+    try {
+      const { data } = await secondReaderService.getSearchSummary(value)
+      if (value === q.value) summary.value = data
+    } catch {
+      // 總數只是輔助資訊，失敗不影響搜尋結果
+    }
+  },
+  { immediate: true }
+)
 
-const goPost = (id: string) => void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(id) } })
+const replacePost = (next: ReadingPostDto) => {
+  const i = posts.value.items.findIndex((p) => p.id === next.id)
+  if (i >= 0) posts.value.items[i] = next
+}
+
 const goUser = (accountId: string) => void router.push({ name: 'user-profile', params: { accountId } })
 const goBooks = (title: string) => void router.push({ path: '/books', query: { keyword: title } })
 </script>
@@ -228,7 +250,7 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
           :class="['tab', { active: tab === k }]"
           @click="setTab(k)"
         >
-          {{ t(`search.tabs.${k}`) }}<span v-if="counts[k] !== null" class="faint">{{ counts[k] }}{{ stateOf(k).hasMore ? '+' : '' }}</span>
+          {{ t(`search.tabs.${k}`) }}<span v-if="summary" class="faint">{{ summary[k] }}</span>
         </button>
       </div>
 
@@ -236,13 +258,7 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
       <p v-else-if="cur.loading" class="state">{{ t('search.searching') }}</p>
 
       <ul v-else-if="tab === 'posts'" class="list">
-        <li v-for="p in posts.items" :key="p.id" class="card card-link" @click="goPost(p.id)">
-          <p class="faint">@{{ p.accountId }} · {{ formatTimeAgo(p.updatedAt) }}</p>
-          <h2 class="name">{{ p.title }}</h2>
-          <p class="pre clamp-3">{{ p.content }}</p>
-          <p v-if="p.book" class="faint row"><BookOpenIcon class="icon-sm" />{{ p.book.title }}</p>
-          <p class="faint">{{ t('search.postStats', { likes: p.likes, comments: p.commentCount }) }}</p>
-        </li>
+        <PostCard v-for="p in posts.items" :key="p.id" :post="p" @update="replacePost" />
       </ul>
 
       <ul v-else-if="tab === 'books'" class="list">

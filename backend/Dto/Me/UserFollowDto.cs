@@ -11,6 +11,9 @@ namespace backend.Dto.Me
         public Guid FollowedId { get; set; }
         public string FollowerAccountId { get; set; }
         public string FollowedAccountId { get; set; }
+        /// <summary>沒有建立個人資料時為空字串</summary>
+        public string FollowerDisplayName { get; set; } = string.Empty;
+        public string FollowedDisplayName { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
     }
 }

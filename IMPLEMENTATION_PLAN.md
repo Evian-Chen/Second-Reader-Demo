@@ -197,7 +197,7 @@
 - [x] 留言：主留言列表分頁；留言數 / 回覆數改為資料庫端原子增減；刪除留言（軟刪除）時 `CommentCount` 與主留言 `ChildCommentCount` 會減少，重複刪除不會重複扣（條件式更新）；軟刪除留言內容仍不回傳。
 - [x] 順手修正：收藏貼文列表原本沒載入 `AppUser`，`ToReadingPostDto` 會 NRE → 補上 `Include`。
 - [ ] 留待：`savedByMe`、「關聯書目目前是否有上架」旗標（等 Phase 10 UI 需要再加）；Google Books 關鍵字搜尋（目前只支援以 ISBN 補建書目）。
-- [ ] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位、貼文「查看書籍」（歸在 UI 工作線，見 Phase 10）。目前前端只做了最小調整：`likePost(postId, delta)` 內部改成 PUT / DELETE、`ReadingPostDto` 型別補上選填欄位。
+- [x] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位、貼文「查看書籍」（歸在 UI 工作線，見 Phase 10）。目前前端只做了最小調整：`likePost(postId, delta)` 內部改成 PUT / DELETE、`ReadingPostDto` 型別補上選填欄位。
 
 > 實作補充：`LikePostDto` 已刪除；`GET /api/reading-posts` 預設只回 50 筆；`PostsView` 已做無限捲動（每頁 20 筆，IntersectionObserver，以 id 去重，按讚就地更新不重載；頁面上方的搜尋框仍只過濾已載入的貼文，改接後端搜尋 API 待 Phase 10）。同樣只通過編譯與既有 26 個單元測試，**未對真實資料庫執行**（`ON CONFLICT`、投影子查詢、ILike 需實跑確認）；資料層測試留到 Phase 9。
 
@@ -265,7 +265,7 @@
 - [x] 前端：`SearchView`（`/search?q=&tab=posts|books|users`，三個 Tab 各自分頁 / 無限捲動、切到才載入並快取、關鍵字變了才清除）、導覽列搜尋框（Enter 導向）、`BooksView` 讀 `?keyword=`（書籍結果點擊後依書名篩選上架列表）、Demo 模式本地過濾、`getUserByAccountId` 改回傳 `PublicUserDto`。
 - [x] 測試：`ContactGrantTests`（雙向排序一致）；其餘資料層測試留 Phase 9。
 - [ ] **Migration（待辦，等其他部分差不多再跑）**：新增 `ContactGrant` 資料表（含 check constraint `CK_ContactGrant_Ordered`）。**在 migration 套用到 Neon 之前，賣家「接受訂單」會因為資料表不存在而失敗**，請先套用再測接受流程。`backend/Migrations/` 仍被 `.gitignore` 且本機沒有檔案，產生 migration 前需先決定如何處理既有結構。建議把 Phase 8 的通知欄位變更一起併入同一個 migration。
-- [ ] 未做（留待 Phase 10）：`OrderItemDto` / 銷售明細附帶對方聯絡方式（目前雙方成立後，從對方個人頁即可看到 IG / Threads）；`/api/search/summary`（各 Tab 總數）；導覽列搜尋框的行動版版面；`pg_trgm` 索引（Phase 11 評估）；`UserProfileView` 的追蹤狀態仍用既有 followings 查詢，尚未改用 `isFollowing`。
+- [x] 已於 Phase 10 處理（除 `pg_trgm`）：`OrderItemDto` / 銷售明細附帶對方聯絡方式（目前雙方成立後，從對方個人頁即可看到 IG / Threads）；`/api/search/summary`（各 Tab 總數）；導覽列搜尋框的行動版版面；`pg_trgm` 索引（Phase 11 評估）；`UserProfileView` 的追蹤狀態仍用既有 followings 查詢，尚未改用 `isFollowing`。
 
 ---
 
@@ -345,9 +345,9 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 你想自行調整 UI，所以這條線拆成「**我先補服務層與資料流，UI 版型由你主導**」。
 
 **服務層缺口（`secondReaderService.ts` 補齊）**
-- [ ] 收藏貼文 / 取消收藏、貼文搜尋、編輯書籍、下架 / 刪除書籍、編輯 / 刪除貼文、刪除留言、清空購物車、取得書目搜尋、按讚 / 取消讚（新 API）、單筆通知已讀。
-- [ ] 統一回應型別（`types/secondReader.ts` 同步新欄位：`likedByMe`、貼文 `book`、通知 `type/params`、錯誤碼）。
-- [ ] Axios：401 處理、錯誤碼傳遞、移除 `console.log`。
+- [x] 收藏貼文 / 取消收藏、貼文搜尋、編輯書籍、下架 / 刪除書籍、編輯 / 刪除貼文、刪除留言、清空購物車、取得書目搜尋、按讚 / 取消讚（新 API）、單筆通知已讀。
+- [x] 統一回應型別（`types/secondReader.ts` 同步新欄位：`likedByMe`、貼文 `book`、通知 `type/params`、錯誤碼）。
+- [x] Axios：401 處理、錯誤碼傳遞、移除 `console.log`。
 
 **需要 UI 的項目（待你設計後再接）**
 - 發文 Modal：書籍搜尋欄位（Phase 7）。
@@ -361,15 +361,22 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 - 空狀態與錯誤狀態（目前列表回 404 的地方改為空狀態）。
 
 **待辦：「我的」頁面的貼文 / 粉絲 / 追蹤中數字**
-- [ ] `views/me/MeLayout.vue` 目前寫死 `posts: 2, followers: 4, following: 2`，改用真實資料。
-- [ ] 三個數字各自可點擊，點開顯示對應清單：
+- [x] `views/me/MeLayout.vue` 目前寫死 `posts: 2, followers: 4, following: 2`，改用真實資料。
+- [x] 三個數字各自可點擊，點開顯示對應清單：
   - 貼文 → 自己的貼文列表（現有「貼文」分頁）。
   - 粉絲 → 粉絲名單。
   - 追蹤中 → 追蹤中名單。
   - 名單中每個人可點進其個人頁；清單需有載入中與空狀態。
-- [ ] 公開個人頁（`UserProfileView`）的同一組數字套用相同行為。
+- [x] 公開個人頁（`UserProfileView`）的同一組數字套用相同行為。
 
 > 備註：`GET /api/users/{accountId}/followers`、`/followings` 已存在，但只回 accountId、沒有顯示名稱，也沒有分頁；名單要顯示名稱或資料量變大時需調整。粉絲 / 追蹤中數字可用 `userProfile.followerCount / followingCount`；貼文總數目前沒有欄位，需後端提供。
+
+> **Phase 10 完成**（UI 沿用 `assets/ui.css` 的規範，可再調整）。後端 `dotnet test` 268 個、vitest 74 個通過，新查詢在本機暫存 Postgres 上跑過；**畫面只在 Demo 模式截圖確認，還沒用真實後端 + 瀏覽器操作過。** 沒有 schema 變更。
+> - 貼文：共用 `PostCard`；按讚改單一切換鈕、收藏、關聯書籍（原本詳情頁是用示範資料猜的）；發文可搜尋書目或以 ISBN 新增；貼文頁搜尋框改導向 `/search`；評分顯示修正為 `/ 5`。
+> - 書籍：賣家可編輯 / 下架 / 刪除（書籍頁與「我的書籍」）。
+> - 購物車：清空、保留倒數、逾期提示。留言：分頁。訂單：成立後顯示對方聯絡方式。搜尋：各分頁總數（`/api/search/summary`）。
+> - 「我的」與公開個人頁：貼文 / 粉絲 / 追蹤中為真實數字且可點開名單；followers / followings API 加分頁與顯示名稱。
+> - 未做：Google Books 關鍵字搜尋、`pg_trgm` 索引。購物車「訂單備註」欄位仍不會送出（後端沒有欄位）。
 
 ---
 

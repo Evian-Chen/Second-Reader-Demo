@@ -24,6 +24,7 @@ import type {
   PublicUserDto,
   UserSearchResultDto,
   BookSearchResultDto,
+  SearchSummaryDto,
   UserFollowDto,
   WaitlistDto,
 } from '@/api/types/secondReader'
@@ -38,12 +39,12 @@ export const secondReaderService = {
     return api.get<PublicUserDto>(`/api/users/${encodeURIComponent(accountId)}`)
   },
 
-  getUserFollowers(accountId: string) {
-    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followers`)
+  getUserFollowers(accountId: string, pageNum = 1, pageSize = 20) {
+    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followers`, { params: { pageNum, pageSize } })
   },
 
-  getUserFollowings(accountId: string) {
-    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followings`)
+  getUserFollowings(accountId: string, pageNum = 1, pageSize = 20) {
+    return api.get<UserFollowDto[]>(`/api/users/${encodeURIComponent(accountId)}/followings`, { params: { pageNum, pageSize } })
   },
 
   followUser(accountId: string) {
@@ -106,6 +107,10 @@ export const secondReaderService = {
     return api.get<UserSearchResultDto[]>('/api/users/search', { params: { q, pageNum, pageSize } })
   },
 
+  getSearchSummary(q: string) {
+    return api.get<SearchSummaryDto>('/api/search/summary', { params: { q } })
+  },
+
   getPosts(pageNum = 1, pageSize = 20) {
     return api.get<ReadingPostDto[]>('/api/reading-posts', { params: { pageNum, pageSize } })
   },
@@ -115,8 +120,8 @@ export const secondReaderService = {
     return api.get<ReadingPostDto>(`/api/reading-posts/${postId}`)
   },
 
-  getPostsByAccountId(accountId: string) {
-    return api.get<ReadingPostDto[]>(`/api/reading-posts/${encodeURIComponent(accountId)}`)
+  getPostsByAccountId(accountId: string, pageNum = 1, pageSize = 20) {
+    return api.get<ReadingPostDto[]>(`/api/reading-posts/${encodeURIComponent(accountId)}`, { params: { pageNum, pageSize } })
   },
 
   /** 與某本書目關聯的貼文 */
@@ -272,8 +277,8 @@ export const secondReaderService = {
     return api.post<WaitlistDto>(`/api/waitlist/${userBookId}`, null, { params: { addToWaitlist } })
   },
 
-  getPostComments(postId: string) {
-    return api.get<CommentDto[]>(`/api/reading-posts/${postId}/comments`)
+  getPostComments(postId: string, pageNum = 1, pageSize = 20) {
+    return api.get<CommentDto[]>(`/api/reading-posts/${postId}/comments`, { params: { pageNum, pageSize } })
   },
 
   getChildComments(rootId: string) {

@@ -54,7 +54,10 @@ namespace backend.Repository
                 .Where(o => o.BuyerId == user.Id)
                 .OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id)
                 .ToListAsync();
-            return [.. orderList.Select(o => o.ToOrderDtoFromOrder())];
+            List<OrderDto> result = [.. orderList.Select(o => o.ToOrderDtoFromOrder())];
+            var sellerByItem = orderList.SelectMany(o => o.OrderItems).ToDictionary(i => i.Id, i => i.SellerId);
+            await _context.FillContactsAsync(user.Id, [.. result.SelectMany(o => o.OrderItems).Select(i => (i, sellerByItem[i.Id]))]);
+            return result;
         }
 
         public async Task<OrderDto?> GetOrderByIdAsync(AppUser user, Guid orderId)
@@ -62,15 +65,22 @@ namespace backend.Repository
             // 只有買家本人能看自己的訂單；不是自己的一律當作不存在，避免洩漏資源是否存在
             var order = await _context.Orders.AsNoTracking().Include(o => o.OrderItems)
                 .FirstOrDefaultAsync(o => o.Id == orderId && o.BuyerId == user.Id);
-            return order?.ToOrderDtoFromOrder();
+            if (order == null) return null;
+            var dto = order.ToOrderDtoFromOrder();
+            var sellerByItem = order.OrderItems.ToDictionary(i => i.Id, i => i.SellerId);
+            await _context.FillContactsAsync(user.Id, [.. dto.OrderItems.Select(i => (i, sellerByItem[i.Id]))]);
+            return dto;
         }
 
         public async Task<OrderItemDto?> GetOrderItemByIdAsync(AppUser user, Guid orderItemId)
         {
             // 訂單項目只有買家或賣家本人能看
-            var item = await _context.OrderItems.AsNoTracking()
+            var item = await _context.OrderItems.AsNoTracking().Include(oi => oi.Order)
                 .FirstOrDefaultAsync(oi => oi.Id == orderItemId && (oi.Order!.BuyerId == user.Id || oi.SellerId == user.Id));
-            return item?.ToOrderItemDtoFromOrderItem();
+            if (item == null) return null;
+            var dto = item.ToOrderItemDtoFromOrderItem();
+            await _context.FillContactsAsync(user.Id, [(dto, item.SellerId == user.Id ? item.Order!.BuyerId : item.SellerId)]);
+            return dto;
         }
     }
 }

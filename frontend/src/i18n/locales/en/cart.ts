@@ -28,4 +28,13 @@ export default {
   demoOrderSent: 'DEMO: Order submitted (no backend)',
   orderCreated: 'Order created',
   checkoutFailed: 'Checkout failed. Please try again later.',
+  clear: 'Clear cart',
+  clearConfirm: 'Clear the cart? Reserved books will be released to others.',
+  clearFailed: 'Could not clear the cart',
+  timeLeft: 'Reserved for {time}',
+  hoursMinutes: '{h}h {m}m',
+  minutes: '{m}m',
+  lessThanMinute: 'less than a minute',
+  expired: 'Reservation expired. Remove it and add it again.',
+  hasExpired: 'Remove expired items before checking out.',
 }

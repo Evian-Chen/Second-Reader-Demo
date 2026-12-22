@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BookCard from '@/components/BookCard.vue'
+import BookOwnerActions from '@/components/BookOwnerActions.vue'
 import { ArrowLeftIcon, HeartIcon, LinkIcon, QueueListIcon } from '@heroicons/vue/24/outline'
 import { HeartIcon as HeartSolidIcon } from '@heroicons/vue/24/solid'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -9,7 +10,7 @@ import { secondReaderService } from '@/services/secondReaderService'
 import type { CartDto, UserBookListingDetailDto, UserBookSummaryDto, WaitlistDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { isDemoMode } from '@/config/demoMode'
-import { buildDemoBookDetail, demoBooks, demoSavedBooks } from '@/data/demoMocks'
+import { buildDemoBookDetail, demoBooks, demoMyListedBooks, demoSavedBooks } from '@/data/demoMocks'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
 
@@ -157,7 +158,7 @@ async function load() {
   error.value = ''
   try {
     if (isDemoMode) {
-      const summary = demoBooks.find((b) => b.userBookId === id)
+      const summary = [...demoBooks, ...demoMyListedBooks].find((b) => b.userBookId === id)
       if (!summary) {
         error.value = t('books.detail.notFound')
         detail.value = null
@@ -345,7 +346,15 @@ watch(userBookId, () => {
             <span v-else-if="imInQueue">{{ t('books.detail.inQueue') }}</span>
           </p>
 
-          <div class="row">
+          <BookOwnerActions
+            v-if="isOwner"
+            :user-book-id="detail.userBookId"
+            :status="detail.userBookStatus"
+            :title="detail.book.title"
+            @changed="load"
+            @removed="router.replace('/me/books')"
+          />
+          <div v-if="!isOwner" class="row">
             <button
               type="button"
               class="btn btn-primary cta"
@@ -375,7 +384,7 @@ watch(userBookId, () => {
             <button type="button" class="btn" :disabled="actionBusy" :aria-label="t('books.detail.linkCopied')" @click="sharePage"><LinkIcon class="icon-sm" /></button>
           </div>
 
-          <div class="banner banner-warn" role="status">
+          <div v-if="!isOwner" class="banner banner-warn" role="status">
             <i18n-t keypath="books.detail.queueRule" tag="span">
               <template #title
                 ><strong>{{ t('books.detail.queueRuleTitle') }}</strong></template

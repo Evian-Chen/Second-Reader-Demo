@@ -59,4 +59,6 @@ export default {
     Poor: 'Acceptable',
     Bad: 'Poor',
   },
+  contact: 'Contact',
+  noContactInfo: 'No Instagram / Threads added yet',
 }

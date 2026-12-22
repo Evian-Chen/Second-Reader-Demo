@@ -1,51 +1,48 @@
 <script setup lang="ts">
 import { BookmarkIcon } from '@heroicons/vue/24/outline'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import PostCard from '@/components/PostCard.vue'
 import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { SavedPostDto } from '@/api/types/secondReader'
+import type { ReadingPostDto } from '@/api/types/secondReader'
+import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
-import { demoSavedPosts } from '@/data/demoMocks'
 
 const { t } = useI18n()
-const list = ref<SavedPostDto[]>([])
+const demoData = useDemoDataStore()
+const serverList = ref<ReadingPostDto[]>([])
 const loading = ref(false)
 const error = ref('')
 
-const load = async () => {
-  if (isDemoMode) {
-    list.value = [...demoSavedPosts]
-    return
-  }
+const list = computed(() => (isDemoMode ? demoData.posts.filter((p) => p.savedByMe) : serverList.value))
+
+/** 取消收藏就從清單拿掉 */
+const onUpdate = (next: ReadingPostDto) => {
+  serverList.value = serverList.value
+    .map((p) => (p.id === next.id ? next : p))
+    .filter((p) => p.savedByMe !== false)
+}
+
+onMounted(async () => {
+  if (isDemoMode) return
   loading.value = true
-  error.value = ''
   try {
     const { data } = await secondReaderService.getSavedPosts()
-    list.value = data
+    serverList.value = data.map((s) => s.post)
   } catch (err) {
-    list.value = []
     error.value = errorMessage(err, 'posts.me.savedLoadFailed')
   } finally {
     loading.value = false
   }
-}
-
-onMounted(() => {
-  void load()
 })
 </script>
 
 <template>
   <p v-if="error" class="error">{{ error }}</p>
-  <p v-else-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
+  <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
   <p v-else-if="!list.length" class="state"><BookmarkIcon class="icon" />{{ t('posts.me.savedEmpty') }}</p>
   <ul v-else class="list">
-    <li v-for="(item, i) in list" :key="`${item.post.id}-${i}`" class="card stack">
-      <p class="faint">@{{ item.post.accountId }}</p>
-      <h3>{{ item.post.title }}</h3>
-      <p class="pre clamp-3">{{ item.post.content }}</p>
-      <p class="muted">{{ t('posts.card.stats', { likes: item.post.likes, comments: item.post.commentCount }) }}</p>
-    </li>
+    <PostCard v-for="post in list" :key="post.id" :post="post" @update="onUpdate" />
   </ul>
 </template>

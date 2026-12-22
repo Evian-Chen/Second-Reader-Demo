@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, BookOpenIcon, ChatBubbleLeftIcon, HeartIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, BookOpenIcon, BookmarkIcon, ChatBubbleLeftIcon, HandThumbUpIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
+import { BookmarkIcon as BookmarkSolidIcon, HandThumbUpIcon as HandThumbUpSolidIcon } from '@heroicons/vue/24/solid'
+import { usePostActions } from '@/composables/usePostActions'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -7,11 +9,11 @@ import { useI18n } from 'vue-i18n'
 import { notify } from '@/utils/toast'
 import { errorMessage } from '@/i18n/errors'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { CommentDto, ReadingPostDto, UserBookSummaryDto, PublicUserDto } from '@/api/types/secondReader'
+import type { CommentDto, ReadingPostDto, PublicUserDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
-import { demoBooks, demoPublicProfiles } from '@/data/demoMocks'
+import { demoPublicProfiles } from '@/data/demoMocks'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
 
@@ -52,21 +54,10 @@ const displayName = computed(() => {
   return authorProfile.value?.userProfile?.displayName || post.value?.accountId || '—'
 })
 
-const embeddedBook = computed<UserBookSummaryDto | null>(() => {
-  if (!post.value) return null
-  const text = `${post.value.title} ${post.value.content}`.toLowerCase()
-  return (
-    demoBooks.find((b) => text.includes(b.title.toLowerCase()) || text.includes(b.author.toLowerCase())) ?? null
-  )
-})
-
-const goEmbeddedBook = () => {
-  const b = embeddedBook.value
-  if (!b) {
-    void router.push({ name: 'books' })
-    return
-  }
-  void router.push({ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } })
+/** 有人在賣才能前往；前往市集以書名篩選 */
+const goLinkedBook = () => {
+  const title = post.value?.book?.title
+  if (title) void router.push({ name: 'books', query: { keyword: title } })
 }
 
 function makeComment(
@@ -96,6 +87,9 @@ const load = async () => {
   }
   loading.value = true
   error.value = ''
+  commentPages.value = 1
+  hasMoreComments.value = false
+  expandedRepliesForRoot.value = null
   try {
     if (isDemoMode) {
       const p = demoPosts.value.find((x) => x.id === id) ?? null
@@ -130,29 +124,48 @@ const load = async () => {
 }
 
 async function refreshFollowState() {
-  if (isDemoMode || !authStore.userProfile || !post.value) {
-    isFollowing.value = isDemoMode
+  if (isDemoMode) {
+    isFollowing.value = true
     return
   }
-  if (post.value.accountId === authStore.userProfile.accountId) {
-    isFollowing.value = false
-    return
-  }
-  try {
-    const { data } = await secondReaderService.getUserFollowings(authStore.userProfile.accountId)
-    isFollowing.value = data.some((f) => f.followedAccountId === post.value!.accountId)
-  } catch {
-    isFollowing.value = false
-  }
+  isFollowing.value = !!authorProfile.value?.isFollowing
 }
 
+const COMMENT_PAGE_SIZE = 20
+const commentPages = ref(1)
+const hasMoreComments = ref(false)
+const loadingComments = ref(false)
+
+const fetchCommentPage = async (id: string, page: number) =>
+  (await secondReaderService.getPostComments(id, page, COMMENT_PAGE_SIZE)).data
+
+/** 重新載入目前已展開的所有頁 */
 const loadRootComments = async (id: string) => {
   if (isDemoMode) {
     rootComments.value = demoPostRoots.value[id] ? [...demoPostRoots.value[id]!] : []
     return
   }
-  const { data } = await secondReaderService.getPostComments(id)
-  rootComments.value = data
+  const pages = await Promise.all(
+    Array.from({ length: commentPages.value }, (_, i) => fetchCommentPage(id, i + 1))
+  )
+  rootComments.value = pages.flat()
+  hasMoreComments.value = pages[pages.length - 1]!.length === COMMENT_PAGE_SIZE
+}
+
+const loadMoreComments = async () => {
+  if (!post.value || loadingComments.value) return
+  loadingComments.value = true
+  try {
+    const data = await fetchCommentPage(post.value.id, commentPages.value + 1)
+    const seen = new Set(rootComments.value.map((c) => c.id))
+    rootComments.value = [...rootComments.value, ...data.filter((c) => !seen.has(c.id))]
+    commentPages.value += 1
+    hasMoreComments.value = data.length === COMMENT_PAGE_SIZE
+  } catch (err) {
+    notify.error(errorMessage(err, 'posts.detail.loadFailed'))
+  } finally {
+    loadingComments.value = false
+  }
 }
 
 const loadChildComments = async (rootId: string) => {
@@ -174,19 +187,11 @@ const expandReplies = async (root: CommentDto) => {
   }
 }
 
-const like = async (delta: 1 | -1) => {
+const { toggleLike, toggleSave } = usePostActions()
+const applyPostAction = async (action: typeof toggleLike) => {
   if (!post.value) return
-  if (isDemoMode) {
-    demoData.bumpPostLike(post.value.id, delta)
-    post.value = demoPosts.value.find((x) => x.id === post.value!.id) ?? post.value
-    return
-  }
-  try {
-    const { data } = await secondReaderService.likePost(post.value.id, delta)
-    post.value = data
-  } catch (err) {
-    notify.error(errorMessage(err, 'posts.actionFailed'))
-  }
+  const next = await action(post.value)
+  if (next) post.value = next
 }
 
 const submitRootComment = async () => {
@@ -217,11 +222,13 @@ const submitRootComment = async () => {
     return
   }
   try {
-    await secondReaderService.createComment({ content: newComment.value.trim(), postId: post.value.id })
+    const { data: created } = await secondReaderService.createComment({ content: newComment.value.trim(), postId: post.value.id })
     newComment.value = ''
     const { data: p } = await secondReaderService.getPostById(post.value.id)
     post.value = p
     await loadRootComments(post.value.id)
+    // 留言由舊到新分頁：還有下一頁時，剛送出的留言先接在最後，讓自己看得到
+    if (!rootComments.value.some((c) => c.id === created.id)) rootComments.value.push(created)
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.commentFailed'))
   }
@@ -463,20 +470,34 @@ onMounted(() => {
         <h1>{{ post.title }}</h1>
         <p class="pre">{{ post.content }}</p>
 
-        <div class="embed" role="link" @click="goEmbeddedBook">
+        <div v-if="post.book" class="embed">
           <BookOpenIcon class="icon" />
           <div class="grow">
-            <p class="e-t">{{ embeddedBook?.title ?? t('posts.detail.noBook') }}</p>
-            <p class="faint">{{ embeddedBook?.author ?? t('posts.detail.browseBooks') }}</p>
+            <p class="e-t">{{ post.book.title }}</p>
+            <p class="faint">{{ post.book.author }}</p>
           </div>
-          <span class="btn btn-sm">{{ t('posts.detail.viewBook') }}</span>
+          <button v-if="post.book.listedCount" type="button" class="btn btn-sm" @click="goLinkedBook">
+            {{ t('posts.detail.viewBook') }}
+          </button>
+          <span v-else class="faint">{{ t('posts.detail.nobodySelling') }}</span>
         </div>
-
-        <div class="row muted" @click.stop>
-          <button type="button" class="btn btn-sm" :disabled="!canAct" :aria-label="t('posts.detail.like')" @click="like(1)">
-            <HeartIcon class="icon-sm" />{{ post.likes }}
+        <div class="row muted">
+          <button
+            type="button"
+            class="btn btn-sm"
+            :aria-pressed="!!post.likedByMe"
+            :aria-label="post.likedByMe ? t('posts.card.unlikeTitle') : t('posts.card.likeTitle')"
+            @click="applyPostAction(toggleLike)"
+          >
+            <HandThumbUpSolidIcon v-if="post.likedByMe" class="icon-sm on" />
+            <HandThumbUpIcon v-else class="icon-sm" />{{ post.likes }}
           </button>
           <span class="chip"><ChatBubbleLeftIcon class="icon-sm" />{{ post.commentCount }}</span>
+          <span class="grow"></span>
+          <button type="button" class="btn btn-sm" :aria-pressed="!!post.savedByMe" @click="applyPostAction(toggleSave)">
+            <BookmarkSolidIcon v-if="post.savedByMe" class="icon-sm on" />
+            <BookmarkIcon v-else class="icon-sm" />{{ post.savedByMe ? t('posts.card.unsave') : t('posts.card.save') }}
+          </button>
         </div>
       </article>
 
@@ -567,12 +588,18 @@ onMounted(() => {
           </li>
         </ul>
         <p v-else class="state"><ChatBubbleLeftIcon class="icon" />{{ t('posts.detail.noComments') }}</p>
+        <button v-if="hasMoreComments" type="button" class="btn btn-sm" :disabled="loadingComments" @click="loadMoreComments">
+          {{ t('posts.detail.loadMoreComments') }}
+        </button>
       </section>
     </template>
   </div>
 </template>
 
 <style scoped>
+.on {
+  color: var(--accent);
+}
 .embed {
   display: flex;
   align-items: center;
@@ -581,7 +608,6 @@ onMounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
-  cursor: pointer;
 }
 .e-t,
 .dn {

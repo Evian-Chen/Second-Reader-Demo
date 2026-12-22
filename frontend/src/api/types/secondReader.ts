@@ -21,6 +21,9 @@ export interface PublicUserDto {
   threadsAccount?: string | null
   userProfile?: UserProfileDto | null
   isFollowing?: boolean
+  postCount: number
+  followerCount: number
+  followingCount: number
 }
 
 export interface UserSearchResultDto {
@@ -46,6 +49,8 @@ export interface UserFollowDto {
   followedId: string
   followerAccountId: string
   followedAccountId: string
+  followerDisplayName: string
+  followedDisplayName: string
   createdAt: string
 }
 
@@ -75,8 +80,9 @@ export interface ReadingPostDto {
   accountId: string
   /** 目前登入者是否已按讚（後端計算；示範模式沒有） */
   likedByMe?: boolean
+  savedByMe?: boolean
   bookId?: string | null
-  book?: { id: string; title: string; author: string; isbn: string } | null
+  book?: { id: string; title: string; author: string; isbn: string; listedCount?: number } | null
 }
 
 /** 與後端 SavedPostDto 對應 */
@@ -117,6 +123,8 @@ export interface CartItemListingDto {
   sellerDeliveryMethods?: DeliveryMethod[]
   buyerPayMethod?: PayMethod
   buyerDeliveryMethod?: DeliveryMethod
+  /** 保留期限（ISO, UTC） */
+  expiresAt?: string
   sellerAccountId: string
   userBookStatus: string
   book: UserBookSummaryDto
@@ -136,6 +144,12 @@ export interface CartDto {
   createdAt: string
   accountId: string
   cartItems: CartItemListingDto[]
+}
+
+export interface SearchSummaryDto {
+  posts: number
+  books: number
+  users: number
 }
 
 export interface CreateReadingPostPayload {
@@ -164,7 +178,7 @@ export interface UpdateUserBookPayload {
   sellerPayMethods: ('Cash' | 'BankTransfer' | 'Other')[]
   sellerDeliveryMethods: ('FaceToFace' | 'Mail' | 'ConvenienceStore' | 'Other')[]
   price: number
-  userBookStatus: 'Listed' | 'Drafted'
+  userBookStatus: 'Listed' | 'Drafted' | 'Delisted'
   createdAt?: string
 }
 
@@ -229,6 +243,8 @@ export interface OrderItemDto {
   bookTitle: string
   bookIsbn: string
   bookAuthor: string
+  /** 交易對方的聯絡方式；雙方成立過買賣才有 */
+  contact?: { accountId: string; instagramAccount: string; threadsAccount: string } | null
 }
 
 export interface OrderDto {

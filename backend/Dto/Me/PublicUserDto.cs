@@ -12,6 +12,9 @@ namespace backend.Dto.Me
         public UserProfileDto? UserProfile { get; set; }
         /// <summary>登入者是否已追蹤此人（未登入為 false）</summary>
         public bool IsFollowing { get; set; }
+        public int PostCount { get; set; }
+        public int FollowerCount { get; set; }
+        public int FollowingCount { get; set; }
     }
 
     /// <summary>使用者搜尋結果（不含任何聯絡資訊）</summary>

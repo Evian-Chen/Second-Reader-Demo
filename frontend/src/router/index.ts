@@ -100,6 +100,18 @@ const router = createRouter({
               name: 'me-saved-books',
               component: () => import('@/views/me/MeSavedBooksTab.vue'),
             },
+            {
+              path: 'followers',
+              name: 'me-followers',
+              component: () => import('@/views/me/MeFollowTab.vue'),
+              props: { kind: 'followers' },
+            },
+            {
+              path: 'following',
+              name: 'me-following',
+              component: () => import('@/views/me/MeFollowTab.vue'),
+              props: { kind: 'following' },
+            },
           ],
         },
         {

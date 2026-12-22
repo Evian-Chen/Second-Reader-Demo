@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArchiveBoxIcon, BookOpenIcon, ClockIcon, InboxIcon } from '@heroicons/vue/24/outline'
 import { onMounted, ref } from 'vue'
+import OrderContact from '@/components/OrderContact.vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
@@ -164,6 +165,7 @@ onMounted(fetchAll)
           <p class="muted">
             {{ t('orders.dateAndPrice', { date: formatDate(line.createdAt), price: formatPrice(line.orderItem.price) }) }}
           </p>
+          <OrderContact v-if="line.orderItem.contact" :contact="line.orderItem.contact" />
         </div>
         <div class="right">
           <p class="status">{{ orderItemStatusLabel(line.orderItem.orderItemStatus) }}</p>
@@ -200,6 +202,7 @@ onMounted(fetchAll)
           <p class="muted">
             {{ t('orders.buyerChoice', { pay: payMethodLabel(String(item.buyerPayMethod)), delivery: deliveryMethodLabel(String(item.buyerDeliveryMethod)) }) }}
           </p>
+          <OrderContact v-if="item.contact" :contact="item.contact" />
         </div>
         <div class="right">
           <button
@@ -219,7 +222,7 @@ onMounted(fetchAll)
             {{ t('orders.reject') }}
           </button>
           <button
-            v-if="item.orderItemStatus === 'Accepted' || item.orderItemStatus === 'SellerSent'"
+            v-if="item.orderItemStatus === 'Accepted'"
             type="button"
             class="btn btn-primary btn-sm"
             @click="updateSale(item.id, 'complete')"

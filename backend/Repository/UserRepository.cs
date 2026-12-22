@@ -22,34 +22,41 @@ namespace backend.Repository
             _context = context;
         }
 
-        public async Task<List<UserFollowDto>> GetAllFollowersAsync(string accountId)
+        public async Task<List<UserFollowDto>> GetAllFollowersAsync(string accountId, int pageNum = 1, int pageSize = 50)
         {
             var id = await GetUserIdAsync(accountId);
-            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowedId == id));
+            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowedId == id), pageNum, pageSize);
         }
 
-        public async Task<List<UserFollowDto>> GetAllFollowingsAsync(string accountId)
+        public async Task<List<UserFollowDto>> GetAllFollowingsAsync(string accountId, int pageNum = 1, int pageSize = 50)
         {
             var id = await GetUserIdAsync(accountId);
-            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowerId == id));
+            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowerId == id), pageNum, pageSize);
         }
 
         private async Task<Guid> GetUserIdAsync(string accountId) =>
             await _context.AppUsers.Where(u => u.AccountId == accountId).Select(u => (Guid?)u.Id).FirstOrDefaultAsync()
             ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
 
-        private static Task<List<UserFollowDto>> ProjectFollows(IQueryable<UserFollow> query) =>
-            query.AsNoTracking()
+        private static Task<List<UserFollowDto>> ProjectFollows(IQueryable<UserFollow> query, int pageNum, int pageSize)
+        {
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            return query.AsNoTracking()
                 .OrderByDescending(f => f.CreatedAt).ThenBy(f => f.FollowerId).ThenBy(f => f.FollowedId)
+                .Skip((pageNum - 1) * pageSize).Take(pageSize)
                 .Select(f => new UserFollowDto
                 {
                     FollowerId = f.FollowerId,
                     FollowedId = f.FollowedId,
                     FollowerAccountId = f.Follower!.AccountId,
                     FollowedAccountId = f.Followed!.AccountId,
-                    CreatedAt = f.CreatedAt
+                    CreatedAt = f.CreatedAt,
+                    FollowerDisplayName = f.Follower!.UserProfile != null ? f.Follower.UserProfile.DisplayName : string.Empty,
+                    FollowedDisplayName = f.Followed!.UserProfile != null ? f.Followed.UserProfile.DisplayName : string.Empty,
                 })
                 .ToListAsync();
+        }
 
         public async Task<PublicUserDto> GetPublicUserAsync(string accountId, AppUser? viewer)
         {
@@ -70,7 +77,12 @@ namespace backend.Repository
                     isFollowing = await _context.UserFollows.AnyAsync(f => f.FollowerId == viewer.Id && f.FollowedId == user.Id);
                 }
             }
-            return user.ToPublicUserDto(showContact, isFollowing);
+            var dto = user.ToPublicUserDto(showContact, isFollowing);
+            // 數字直接從資料表算，沒有建立個人資料的使用者也正確
+            dto.PostCount = await _context.ReadingPosts.CountAsync(p => p.AuthorId == user.Id);
+            dto.FollowerCount = await _context.UserFollows.CountAsync(f => f.FollowedId == user.Id);
+            dto.FollowingCount = await _context.UserFollows.CountAsync(f => f.FollowerId == user.Id);
+            return dto;
         }
 
         public async Task<List<UserSearchResultDto>> SearchUsersAsync(string q, int pageNum, int pageSize, AppUser? viewer)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, ShoppingCartIcon, TrashIcon } from '@heroicons/vue/24/outline'
-import { onMounted, ref, watch } from 'vue'
+import { ArrowLeftIcon, ClockIcon, ShoppingCartIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
@@ -46,6 +46,40 @@ function initSelections(items: CartItemListingDto[]) {
     next[it.userBookId] = { payment: pay, delivery: del }
   }
   itemSelections.value = next
+}
+
+/** 倒數用的目前時間，每 30 秒更新 */
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 30_000)
+onBeforeUnmount(() => clearInterval(clock))
+
+const isExpired = (item: CartItemListingDto) => !!item.expiresAt && Date.parse(item.expiresAt) <= now.value
+const hasExpired = computed(() => !!cart.value?.cartItems.some(isExpired))
+
+function timeLeft(item: CartItemListingDto) {
+  const minutes = Math.floor((Date.parse(item.expiresAt!) - now.value) / 60_000)
+  if (minutes < 1) return t('cart.lessThanMinute')
+  if (minutes < 60) return t('cart.minutes', { m: minutes })
+  return t('cart.hoursMinutes', { h: Math.floor(minutes / 60), m: minutes % 60 })
+}
+
+const clearing = ref(false)
+const clearCart = async () => {
+  if (!window.confirm(t('cart.clearConfirm'))) return
+  if (isDemoMode) {
+    cart.value = { ...cart.value!, cartItems: [] }
+    itemSelections.value = {}
+    return
+  }
+  clearing.value = true
+  try {
+    await secondReaderService.clearCart()
+    await fetchCart()
+  } catch (err) {
+    notify.error(errorMessage(err, 'cart.clearFailed'))
+  } finally {
+    clearing.value = false
+  }
 }
 
 const fetchCart = async () => {
@@ -216,6 +250,10 @@ watch(
                   </select>
                 </label>
               </div>
+              <p v-if="isExpired(item)" class="error" role="status">{{ t('cart.expired') }}</p>
+              <p v-else-if="item.expiresAt" class="faint row">
+                <ClockIcon class="icon-sm" />{{ t('cart.timeLeft', { time: timeLeft(item) }) }}
+              </p>
               <p class="price">{{ formatPrice(item.price) }}</p>
             </div>
           </li>
@@ -244,10 +282,14 @@ watch(
         <button
           class="btn btn-primary btn-block"
           type="button"
-          :disabled="!!submitting"
+          :disabled="submitting || hasExpired"
           @click="validateAndCheckout"
         >
           {{ t('cart.checkout') }}
+        </button>
+        <p v-if="hasExpired" class="error">{{ t('cart.hasExpired') }}</p>
+        <button type="button" class="btn btn-danger btn-block" :disabled="clearing || submitting" @click="clearCart">
+          {{ t('cart.clear') }}
         </button>
         <h3 class="tips-title">{{ t('cart.tipsTitle') }}</h3>
         <ul class="tips faint">

@@ -36,14 +36,14 @@ namespace backend.Repository
 
         public async Task<List<SavedPostDto>> GetAllSavedPostsAsync(AppUser user)
         {
-            var posts = await _context.SavedPosts.AsNoTracking()
-                .Include(s => s.User)
-                .Include(s => s.ReadingPost).ThenInclude(p => p!.AppUser)
-                .Include(s => s.ReadingPost).ThenInclude(p => p!.Book)
+            var posts = await _context.SavedPosts
                 .Where(s => s.UserId == user.Id)
                 .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.PostId)
+                .Select(s => s.ReadingPost!)
+                .ToDtoQuery(_context, user.Id)
+                .AsNoTracking()
                 .ToListAsync();
-            return posts.Select(p => p.ToSavedPostDto()).ToList();
+            return [.. posts.Select(p => new SavedPostDto { Post = p, UserAccountId = user.AccountId })];
         }
 
         public async Task SavedBookById(AppUser user, Guid bookId)

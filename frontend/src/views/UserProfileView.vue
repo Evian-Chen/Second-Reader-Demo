@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import BookCard from '@/components/BookCard.vue'
-import { ArrowLeftIcon, BookOpenIcon, ChatBubbleLeftIcon, HeartIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
+import FollowList from '@/components/FollowList.vue'
+import PostCard from '@/components/PostCard.vue'
+import { useInfiniteList } from '@/composables/useInfiniteList'
+import { ArrowLeftIcon, BookOpenIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
 import { formatPrice } from '@/i18n/format'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,7 +17,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 import { demoPublicProfiles, demoProfileFollowStats, demoBooks, demoMyListedBooks } from '@/data/demoMocks'
-import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 const { t } = useI18n()
@@ -27,13 +29,33 @@ const { posts: demoPosts } = storeToRefs(demoData)
 const accountId = computed(() => String(route.params.accountId ?? ''))
 
 const user = ref<PublicUserDto | null>(null)
-const posts = ref<ReadingPostDto[]>([])
+const {
+  items: posts,
+  loading: postsLoading,
+  loadingMore: postsLoadingMore,
+  failedMore: postsFailedMore,
+  sentinel: postsSentinel,
+  reset: resetPosts,
+  retry: retryPosts,
+} = useInfiniteList<ReadingPostDto>(async (page, pageSize) => {
+  if (isDemoMode) {
+    return page === 1 ? demoPosts.value.filter((p) => p.accountId === accountId.value) : []
+  }
+  return (await secondReaderService.getPostsByAccountId(accountId.value, page, pageSize)).data
+})
 const books = ref<UserBookSummaryDto[]>([])
 const followerCount = ref(0)
 const followingCount = ref(0)
+const postCount = ref(0)
+const followVersion = ref(0)
 const loading = ref(true)
 const error = ref('')
-const tab = ref<'posts' | 'books'>('posts')
+type Tab = 'posts' | 'books' | 'followers' | 'following'
+const tab = computed<Tab>(() => {
+  const v = String(route.query.tab ?? '')
+  return v === 'books' || v === 'followers' || v === 'following' ? v : 'posts'
+})
+const setTab = (next: Tab) => void router.replace({ query: { ...route.query, tab: next } })
 const isFollowing = ref(false)
 const followBusy = ref(false)
 
@@ -75,8 +97,12 @@ const load = async () => {
           displayName: demoPublicProfiles[id]?.displayName ?? id,
           bio: demoPublicProfiles[id]?.bio ?? '',
         },
+        postCount: 0,
+        followerCount: 0,
+        followingCount: 0,
       }
-      posts.value = demoPosts.value.filter((p) => p.accountId === id)
+      void resetPosts()
+      postCount.value = demoPosts.value.filter((p) => p.accountId === id).length
       books.value = demoBooks.filter((b) => b.sellerAccountId === id)
       if (books.value.length === 0 && id === 'bookworm_ming') {
         books.value = [...demoMyListedBooks]
@@ -86,37 +112,22 @@ const load = async () => {
       followingCount.value = st?.following ?? 0
       isFollowing.value = true
     } else {
-      const [uRes, pRes, bRes, fol, fing] = await Promise.all([
+      void resetPosts()
+      const [uRes, bRes] = await Promise.all([
         secondReaderService.getUserByAccountId(id),
-        secondReaderService.getPostsByAccountId(id),
         secondReaderService.getBooksByAccountId(id, 'Listed'),
-        secondReaderService.getUserFollowers(id),
-        secondReaderService.getUserFollowings(id),
       ])
       user.value = uRes.data
-      posts.value = pRes.data
       books.value = bRes.data
-      followerCount.value = fol.data.length
-      followingCount.value = fing.data.length
-      await refreshFollow()
+      postCount.value = uRes.data.postCount
+      followerCount.value = uRes.data.followerCount
+      followingCount.value = uRes.data.followingCount
+      isFollowing.value = !!uRes.data.isFollowing
     }
   } catch (e) {
     error.value = errorMessage(e, 'profile.loadFailed')
   } finally {
     loading.value = false
-  }
-}
-
-async function refreshFollow() {
-  if (isDemoMode || isSelf.value || !authStore.userProfile) {
-    isFollowing.value = isDemoMode && !isSelf.value
-    return
-  }
-  try {
-    const { data } = await secondReaderService.getUserFollowings(authStore.userProfile.accountId)
-    isFollowing.value = data.some((f) => f.followedAccountId === accountId.value)
-  } catch {
-    isFollowing.value = false
   }
 }
 
@@ -143,6 +154,7 @@ const toggleFollow = async () => {
       isFollowing.value = true
       followerCount.value += 1
     }
+    followVersion.value += 1 // 重新載入粉絲名單
   } catch (e) {
     notify.error(errorMessage(e, 'profile.actionFailed'))
   } finally {
@@ -150,8 +162,9 @@ const toggleFollow = async () => {
   }
 }
 
-const goPost = (p: ReadingPostDto) => {
-  void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(p.id) } })
+const replacePost = (next: ReadingPostDto) => {
+  const i = posts.value.findIndex((p) => p.id === next.id)
+  if (i >= 0) posts.value[i] = next
 }
 
 const goBook = (bookId: string) => {
@@ -184,10 +197,10 @@ onMounted(() => {
           <h1>{{ displayName }}</h1>
           <p class="faint">@{{ accountId }}</p>
           <p v-if="bio" class="bio">{{ bio }}</p>
-          <div class="row muted">
-            <span class="s">{{ t('profile.stats.posts', { n: posts.length }) }}</span>
-            <span class="s">{{ t('profile.stats.followers', { n: followerCount }) }}</span>
-            <span class="s">{{ t('profile.stats.following', { n: followingCount }) }}</span>
+          <div class="row">
+            <button type="button" class="btn btn-text btn-stat" @click="setTab('posts')">{{ t('profile.stats.posts', { n: postCount }) }}</button>
+            <button type="button" class="btn btn-text btn-stat" @click="setTab('followers')">{{ t('profile.stats.followers', { n: followerCount }) }}</button>
+            <button type="button" class="btn btn-text btn-stat" @click="setTab('following')">{{ t('profile.stats.following', { n: followingCount }) }}</button>
           </div>
         </div>
         <div>
@@ -207,48 +220,36 @@ onMounted(() => {
         <button
           type="button"
           :class="['tab', { active: tab === 'posts' }]"
-          @click="tab = 'posts'"
+          @click="setTab('posts')"
         >
           {{ t('profile.tabs.posts') }}
         </button>
         <button
           type="button"
           :class="['tab', { active: tab === 'books' }]"
-          @click="tab = 'books'"
+          @click="setTab('books')"
         >
           {{ t('profile.tabs.books') }}
         </button>
       </div>
 
-      <ul v-show="tab === 'posts'" class="list">
-        <li
-          v-for="p in posts"
-          :key="p.id"
-          class="card card-link stack"
-          @click="goPost(p)"
-        >
-          <div class="row" @click.stop>
-            <button
-              type="button"
-              class="avatar avatar-sm"
-              @click="router.push({ name: 'user-profile', params: { accountId: p.accountId } })"
-            >
-              {{ p.accountId.slice(0, 1).toUpperCase() }}
-            </button>
-            <div>
-              <p class="faint">
-                <span class="n">{{ displayName }}</span> · {{ formatTimeAgo(p.updatedAt) }}
-              </p>
-            </div>
-          </div>
-          <p class="pre clamp-3">{{ p.content.slice(0, 180) }}{{ p.content.length > 180 ? '…' : '' }}</p>
-          <div class="row muted">
-            <span class="chip"><HeartIcon class="icon-sm" />{{ p.likes }}</span>
-            <span class="chip"><ChatBubbleLeftIcon class="icon-sm" />{{ p.commentCount }}</span>
-          </div>
-        </li>
-      </ul>
-      <p v-show="tab === 'posts' && !posts.length" class="state"><NewspaperIcon class="icon" />{{ t('profile.noPosts') }}</p>
+      <template v-if="tab === 'posts'">
+        <p v-if="postsLoading" class="state">{{ t('common.state.loading') }}</p>
+        <p v-else-if="!posts.length" class="state"><NewspaperIcon class="icon" />{{ t('profile.noPosts') }}</p>
+        <ul v-else class="list">
+          <PostCard v-for="p in posts" :key="p.id" :post="p" @update="replacePost" />
+        </ul>
+        <div ref="postsSentinel" class="sentinel" aria-hidden="true"></div>
+        <p v-if="postsLoadingMore" class="state">{{ t('common.state.loadingMore') }}</p>
+        <button v-else-if="postsFailedMore" type="button" class="btn btn-sm" @click="retryPosts">{{ t('common.state.retryLoad') }}</button>
+      </template>
+
+      <FollowList
+        v-if="tab === 'followers' || tab === 'following'"
+        :key="`${accountId}-${tab}-${followVersion}`"
+        :account-id="accountId"
+        :kind="tab"
+      />
 
       <ul v-show="tab === 'books'" class="book-grid">
         <li v-for="(b, idx) in books" :key="b.userBookId">

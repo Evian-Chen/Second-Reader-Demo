@@ -59,4 +59,6 @@ export default {
     Poor: '尚可',
     Bad: '狀況不佳',
   },
+  contact: '聯絡對方',
+  noContactInfo: '對方尚未填寫 IG / Threads',
 }

@@ -197,6 +197,12 @@ ul {
 .btn-text.btn-danger {
   color: var(--danger);
 }
+/* 可點的數字（貼文 / 粉絲 / 追蹤中） */
+.btn-stat {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .back {
   align-self: flex-start;
 }

@@ -19,6 +19,8 @@ namespace backend.Dto.Cart
         public PayMethod BuyerPayMethod { get; set; }
         public DeliveryMethod BuyerDeliveryMethod { get; set; }
         public UserBookStatus UserBookStatus { get; set; }
+        /// <summary>保留期限（UTC）。過了就不能結帳</summary>
+        public DateTime ExpiresAt { get; set; }
 
         public string SellerAccountId { get; set; } = string.Empty;
 

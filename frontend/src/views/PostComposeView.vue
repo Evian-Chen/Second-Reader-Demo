@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon, StarIcon } from '@heroicons/vue/24/outline'
+import { StarIcon as StarSolidIcon } from '@heroicons/vue/24/solid'
+import BookPicker from '@/components/BookPicker.vue'
+import type { ReadingPostDto } from '@/api/types/secondReader'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -19,7 +22,7 @@ const rating = ref(5)
 const loading = ref(false)
 const loadError = ref('')
 /** 編輯時保留原本的書目關聯（後端是全覆蓋更新，沒帶 bookId 會被移除） */
-const bookId = ref<string | null>(null)
+const book = ref<NonNullable<ReadingPostDto['book']> | null>(null)
 
 /** 有 postId 路由參數代表編輯模式 */
 const editingId = computed(() => {
@@ -43,7 +46,7 @@ onMounted(async () => {
     title.value = data.title
     content.value = data.content
     rating.value = data.rating
-    bookId.value = data.bookId ?? null
+    book.value = data.book ?? null
   } catch (err) {
     loadError.value = errorMessage(err, 'posts.composer.loadFailed')
   } finally {
@@ -56,7 +59,7 @@ const submit = async () => {
   loading.value = true
   try {
     if (isDemoMode) {
-      demoData.addPostFromComposer(title.value.trim(), content.value.trim(), rating.value)
+      demoData.addPostFromComposer(title.value.trim(), content.value.trim(), rating.value, book.value)
       await router.push('/posts')
       return
     }
@@ -65,7 +68,7 @@ const submit = async () => {
         title: title.value.trim(),
         content: content.value.trim(),
         rating: rating.value,
-        bookId: bookId.value,
+        bookId: book.value?.id ?? null,
       })
       await router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(editingId.value) } })
       return
@@ -74,6 +77,7 @@ const submit = async () => {
       title: title.value.trim(),
       content: content.value.trim(),
       rating: rating.value,
+      bookId: book.value?.id ?? null,
     })
     await router.push('/posts')
   } catch (err) {
@@ -91,9 +95,25 @@ const submit = async () => {
     <div class="card stack">
       <p v-if="loadError" class="error">{{ loadError }}</p>
       <template v-else>
-        <input v-model="title" class="input" :placeholder="t('posts.composer.titlePlaceholder')" />
+        <input v-model="title" maxlength="200" class="input" :placeholder="t('posts.composer.titlePlaceholder')" />
         <textarea v-model="content" class="input" rows="10" :placeholder="t('posts.composer.contentPlaceholder')" />
-        <input v-model.number="rating" class="input" type="number" min="1" max="5" />
+        <div class="row" role="radiogroup" :aria-label="t('posts.composer.rating')">
+          <span class="muted">{{ t('posts.composer.rating') }}</span>
+          <button
+            v-for="n in 5"
+            :key="n"
+            type="button"
+            role="radio"
+            class="icon-btn"
+            :aria-checked="rating === n"
+            :aria-label="t('posts.composer.ratingValue', { n })"
+            @click="rating = n"
+          >
+            <StarSolidIcon v-if="n <= rating" class="icon star" />
+            <StarIcon v-else class="icon" />
+          </button>
+        </div>
+        <BookPicker v-model="book" />
       </template>
       <div class="row end">
         <button type="button" class="btn" @click="cancel()">{{ t('posts.composer.cancel') }}</button>
@@ -114,5 +134,8 @@ const submit = async () => {
 </template>
 
 <style scoped>
+.star {
+  color: var(--accent);
+}
 .end { justify-content: flex-end; }
 </style>

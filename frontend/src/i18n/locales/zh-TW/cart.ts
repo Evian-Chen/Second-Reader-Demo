@@ -28,4 +28,13 @@ export default {
   demoOrderSent: 'DEMO：訂單已送出（未連後端）',
   orderCreated: '訂單已建立',
   checkoutFailed: '結帳失敗，請稍後再試。',
+  clear: '清空購物車',
+  clearConfirm: '確定要清空購物車嗎？保留的書會釋出給其他人。',
+  clearFailed: '清空失敗',
+  timeLeft: '保留剩餘 {time}',
+  hoursMinutes: '{h} 小時 {m} 分',
+  minutes: '{m} 分',
+  lessThanMinute: '不到 1 分',
+  expired: '保留已逾期，請移除後重新加入。',
+  hasExpired: '有商品保留已逾期，移除後才能下單。',
 }

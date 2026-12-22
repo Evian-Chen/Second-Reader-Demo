@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ChatBubbleLeftIcon, HandThumbDownIcon, HandThumbUpIcon, MagnifyingGlassIcon, NewspaperIcon, StarIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
+import PostCard from '@/components/PostCard.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
@@ -11,9 +12,6 @@ import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
-import { demoPublicProfiles } from '@/data/demoMocks'
-import { formatTimeAgo } from '@/utils/timeFormat'
-import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 const { t } = useI18n()
 const serverPosts = ref<ReadingPostDto[]>([])
@@ -34,23 +32,14 @@ const router = useRouter()
 const demoData = useDemoDataStore()
 const { posts: demoPosts } = storeToRefs(demoData)
 
-const canAct = computed(() => isDemoMode || authStore.isLoggedIn)
 const displayPosts = computed(() => (isDemoMode ? demoPosts.value : serverPosts.value))
-
-const filteredPosts = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return displayPosts.value
-  return displayPosts.value.filter(
-    (p) =>
-      p.title.toLowerCase().includes(q) ||
-      p.content.toLowerCase().includes(q) ||
-      p.accountId.toLowerCase().includes(q)
-  )
-})
-
-function displayAuthorName(accountId: string) {
-  if (isDemoMode) return demoPublicProfiles[accountId]?.displayName || accountId
-  return accountId
+const submitSearch = () => {
+  const q = searchQuery.value.trim()
+  if (q) void router.push({ name: 'search', query: { q, tab: 'posts' } })
+}
+const replacePost = (next: ReadingPostDto) => {
+  const i = serverPosts.value.findIndex((p) => p.id === next.id)
+  if (i >= 0) serverPosts.value[i] = next
 }
 
 /** 從第一頁重新載入 */
@@ -115,31 +104,6 @@ const maybeLoadMore = async () => {
   if (el.getBoundingClientRect().top < window.innerHeight + 200) await loadMore()
 }
 
-const like = async (e: Event, postId: string, delta: 1 | -1) => {
-  e.stopPropagation()
-  if (isDemoMode) {
-    demoData.bumpPostLike(postId, delta)
-    return
-  }
-  try {
-    // 用後端回傳的最新貼文就地更新，不重載列表（否則已捲動載入的頁面會被重置）
-    const { data } = await secondReaderService.likePost(postId, delta)
-    const i = serverPosts.value.findIndex((p) => p.id === postId)
-    if (i >= 0) serverPosts.value[i] = data
-  } catch (err) {
-    notify.error(errorMessage(err, 'posts.actionFailed'))
-  }
-}
-
-const goPost = (postId: string) => {
-  void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(postId) } })
-}
-
-const goProfile = (e: Event, accountId: string) => {
-  e.stopPropagation()
-  void router.push({ name: 'user-profile', params: { accountId } })
-}
-
 const openCompose = () => {
   if (!isDemoMode && !authStore.isLoggedIn) {
     void router.push('/login')
@@ -184,7 +148,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-else-if="isDemoMode" class="banner banner-success">{{ t('posts.feed.demoBanner') }}</p>
 
-    <div class="search-box">
+    <form class="search-box" role="search" @submit.prevent="submitSearch">
       <MagnifyingGlassIcon class="icon-sm" />
       <input
         v-model="searchQuery"
@@ -192,8 +156,9 @@ onBeforeUnmount(() => {
         class="input input-pill"
         :placeholder="t('posts.feed.searchPlaceholder')"
         :aria-label="t('posts.feed.searchLabel')"
+        maxlength="50"
       />
-    </div>
+    </form>
 
     <button type="button" class="card card-link row composer" @click="openCompose">
       <div class="avatar">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
@@ -204,58 +169,7 @@ onBeforeUnmount(() => {
     <p v-else-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
 
     <ul v-else class="list">
-      <li
-        v-for="post in filteredPosts"
-        :key="post.id"
-        class="card card-link stack"
-        @click="goPost(post.id)"
-      >
-        <div class="row" @click.stop>
-          <button
-            type="button"
-            class="avatar"
-            :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
-            @click="goProfile($event, post.accountId)"
-          >
-            {{ post.accountId.slice(0, 1).toUpperCase() }}
-          </button>
-          <div class="grow">
-            <p class="name" @click="goProfile($event, post.accountId)">
-              {{ displayAuthorName(post.accountId) }}
-            </p>
-            <p class="faint">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>
-          </div>
-        </div>
-        <h2>{{ post.title }}</h2>
-        <p class="pre clamp-3">{{ post.content }}</p>
-        <div class="row" @click.stop>
-          <span class="chip"><StarIcon class="icon-sm" />{{ t('posts.card.rating', { rating: post.rating }) }}</span>
-          <span class="grow"></span>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="!canAct"
-            :title="!canAct ? t('posts.card.loginRequired') : t('posts.card.likeTitle')"
-            :aria-label="t('posts.card.like')"
-            @click="like($event, post.id, 1)"
-          >
-            <HandThumbUpIcon class="icon-sm" />{{ post.likes }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            :disabled="!canAct"
-            :title="!canAct ? t('posts.card.loginRequired') : t('posts.card.unlikeTitle')"
-            :aria-label="t('posts.card.unlike')"
-            @click="like($event, post.id, -1)"
-          >
-            <HandThumbDownIcon class="icon-sm" />
-          </button>
-          <button type="button" class="btn btn-sm" :title="t('posts.card.viewPost')" :aria-label="t('posts.card.viewPost')" @click="goPost(post.id)">
-            <ChatBubbleLeftIcon class="icon-sm" />{{ post.commentCount }}
-          </button>
-        </div>
-      </li>
+      <PostCard v-for="post in displayPosts" :key="post.id" :post="post" @update="replacePost" />
     </ul>
 
     <template v-if="!isDemoMode && !loading && !error">
@@ -267,7 +181,7 @@ onBeforeUnmount(() => {
       <p v-else-if="!hasMore && displayPosts.length > 0" class="state">{{ t('common.state.end') }}</p>
     </template>
 
-    <p v-if="!loading && filteredPosts.length === 0" class="state"><NewspaperIcon class="icon" />{{ t('posts.feed.empty') }}</p>
+    <p v-if="!loading && !error && displayPosts.length === 0" class="state"><NewspaperIcon class="icon" />{{ t('posts.feed.empty') }}</p>
   </div>
 </template>
 
@@ -277,10 +191,5 @@ onBeforeUnmount(() => {
   width: 100%;
   text-align: left;
   font: inherit;
-}
-.name {
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  cursor: pointer;
 }
 </style>

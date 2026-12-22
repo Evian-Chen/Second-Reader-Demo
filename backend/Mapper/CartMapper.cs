@@ -31,6 +31,7 @@ namespace backend.Mapper
                 SellerPayMethods = paymethods,
                 SellerDeliveryMethods = deliveryMethods,
                 UserBookStatus = item.UserBook.UserBookStatus,
+                ExpiresAt = DateTime.SpecifyKind(item.ExpiredAt, DateTimeKind.Utc),
                 SellerAccountId = item.UserBook.AppUser!.AccountId,
                 Book = item.UserBook.ToUserBookSummaryDto()
             };

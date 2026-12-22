@@ -28,4 +28,11 @@ export default {
     save: 'Save changes',
     saveFailed: 'Failed to save. Please try again later.',
   },
+  list: {
+    followers: 'Followers',
+    following: 'Following',
+    emptyFollowers: 'No followers yet.',
+    emptyFollowing: 'Not following anyone yet.',
+    loadFailed: 'Could not load the list.',
+  },
 }

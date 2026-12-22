@@ -77,8 +77,12 @@ namespace backend.Repository
         public async Task<OrderItemDto?> GetSaleItemByIdAsync(AppUser user, Guid id)
         {
             // return 特定一筆訂購書的資訊，做為顯示用
-            var item = await _context.OrderItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id && i.SellerId == user.Id);
-            return item?.ToOrderItemDtoFromOrderItem();
+            var item = await _context.OrderItems.AsNoTracking().Include(i => i.Order)
+                .FirstOrDefaultAsync(i => i.Id == id && i.SellerId == user.Id);
+            if (item == null) return null;
+            var dto = item.ToOrderItemDtoFromOrderItem();
+            await _context.FillContactsAsync(user.Id, [(dto, item.Order!.BuyerId)]);
+            return dto;
         }
 
         public async Task<List<OrderItemDto>> GetSaleItemsByStatusAsync(AppUser user, OrderItemStatus? status)
@@ -89,8 +93,11 @@ namespace backend.Repository
             {
                 items = items.Where(i => i.OrderItemStatus == status);
             }
-            var result = await items.OrderByDescending(i => i.Order!.CreatedAt).ThenBy(i => i.Id).ToListAsync();
-            return [.. result.Select(r => r.ToOrderItemDtoFromOrderItem())];
+            var result = await items.Include(i => i.Order)
+                .OrderByDescending(i => i.Order!.CreatedAt).ThenBy(i => i.Id).ToListAsync();
+            var rows = result.Select(r => (Item: r.ToOrderItemDtoFromOrderItem(), CounterpartId: r.Order!.BuyerId)).ToList();
+            await _context.FillContactsAsync(user.Id, rows);
+            return [.. rows.Select(r => r.Item)];
         }
 
         public async Task<OrderItemDto?> RejectSaleItemByIdAsync(AppUser user, Guid id)

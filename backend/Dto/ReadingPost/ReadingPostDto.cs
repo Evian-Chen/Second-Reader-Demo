@@ -10,6 +10,8 @@ namespace backend.Dto.ReadingPost
         public string Title { get; set; } = string.Empty;
         public string Author { get; set; } = string.Empty;
         public string ISBN { get; set; } = string.Empty;
+        /// <summary>這本書目前上架中的數量（0 = 沒有人在賣）</summary>
+        public int ListedCount { get; set; }
     }
 
     public class ReadingPostDto
@@ -26,6 +28,8 @@ namespace backend.Dto.ReadingPost
         public string AccountId { get; set; } = string.Empty;
         /// <summary>目前登入者是否已按讚（未登入為 false）</summary>
         public bool LikedByMe { get; set; }
+        /// <summary>目前登入者是否已收藏（未登入為 false）</summary>
+        public bool SavedByMe { get; set; }
         public Guid? BookId { get; set; }
         public PostBookDto? Book { get; set; }
     }

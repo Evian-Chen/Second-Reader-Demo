@@ -23,33 +23,6 @@ namespace backend.Repository
             _notiRepo = notiRepo;
         }
 
-        /// <summary>投影成 DTO（只取需要的欄位，LikedByMe 以子查詢計算，避免 N+1）</summary>
-        private IQueryable<ReadingPostDto> Project(IQueryable<ReadingPost> query, AppUser? viewer)
-        {
-            var viewerId = viewer?.Id ?? Guid.Empty;  // Guid.Empty 不會對應任何使用者 → 未登入一律 false
-            return query.Select(p => new ReadingPostDto
-            {
-                Id = p.Id,
-                Title = p.Title,
-                Content = p.Content,
-                Rating = p.Rating,
-                Likes = p.Likes,
-                CommentCount = p.CommentCount,
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt,
-                AccountId = p.AppUser!.AccountId,
-                LikedByMe = _context.PostLikes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
-                BookId = p.BookId,
-                Book = p.Book == null ? null : new PostBookDto
-                {
-                    Id = p.Book.Id,
-                    Title = p.Book.Title,
-                    Author = p.Book.Author,
-                    ISBN = p.Book.ISBN
-                }
-            });
-        }
-
         private async Task<List<ReadingPostDto>> PageAsync(IQueryable<ReadingPost> query, int pageNum, int pageSize, AppUser? viewer)
         {
             pageNum = Math.Max(1, pageNum);
@@ -57,7 +30,7 @@ namespace backend.Repository
             // CreatedAt 相同時以 Id 當第二排序，翻頁才穩定
             var ordered = query.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
                 .Skip((pageNum - 1) * pageSize).Take(pageSize);
-            return await Project(ordered, viewer).AsNoTracking().ToListAsync();
+            return await ordered.ToDtoQuery(_context, viewer?.Id ?? Guid.Empty).AsNoTracking().ToListAsync();
         }
 
         public Task<List<ReadingPostDto>> GetAllAsync(int pageNum, int pageSize, AppUser? viewer)
@@ -85,7 +58,8 @@ namespace backend.Repository
 
         public async Task<ReadingPostDto?> GetPostByIdAsync(Guid id, AppUser? viewer)
         {
-            return await Project(_context.ReadingPosts.Where(p => p.Id == id), viewer)
+            return await _context.ReadingPosts.Where(p => p.Id == id)
+                .ToDtoQuery(_context, viewer?.Id ?? Guid.Empty)
                 .AsNoTracking().FirstOrDefaultAsync();
         }
 

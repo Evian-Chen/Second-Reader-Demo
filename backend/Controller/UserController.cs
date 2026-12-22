@@ -47,16 +47,16 @@ namespace backend.Controller
 
         [HttpGet("{accountId}/followers")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowers([FromRoute] string accountId)
+        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowers([FromRoute] string accountId, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 50)
         {
-            return await _userRepo.GetAllFollowersAsync(accountId);
+            return await _userRepo.GetAllFollowersAsync(accountId, pageNum, pageSize);
         }
 
         [HttpGet("{accountId}/followings")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowings([FromRoute] string accountId)
+        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowings([FromRoute] string accountId, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 50)
         {
-            return await _userRepo.GetAllFollowingsAsync(accountId);
+            return await _userRepo.GetAllFollowingsAsync(accountId, pageNum, pageSize);
         }
     }
 }
