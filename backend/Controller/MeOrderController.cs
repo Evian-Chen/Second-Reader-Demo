@@ -33,9 +33,9 @@ namespace backend.Controller
         [Authorize]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<OrderDto>?>> GetAll()
+        public async Task<ActionResult<List<OrderDto>>> GetAll()
         {
-            var orderDtos = await _orderRepo.GetAllOrderAsync(user) ?? [];
+            var orderDtos = await _orderRepo.GetAllOrderAsync(user);
             return Ok(orderDtos);
         }
 

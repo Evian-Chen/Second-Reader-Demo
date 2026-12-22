@@ -145,7 +145,17 @@ namespace backend.Data
                 .HasIndex(ub => ub.UserBookStatus);
 
             builder.Entity<Notification>()
-                .HasIndex(n => new { n.ReceiverAccountId, n.UnRead });
+                .HasIndex(n => new { n.ReceiverId, n.UnRead });
+            builder.Entity<Notification>()
+                .HasOne(n => n.Receiver).WithMany().HasForeignKey(n => n.ReceiverId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<Notification>()
+                .HasOne(n => n.Actor).WithMany().HasForeignKey(n => n.ActorId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            builder.Entity<OrderItem>()
+                .HasOne(oi => oi.Seller).WithMany().HasForeignKey(oi => oi.SellerId)
+                .OnDelete(DeleteBehavior.Restrict);         // 有訂單紀錄的賣家不能直接刪
 
             // ===== 並發權杖：UserBook.Version 對應 Postgres 的 xmin 系統欄位 =====
             builder.Entity<UserBook>()
@@ -205,10 +215,10 @@ namespace backend.Data
 
             // ===== 追蹤 =====
             builder.Entity<UserFollow>()
-                .HasOne<AppUser>().WithMany().HasForeignKey(uf => uf.FollowerId)
+                .HasOne(uf => uf.Follower).WithMany().HasForeignKey(uf => uf.FollowerId)
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<UserFollow>()
-                .HasOne<AppUser>().WithMany().HasForeignKey(uf => uf.FollowedId)
+                .HasOne(uf => uf.Followed).WithMany().HasForeignKey(uf => uf.FollowedId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

@@ -20,6 +20,12 @@ public class NotificationMapperTests
         Assert.Equal("B", (string?)dto.Params["bookTitle"]);
     }
 
+    [Fact]
+    public void A_notification_without_an_actor_is_from_the_system()
+    {
+        Assert.Equal(backend.Util.Accounts.System, new Notification().ToDtoFromModel().ActorAccountId);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not json")]

@@ -31,7 +31,7 @@ namespace backend.Repository
             _context.OrderItems
                 .Include(o => o.UserBook).ThenInclude(ub => ub!.AppUser)
                 .Include(o => o.Order).ThenInclude(o => o!.Buyer)
-                .FirstOrDefaultAsync(o => o.Id == id && o.SellerAccountIdSnapshot == seller.AccountId);
+                .FirstOrDefaultAsync(o => o.Id == id && o.SellerId == seller.Id);
 
         public async Task<OrderItemDto?> AcceptSaleItemByIdAsync(AppUser user, Guid id)
         {
@@ -77,20 +77,19 @@ namespace backend.Repository
         public async Task<OrderItemDto?> GetSaleItemByIdAsync(AppUser user, Guid id)
         {
             // return 特定一筆訂購書的資訊，做為顯示用
-            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).FirstOrDefaultAsync(i => i.Id == id && i.SellerAccountIdSnapshot == user.AccountId);
-            if (item == null) return null;
-            return item.ToOrderItemDtoFromOrderItem();
+            var item = await _context.OrderItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id && i.SellerId == user.Id);
+            return item?.ToOrderItemDtoFromOrderItem();
         }
 
-        public async Task<List<OrderItemDto>?> GetSaleItemsByStatusAsync(AppUser user, OrderItemStatus? status)
+        public async Task<List<OrderItemDto>> GetSaleItemsByStatusAsync(AppUser user, OrderItemStatus? status)
         {
-            // 賣家查看別人訂購自己的書訂單，status 篩選狀態
-            var items = _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Where(oi => oi.SellerAccountIdSnapshot == user.AccountId).AsQueryable();
+            // 賣家查看別人訂購自己的書訂單，status 篩選狀態；新訂單在前
+            var items = _context.OrderItems.AsNoTracking().Where(oi => oi.SellerId == user.Id);
             if (status != null && Enum.IsDefined(typeof(OrderItemStatus), status))
             {
                 items = items.Where(i => i.OrderItemStatus == status);
             }
-            var result = await items.ToListAsync();
+            var result = await items.OrderByDescending(i => i.Order!.CreatedAt).ThenBy(i => i.Id).ToListAsync();
             return [.. result.Select(r => r.ToOrderItemDtoFromOrderItem())];
         }
 

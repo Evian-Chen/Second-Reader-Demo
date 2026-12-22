@@ -59,7 +59,6 @@ namespace backend.Repository
                 ChildCommentCount = 0,
 
                 AuthorId = user.Id,
-                AuthorAccountId = user.AccountId,
             };
 
             // 留言、計數與通知放同一個交易；計數用資料庫端原子更新，避免同時留言互相覆蓋
@@ -81,7 +80,7 @@ namespace backend.Repository
                 await _context.SaveChangesAsync();  // 通知方法只 Add、不存檔，這裡一併儲存
             });
 
-            return newComment.FromCommentModelToCommentDto();
+            return newComment.FromCommentModelToCommentDto(user.AccountId);
         }
 
         public async Task<CommentDto> UpdateCommentAsync(Guid commentId, UpdateCommentDto updateCommentDto, AppUser user)
@@ -95,7 +94,7 @@ namespace backend.Repository
 
             existing.Content = updateCommentDto.Content.Trim();
             await _context.SaveChangesAsync();
-            return existing.FromCommentModelToCommentDto();
+            return existing.FromCommentModelToCommentDto(user.AccountId);
         }
 
         public async Task DeleteCommentAsync(Guid commentId, AppUser user)
@@ -123,7 +122,7 @@ namespace backend.Repository
         public async Task<List<CommentDto>> GetChildCommentsByRootIdAsync(Guid rootId)
         {
             // 回覆列表不含主留言本身（主留言的 RootId == Id）
-            var comments = await _context.Comments.AsNoTracking()
+            var comments = await _context.Comments.AsNoTracking().Include(c => c.Author)
                                 .Where(c => c.RootId == rootId && c.Id != rootId)
                                 .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                                 .ToListAsync();
@@ -134,7 +133,7 @@ namespace backend.Repository
         {
             pageNum = Math.Max(1, pageNum);
             pageSize = Math.Clamp(pageSize, 1, 100);
-            var comments = await _context.Comments.AsNoTracking()
+            var comments = await _context.Comments.AsNoTracking().Include(c => c.Author)
                                 .Where(c => c.PostId == postId && c.Id == c.RootId)
                                 .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                                 .Skip((pageNum - 1) * pageSize).Take(pageSize)

@@ -44,27 +44,27 @@ namespace backend.Repository
             _context = context;
         }
 
-        private async Task<NotificationDto> AddAsync(NotificationType type, string receiverAccountId, string? actorAccountId, object? parameters)
+        private async Task<NotificationDto> AddAsync(NotificationType type, Guid receiverId, (Guid Id, string AccountId)? actor, object? parameters)
         {
             var notification = new Notification
             {
-                ReceiverAccountId = receiverAccountId,
-                ActorAccountId = actorAccountId ?? Util.Accounts.System,
+                ReceiverId = receiverId,
+                ActorId = actor?.Id,
                 NotificationType = type,
                 ParamsJson = parameters == null ? "{}" : JsonConvert.SerializeObject(parameters, ParamSettings),
             };
             var created = await _context.Notifications.AddAsync(notification);
-            return created.Entity.ToDtoFromModel();
+            return created.Entity.ToDtoFromModel(actor?.AccountId);
         }
 
-        private async Task<(string Title, string SellerAccountId)> LoadBookAsync(Guid? userBookId)
+        private async Task<(string Title, Guid SellerId, string SellerAccountId)> LoadBookAsync(Guid? userBookId)
         {
             var row = await _context.UserBooks.AsNoTracking()
                 .Where(b => b.Id == userBookId)
-                .Select(b => new { b.Book!.Title, Seller = b.AppUser!.AccountId })
+                .Select(b => new { b.Book!.Title, SellerId = b.AppUser!.Id, Seller = b.AppUser.AccountId })
                 .FirstOrDefaultAsync()
                 ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found, can not send notification.");
-            return (row.Title, row.Seller);
+            return (row.Title, row.SellerId, row.Seller);
         }
 
         // ===== 訂單 =====
@@ -76,20 +76,20 @@ namespace backend.Repository
                 .ToListAsync();
             if (titles.Count == 0)
                 throw new NotFoundException(ErrorCodes.OrderNotFound, "Order not found, can not send notification.");
-            return await AddAsync(NotificationType.OrderCreated, buyer.AccountId, null, new { orderId, bookTitles = titles });
+            return await AddAsync(NotificationType.OrderCreated, buyer.Id, null, new { orderId, bookTitles = titles });
         }
 
         public async Task<NotificationDto> CreateOrderRequestAsync(AppUser buyer, Guid? userBookId, Guid? orderItemId = null)
         {
-            var (title, seller) = await LoadBookAsync(userBookId);
-            return await AddAsync(NotificationType.OrderRequest, seller, buyer.AccountId,
+            var (title, sellerId, _) = await LoadBookAsync(userBookId);
+            return await AddAsync(NotificationType.OrderRequest, sellerId, (buyer.Id, buyer.AccountId),
                 new { orderItemId, userBookId, bookTitle = title, buyerAccountId = buyer.AccountId });
         }
 
         private async Task<NotificationDto> NotifyBuyerAsync(NotificationType type, AppUser buyer, Guid? userBookId, Guid? orderItemId)
         {
-            var (title, seller) = await LoadBookAsync(userBookId);
-            return await AddAsync(type, buyer.AccountId, seller,
+            var (title, sellerId, seller) = await LoadBookAsync(userBookId);
+            return await AddAsync(type, buyer.Id, (sellerId, seller),
                 new { orderItemId, userBookId, bookTitle = title, sellerAccountId = seller });
         }
 
@@ -104,62 +104,62 @@ namespace backend.Repository
 
         public async Task<NotificationDto> CompleteOrderItemFromBuyerAsync(AppUser buyer, Guid? userBookId, Guid? orderItemId = null)
         {
-            var (title, seller) = await LoadBookAsync(userBookId);
-            return await AddAsync(NotificationType.OrderCompletedByBuyer, seller, buyer.AccountId,
+            var (title, sellerId, _) = await LoadBookAsync(userBookId);
+            return await AddAsync(NotificationType.OrderCompletedByBuyer, sellerId, (buyer.Id, buyer.AccountId),
                 new { orderItemId, userBookId, bookTitle = title, buyerAccountId = buyer.AccountId });
         }
 
         // ===== 排隊 / 購物車 =====
         public async Task<NotificationDto> CreateWaitlistAcceptedAsync(AppUser user, Guid? userBookId)
         {
-            var (title, _) = await LoadBookAsync(userBookId);
-            return await AddAsync(NotificationType.WaitlistAccepted, user.AccountId, null, new { userBookId, bookTitle = title });
+            var (title, _, _) = await LoadBookAsync(userBookId);
+            return await AddAsync(NotificationType.WaitlistAccepted, user.Id, null, new { userBookId, bookTitle = title });
         }
 
         public async Task<NotificationDto> CreateWaitlistCanceledAsync(AppUser user, Guid? userBookId)
         {
-            var (title, _) = await LoadBookAsync(userBookId);
+            var (title, _, _) = await LoadBookAsync(userBookId);
             // 通知被取消排隊的人（不是賣家）
-            return await AddAsync(NotificationType.WaitlistCanceled, user.AccountId, null, new { userBookId, bookTitle = title });
+            return await AddAsync(NotificationType.WaitlistCanceled, user.Id, null, new { userBookId, bookTitle = title });
         }
 
         public async Task<NotificationDto> CreateCartItemExpiredAsync(AppUser user, Guid? userBookId)
         {
-            var (title, _) = await LoadBookAsync(userBookId);
-            return await AddAsync(NotificationType.CartItemExpired, user.AccountId, null, new { userBookId, bookTitle = title });
+            var (title, _, _) = await LoadBookAsync(userBookId);
+            return await AddAsync(NotificationType.CartItemExpired, user.Id, null, new { userBookId, bookTitle = title });
         }
 
         public Task<NotificationDto> CreateWelcomeMessageAsync(AppUser user)
-            => AddAsync(NotificationType.WelcomeMsg, user.AccountId, null, null);
+            => AddAsync(NotificationType.WelcomeMsg, user.Id, null, null);
 
         // ===== 按讚 / 追蹤 =====
         public async Task<NotificationDto?> NotifyPostLikedAsync(AppUser liker, Guid postId)
         {
             var post = await _context.ReadingPosts.AsNoTracking()
                 .Where(p => p.Id == postId)
-                .Select(p => new { p.Title, p.AuthorId, Author = p.AppUser!.AccountId })
+                .Select(p => new { p.Title, p.AuthorId })
                 .FirstOrDefaultAsync();
             if (post == null || post.AuthorId == liker.Id) return null;
 
             // 取消再按讚不會洗版：同一個人對同一篇只通知一次
             var key = JsonConvert.SerializeObject(new { postId });
             var already = await _context.Notifications.AnyAsync(n =>
-                n.ReceiverAccountId == post.Author && n.ActorAccountId == liker.AccountId
+                n.ReceiverId == post.AuthorId && n.ActorId == liker.Id
                 && n.NotificationType == NotificationType.PostLiked
                 && EF.Functions.JsonContains(n.ParamsJson, key));
             if (already) return null;
 
-            return await AddAsync(NotificationType.PostLiked, post.Author, liker.AccountId, new { postId, postTitle = post.Title });
+            return await AddAsync(NotificationType.PostLiked, post.AuthorId, (liker.Id, liker.AccountId), new { postId, postTitle = post.Title });
         }
 
         public async Task<NotificationDto?> NotifyUserFollowedAsync(AppUser follower, AppUser followed)
         {
             if (follower.Id == followed.Id) return null;
             var already = await _context.Notifications.AnyAsync(n =>
-                n.ReceiverAccountId == followed.AccountId && n.ActorAccountId == follower.AccountId
+                n.ReceiverId == followed.Id && n.ActorId == follower.Id
                 && n.NotificationType == NotificationType.UserFollowed);
             if (already) return null;
-            return await AddAsync(NotificationType.UserFollowed, followed.AccountId, follower.AccountId,
+            return await AddAsync(NotificationType.UserFollowed, followed.Id, (follower.Id, follower.AccountId),
                 new { followerAccountId = follower.AccountId });
         }
 
@@ -168,10 +168,10 @@ namespace backend.Repository
         {
             var post = await _context.ReadingPosts.AsNoTracking()
                 .Where(p => p.Id == postId)
-                .Select(p => new { p.Title, Author = p.AppUser!.AccountId })
+                .Select(p => new { p.Title, p.AuthorId })
                 .FirstOrDefaultAsync()
                 ?? throw new NotFoundException(ErrorCodes.PostNotFound, "No such post.");
-            return await AddAsync(NotificationType.InformPostCreaterNewComment, post.Author, commenter.AccountId,
+            return await AddAsync(NotificationType.InformPostCreaterNewComment, post.AuthorId, (commenter.Id, commenter.AccountId),
                 new { postId, postTitle = post.Title, commentId });
         }
 
@@ -179,10 +179,10 @@ namespace backend.Repository
         {
             var root = await _context.Comments.AsNoTracking()
                 .Where(c => c.Id == rootCommentId)
-                .Select(c => new { c.PostId, Author = c.Author.AccountId })
+                .Select(c => new { c.PostId, c.AuthorId })
                 .FirstOrDefaultAsync()
                 ?? throw new NotFoundException(ErrorCodes.CommentNotFound, "No such root comment.");
-            return await AddAsync(NotificationType.InformRootCommentCreaterNewComment, root.Author, commenter.AccountId,
+            return await AddAsync(NotificationType.InformRootCommentCreaterNewComment, root.AuthorId, (commenter.Id, commenter.AccountId),
                 new { postId = root.PostId, rootCommentId, commentId });
         }
 
@@ -191,7 +191,7 @@ namespace backend.Repository
         {
             pageNum = Math.Max(1, pageNum);
             pageSize = Math.Clamp(pageSize, 1, 100);
-            var query = _context.Notifications.AsNoTracking().Where(n => n.ReceiverAccountId == user.AccountId);
+            var query = _context.Notifications.AsNoTracking().Include(n => n.Actor).Where(n => n.ReceiverId == user.Id);
             if (unReadOnly) query = query.Where(n => n.UnRead);
             var result = await query.OrderByDescending(n => n.CreatedAt).ThenBy(n => n.Id)
                 .Skip((pageNum - 1) * pageSize).Take(pageSize).ToListAsync();
@@ -200,8 +200,8 @@ namespace backend.Repository
 
         public async Task<NotificationDto?> GetNotificationByIdAsync(AppUser user, Guid id)
         {
-            var n = await _context.Notifications.AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == id && c.ReceiverAccountId == user.AccountId);
+            var n = await _context.Notifications.AsNoTracking().Include(c => c.Actor)
+                .FirstOrDefaultAsync(c => c.Id == id && c.ReceiverId == user.Id);
             return n?.ToDtoFromModel();
         }
 
@@ -209,7 +209,7 @@ namespace backend.Repository
         {
             // 條件式更新：已讀的不會被改寫 ReadAt（冪等）
             await _context.Notifications
-                .Where(n => n.Id == id && n.ReceiverAccountId == user.AccountId && n.UnRead)
+                .Where(n => n.Id == id && n.ReceiverId == user.Id && n.UnRead)
                 .ExecuteUpdateAsync(s => s.SetProperty(n => n.UnRead, false).SetProperty(n => n.ReadAt, DateTime.UtcNow));
             return await GetNotificationByIdAsync(user, id);
         }
@@ -217,7 +217,7 @@ namespace backend.Repository
         public async Task ReadAllAsync(AppUser user)
         {
             await _context.Notifications
-                .Where(n => n.ReceiverAccountId == user.AccountId && n.UnRead)
+                .Where(n => n.ReceiverId == user.Id && n.UnRead)
                 .ExecuteUpdateAsync(s => s.SetProperty(n => n.UnRead, false).SetProperty(n => n.ReadAt, DateTime.UtcNow));
         }
     }

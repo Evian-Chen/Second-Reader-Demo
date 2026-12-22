@@ -85,7 +85,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult> GetSavedPosts()
         {
-            var posts = await _savedRepo.GetAllSavedPostsAsync(user) ?? [];
+            var posts = await _savedRepo.GetAllSavedPostsAsync(user);
             return Ok(posts);
         }
 
@@ -133,7 +133,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult> GetSavedBooks()
         {
-            var books = await _savedRepo.GetAllSavedBooksAsync(user) ?? [];
+            var books = await _savedRepo.GetAllSavedBooksAsync(user);
             return Ok(books);
         }
 

@@ -15,8 +15,8 @@ namespace backend.Mapper
             {
                 FollowerId = userFollow.FollowerId,
                 FollowedId = userFollow.FollowedId,
-                FollowerAccountId = userFollow.FollowerAccountId,
-                FollowedAccountId = userFollow.FollowedAccountId,
+                FollowerAccountId = userFollow.Follower!.AccountId,
+                FollowedAccountId = userFollow.Followed!.AccountId,
                 CreatedAt = userFollow.CreatedAt
             };
         }

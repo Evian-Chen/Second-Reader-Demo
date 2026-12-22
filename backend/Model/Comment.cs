@@ -23,7 +23,6 @@ namespace backend.Model
         public int ChildCommentCount { get; set; }
 
         public Guid AuthorId { get; set; }
-        public string AuthorAccountId { get; set; } = string.Empty;
         public AppUser Author { get; set; } = null!;  // navigation property
     }
 }

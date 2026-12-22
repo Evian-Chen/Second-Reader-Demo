@@ -8,6 +8,7 @@ using backend.Exceptions;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
+using backend.Util;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
@@ -23,17 +24,32 @@ namespace backend.Repository
 
         public async Task<List<UserFollowDto>> GetAllFollowersAsync(string accountId)
         {
-            var user = await _context.AppUsers.FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
-            var followers = await _context.UserFollows.Where(uf => uf.FollowedId == user.Id).ToListAsync();
-            return [.. followers.Select(f => f.ToUserFollowDto())];
+            var id = await GetUserIdAsync(accountId);
+            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowedId == id));
         }
 
         public async Task<List<UserFollowDto>> GetAllFollowingsAsync(string accountId)
         {
-            var user = await _context.AppUsers.FirstOrDefaultAsync(u => u.AccountId == accountId) ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
-            var followings = await _context.UserFollows.Where(uf => uf.FollowerId == user.Id).ToListAsync();
-            return [.. followings.Select(f => f.ToUserFollowDto())];
+            var id = await GetUserIdAsync(accountId);
+            return await ProjectFollows(_context.UserFollows.Where(uf => uf.FollowerId == id));
         }
+
+        private async Task<Guid> GetUserIdAsync(string accountId) =>
+            await _context.AppUsers.Where(u => u.AccountId == accountId).Select(u => (Guid?)u.Id).FirstOrDefaultAsync()
+            ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
+
+        private static Task<List<UserFollowDto>> ProjectFollows(IQueryable<UserFollow> query) =>
+            query.AsNoTracking()
+                .OrderByDescending(f => f.CreatedAt).ThenBy(f => f.FollowerId).ThenBy(f => f.FollowedId)
+                .Select(f => new UserFollowDto
+                {
+                    FollowerId = f.FollowerId,
+                    FollowedId = f.FollowedId,
+                    FollowerAccountId = f.Follower!.AccountId,
+                    FollowedAccountId = f.Followed!.AccountId,
+                    CreatedAt = f.CreatedAt
+                })
+                .ToListAsync();
 
         public async Task<PublicUserDto> GetPublicUserAsync(string accountId, AppUser? viewer)
         {
@@ -66,8 +82,8 @@ namespace backend.Repository
             pageNum = Math.Max(1, pageNum);
             pageSize = Math.Clamp(pageSize, 1, 100);
 
-            var escaped = q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
-            var contains = "%" + escaped + "%";
+            var escaped = SearchKeyword.Escape(q);
+            var contains = SearchKeyword.Contains(q);
             var prefix = escaped + "%";
             var viewerId = viewer?.Id ?? Guid.Empty;
 

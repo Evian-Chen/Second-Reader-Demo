@@ -28,6 +28,8 @@ export default {
   BOOK_INFO_NOT_FOUND: '查不到這個 ISBN 的書籍資料。',
   NO_BOOK_TO_UPLOAD: '沒有要上架的書籍。',
   IMAGE_REQUIRED: '請選擇一張圖片。',
+  BOOK_ISBN_INVALID: '請輸入有效的 ISBN（10 或 13 碼）。',
+  SEARCH_KEYWORD_TOO_SHORT: '搜尋關鍵字太短，請至少輸入 2 個字元。',
 
   CART_EMPTY: '購物車是空的。',
   CART_ITEM_NOT_FOUND: '購物車裡沒有這本書。',

@@ -37,7 +37,7 @@ public class UserTests
         Assert.Equal("me@example.com", user.Email);
         Assert.Matches(backend.Util.Accounts.AccountIdPattern, user.AccountId);
         Assert.Single(db.NotificationsFor(user, NotificationType.WelcomeMsg));
-        Assert.Equal(backend.Util.Accounts.System, db.NotificationsFor(user).Single().ActorAccountId);
+        Assert.Null(db.NotificationsFor(user).Single().ActorId);
     }
 
     [Fact]
@@ -129,21 +129,25 @@ public class UserTests
     }
 
     [Fact]
-    public async Task First_time_setup_may_pick_a_new_account_id_and_carries_related_rows_over()
+    public async Task Picking_a_new_account_id_keeps_every_relation_and_updates_the_order_snapshot()
     {
         using var db = new TestDb();
         var user = db.AddUser("random123abc");
         var other = db.AddUser("someone", withProfile: true);
         var post = Guid.NewGuid();
+        var listing = db.AddUserBook(user);
         using (var ctx = db.NewContext())
         {
-            ctx.Notifications.Add(new Notification { ReceiverAccountId = "random123abc", ActorAccountId = backend.Util.Accounts.System, NotificationType = NotificationType.WelcomeMsg });
-            ctx.Notifications.Add(new Notification { ReceiverAccountId = "someone", ActorAccountId = "random123abc", NotificationType = NotificationType.PostLiked });
-            ctx.UserFollows.Add(new UserFollow { FollowerId = user.Id, FollowedId = other.Id, FollowerAccountId = "random123abc", FollowedAccountId = "someone" });
-            ctx.UserFollows.Add(new UserFollow { FollowerId = other.Id, FollowedId = user.Id, FollowerAccountId = "someone", FollowedAccountId = "random123abc" });
+            ctx.Notifications.Add(new Notification { ReceiverId = user.Id, NotificationType = NotificationType.WelcomeMsg });
+            ctx.Notifications.Add(new Notification { ReceiverId = other.Id, ActorId = user.Id, NotificationType = NotificationType.PostLiked });
+            ctx.UserFollows.Add(new UserFollow { FollowerId = user.Id, FollowedId = other.Id });
             ctx.ReadingPosts.Add(new ReadingPost { Id = post, Title = "t", Content = "c", Rating = 3, AuthorId = user.Id });
+            var order = new Order { BuyerId = other.Id };
+            order.OrderItems.Add(new OrderItem { UserBookId = listing.Id, SellerId = user.Id, SellerAccountIdSnapshot = "random123abc" });
+            ctx.Orders.Add(order);
             ctx.SaveChanges();
-            ctx.Comments.Add(new Comment { Id = Guid.NewGuid(), PostId = post, RootId = Guid.NewGuid(), AuthorId = user.Id, AuthorAccountId = "random123abc", Content = "c" });
+            var id = Guid.NewGuid();
+            ctx.Comments.Add(new Comment { Id = id, PostId = post, RootId = id, AuthorId = user.Id, Content = "c" });
             ctx.SaveChanges();
         }
         using var s = new Services(db);
@@ -152,14 +156,11 @@ public class UserTests
 
         Assert.Equal("alice_01", updated!.AccountId);
         using var check = db.NewContext();
-        var notes = await check.Notifications.AsNoTracking().ToListAsync();
-        Assert.Contains(notes, n => n.ReceiverAccountId == "alice_01");                 // 收到的通知跟著改名
-        Assert.Contains(notes, n => n.ActorAccountId == "alice_01");                    // 觸發的通知也是
-        Assert.DoesNotContain(notes, n => n.ReceiverAccountId == "random123abc" || n.ActorAccountId == "random123abc");
-        var follows = await check.UserFollows.AsNoTracking().ToListAsync();
-        Assert.Contains(follows, f => f.FollowerAccountId == "alice_01");
-        Assert.Contains(follows, f => f.FollowedAccountId == "alice_01");
-        Assert.Equal("alice_01", (await check.Comments.AsNoTracking().SingleAsync()).AuthorAccountId);
+        Assert.Equal("alice_01", (await check.OrderItems.AsNoTracking().SingleAsync()).SellerAccountIdSnapshot);
+        Assert.Equal("alice_01", (await check.Comments.AsNoTracking().Include(c => c.Author).SingleAsync()).Author.AccountId);
+        Assert.Equal("alice_01", (await check.UserFollows.AsNoTracking().Include(f => f.Follower).SingleAsync()).Follower!.AccountId);
+        Assert.Single(db.NotificationsFor(updated, NotificationType.WelcomeMsg));
+        Assert.Equal("alice_01", Assert.Single(db.NotificationsFor(other)).Actor!.AccountId);
     }
 
     [Fact]

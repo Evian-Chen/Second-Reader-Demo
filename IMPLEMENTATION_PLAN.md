@@ -383,6 +383,19 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 
 ---
 
+> Phase 11 完成（第 13、14 項刻意延後）。`backend.Tests` 264 個、vitest 74 個通過；type-check / build 通過；新 migration 在本機暫存 Postgres 上實測升級 / 降級，主要 API 流程也跑過一輪。**尚未套用到 Neon，也還沒用真實瀏覽器驗證畫面。**
+> - 1–3：市集 / 搜尋 / 他人書架只回 `Listed`（本人看自己的全部）；穩定排序、投影查詢；`/api/books/search` 改 `ILike` + 分頁（預設 50、上限 100），關鍵字至少 2 字（中日韓 1 字即可）、上限 200。`BooksView` 加無限捲動。
+> - 4–5：C# 屬性改 `BookCondition`（JSON 不變）；上架書籍的書名 / 作者長度驗證；其餘驗證先前已完成，本次補測試。
+> - 6：`POST /api/books` 回應改為 `{ created, skipped: [{ isbn, title, reason }] }`；**ISBN 變成必填**（10–20 碼，去掉連字號後儲存）；書目用 `ON CONFLICT` 建立。
+> - 7–8：新 migration `ForeignKeysByUserId`：`Notification.ReceiverId / ActorId`、`OrderItem.SellerId`，刪除 `UserFollows` / `Comment` / `Notification` 的 AccountId 字串欄位（會先回填；收件人不存在的通知會刪除）。API 回應仍是 accountId。
+> - 9：追蹤 / 取消追蹤改為交易內原子增減；migration 順便校正舊的計數。
+> - 10：`OrderItemDto` 加 `userBookId`、`bookISBN` → `bookIsbn`；賣家帳號取快照。
+> - 11–12：每個請求有 `X-Request-Id`，非 Development 輸出 JSON log；不記 query string / 標頭 / body。Swagger 首頁列出錯誤碼。
+> - 13（拆大元件）：依原註記併入 Phase 10 UI 調整。14（`demoMocks`）：等 Clerk 與真實 API 穩定後再評估。
+> - 15：新增 `frontend/.env.development`。16：先前已完成。
+
+---
+
 ## 建議執行順序
 
 ```

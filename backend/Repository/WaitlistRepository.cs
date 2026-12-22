@@ -93,7 +93,8 @@ namespace backend.Repository
 
         public async Task<List<Waitlist>> GetAllByBookIdAsync(Guid userBookId)
         {
-            var waitlist = await _context.Waitlists.Include(w => w.AppUser).Where(w => w.UserBookId == userBookId).ToListAsync();
+            var waitlist = await _context.Waitlists.Include(w => w.AppUser).Where(w => w.UserBookId == userBookId)
+                .OrderBy(w => w.CreatedAt).ThenBy(w => w.Id).AsNoTracking().ToListAsync();
             return waitlist;
         }
 

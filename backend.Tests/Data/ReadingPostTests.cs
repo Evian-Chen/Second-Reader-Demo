@@ -139,7 +139,7 @@ public class ReadingPostTests
         using (var s = new Services(db)) await Repo(s).LikePostAsync(created.Id, s.User(fan));
         using (var ctx = db.NewContext())
         {
-            ctx.Comments.Add(new Comment { Id = Guid.NewGuid(), PostId = created.Id, RootId = Guid.NewGuid(), AuthorId = fan.Id, AuthorAccountId = fan.AccountId, Content = "c" });
+            ctx.Comments.Add(new Comment { Id = Guid.NewGuid(), PostId = created.Id, RootId = Guid.NewGuid(), AuthorId = fan.Id, Content = "c" });
             ctx.SaveChanges();
         }
 

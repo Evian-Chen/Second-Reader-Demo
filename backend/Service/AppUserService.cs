@@ -27,34 +27,61 @@ namespace backend.Service
             _notiRepo = notiRepo;
         }
 
-        public async Task<List<UserBook>> CreateUserBookAsync(List<UploadUserBooksDto> uploadDtos, AppUser appUser)
+        public async Task<UploadUserBooksResultDto> CreateUserBookAsync(List<UploadUserBooksDto> uploadDtos, AppUser appUser)
         {
-            var userBooksModels = new List<UserBook>();
-            foreach (var dto in uploadDtos)
-            {
-                // 同一個使用者不允許上傳同本書兩次
-                var existing = await _context.UserBooks.Include(u => u.AppUser).Where(u => u.AppUser!.AccountId == appUser.AccountId && u.Book!.ISBN == dto.Book.ISBN).FirstOrDefaultAsync();
-                if (existing != null) continue;
+            // 先整批驗證，避免做到一半才失敗
+            var items = uploadDtos.Select(dto => (Dto: dto, Isbn: Util.Isbn.Normalize(dto.Book.ISBN))).ToList();
+            if (items.Any(i => i.Isbn.Length is < 10 or > 20))
+                throw new BadRequestException(ErrorCodes.BookIsbnInvalid, "Every book needs a valid ISBN.");
 
-                // 確認所有要新增的書都存在 Books 資料表
-                var book = await _context.Books.FirstOrDefaultAsync(b => b.ISBN == dto.Book.ISBN);
-                if (book == null)
+            return await _context.RunInTransactionAsync(async () =>
+            {
+                var result = new UploadUserBooksResultDto();
+                var created = new List<UserBook>();
+                var seen = new HashSet<string>();
+
+                foreach (var (dto, isbn) in items)
                 {
-                    var bookModel = dto.Book.ToBookModelDto();
-                    book = _context.Books.Add(bookModel).Entity;
+                    void Skip(string reason) => result.Skipped.Add(new SkippedUploadDto { ISBN = isbn, Title = dto.Book.Title, Reason = reason });
+
+                    if (!seen.Add(isbn)) { Skip(SkippedUploadDto.DuplicateInRequest); continue; }
+
+                    // 同一個使用者不允許上傳同本書兩次
+                    if (await _context.UserBooks.AnyAsync(u => u.AppUser!.Id == appUser.Id && u.Book!.ISBN == isbn))
+                    {
+                        Skip(SkippedUploadDto.AlreadyListed);
+                        continue;
+                    }
+
+                    var book = await GetOrCreateBookAsync(dto, isbn);
+
+                    var model = dto.ToUserBookModelFromUpload();
+                    model.AppUser = appUser;
+                    model.UserBookStatus = Enums.UserBookStatus.Listed;
+                    model.Book = book;
+                    _context.UserBooks.Add(model);
+                    created.Add(model);
                 }
 
-                var model = dto.ToUserBookModelFromUpload();
-                model.AppUser = appUser;
-                model.UserBookStatus = Enums.UserBookStatus.Listed;
-                model.Book = book;
+                await _context.SaveChangesAsync();
+                result.Created = created.Select(u => u.ToUserBookSummaryDto()).ToList();
+                return result;
+            });
+        }
 
-                userBooksModels.Add(model);
-            }
-            await _context.UserBooks.AddRangeAsync(userBooksModels);
-            await _context.SaveChangesAsync();
+        /// <summary>
+        /// 取得或建立書目。用 ON CONFLICT DO NOTHING：兩個賣家同時上架同一個新 ISBN 時，
+        /// 晚到的一方直接讀到先建立的那筆（在交易裡丟唯一衝突會讓整個 Postgres 交易失效，不能靠 catch）。
+        /// </summary>
+        private async Task<Book> GetOrCreateBookAsync(UploadUserBooksDto dto, string isbn)
+        {
+            var existing = await _context.Books.FirstOrDefaultAsync(b => b.ISBN == isbn);
+            if (existing != null) return existing;
 
-            return userBooksModels;
+            var model = dto.Book.ToBookModelDto();
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $@"INSERT INTO ""Book"" (""Id"", ""Title"", ""ISBN"", ""Author"", ""Description"", ""BookCategory"") VALUES ({model.Id}, {model.Title}, {isbn}, {model.Author}, {model.Description}, {(int)model.BookCategory}) ON CONFLICT (""ISBN"") DO NOTHING");
+            return await _context.Books.FirstAsync(b => b.ISBN == isbn);
         }
 
         public async Task<AppUser> EnsureLocalUserAsync(string clerkUserId, string? email)

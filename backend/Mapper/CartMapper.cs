@@ -27,7 +27,7 @@ namespace backend.Mapper
                 CartId = item.CartId,
                 UserBookId = item.UserBookId,
                 Price = item.UserBook.Price,
-                bookCondition = item.UserBook.BookCondition,
+                BookCondition = item.UserBook.BookCondition,
                 SellerPayMethods = paymethods,
                 SellerDeliveryMethods = deliveryMethods,
                 UserBookStatus = item.UserBook.UserBookStatus,
@@ -43,6 +43,7 @@ namespace backend.Mapper
                 CreatedAt = cart.CreatedAt,
                 AccountId = cart.AppUser!.AccountId,
                 CartItems = cart.CartItems
+                            .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
                             .Select(c => c.ToCartItemListingFromCartItem()).ToList()
             };
         }
@@ -66,7 +67,8 @@ namespace backend.Mapper
                 BuyerPayMethodSnapshot = PayMethod.Undefined,
                 BuyerDeliveryMethodSnapshot = DeliveryMethod.Undefined,
 
-                SellerAccountIdSnapshot = ub.AppUser!.AccountId
+                SellerAccountIdSnapshot = ub.AppUser!.AccountId,
+                SellerId = ub.AppUser.Id
             };
             return orderItem;
         }

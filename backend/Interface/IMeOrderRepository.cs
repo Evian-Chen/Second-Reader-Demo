@@ -9,7 +9,7 @@ namespace backend.Interface
 {
     public interface IMeOrderRepository
     {
-        Task<List<OrderDto>?> GetAllOrderAsync(AppUser user);
+        Task<List<OrderDto>> GetAllOrderAsync(AppUser user);
         Task<OrderDto?> GetOrderByIdAsync(AppUser user, Guid orderId);
         Task<OrderItemDto?> CompleteOrderItemByIdAsync(AppUser user, Guid orderItemId);
         Task<OrderItemDto?> GetOrderItemByIdAsync(AppUser user, Guid orderItemId);

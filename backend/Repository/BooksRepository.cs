@@ -11,6 +11,7 @@ using backend.Enums;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
+using backend.Util;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
@@ -81,7 +82,7 @@ namespace backend.Repository
             UserBookStateMachine.Instance.EnsureTransition(userBook.UserBookStatus, updateUserBookDto.UserBookStatus);
 
             var wasListed = userBook.UserBookStatus == UserBookStatus.Listed;
-            userBook.BookCondition = updateUserBookDto.bookCondition;
+            userBook.BookCondition = updateUserBookDto.BookCondition;
             userBook.Price = updateUserBookDto.Price;
             userBook.UserBookStatus = updateUserBookDto.UserBookStatus;
             userBook.UpdatedAt = DateTime.UtcNow;
@@ -101,12 +102,21 @@ namespace backend.Repository
             return userBook;
         }
 
-        public async Task<List<UserBook>?> GetAllAsync(int pageNum, int pageSize)
+        /// <summary>市集列表只顯示上架中的書；新上架在前，CreatedAt 相同時以 Id 排序（翻頁才穩定）。</summary>
+        public Task<List<UserBookSummaryDto>> GetAllAsync(int pageNum, int pageSize)
+            => PageAsync(Listed(), pageNum, pageSize);
+
+        private IQueryable<UserBook> Listed() => _context.UserBooks.Where(ub => ub.UserBookStatus == UserBookStatus.Listed);
+
+        private static IQueryable<UserBook> Ordered(IQueryable<UserBook> query) =>
+            query.OrderByDescending(ub => ub.CreatedAt).ThenBy(ub => ub.Id);
+
+        private static Task<List<UserBookSummaryDto>> PageAsync(IQueryable<UserBook> query, int pageNum, int pageSize)
         {
-            var bookModels = _context.UserBooks.Include(ub => ub.AppUser).Include(ub => ub.Book);
-            if (bookModels == null) return null;
-            var skipNum = (pageNum - 1) * pageSize;
-            return await bookModels.Skip(skipNum).Take(pageSize).ToListAsync();
+            pageNum = Math.Max(1, pageNum);
+            pageSize = Math.Clamp(pageSize, 1, 100);
+            return Ordered(query).Skip((pageNum - 1) * pageSize).Take(pageSize)
+                .AsNoTracking().Select(BooksMapper.SummaryProjection).ToListAsync();
         }
 
         public async Task<UserBook?> GetBookByIdAsync(Guid id)
@@ -121,57 +131,64 @@ namespace backend.Repository
             return bookModel;
         }
 
-        public async Task<List<UserBook>?> GetBooksByAccountIdAsync(string accountId, UserBookStatusFilterDto query)
+        public Task<List<UserBookSummaryDto>> GetBooksByAccountIdAsync(string accountId, UserBookStatusFilterDto query, AppUser? viewer)
         {
-            var books = _context.UserBooks.Include(b => b.Book)
-                                            .Include(b => b.AppUser)
-                                            .Where(b => b.AppUser!.AccountId == accountId)
-                                            .AsQueryable();
+            // 本人可看到自己所有狀態的書；其他人（含未登入）只看得到上架中的
+            var isOwner = viewer != null && viewer.AccountId == accountId;
+            var books = (isOwner ? _context.UserBooks : Listed()).Where(b => b.AppUser!.AccountId == accountId);
             if (query.Status.HasValue)
             {
                 books = books.Where(b => b.UserBookStatus == query.Status.Value);
             }
-            return await books.ToListAsync();
+            return Ordered(books).AsNoTracking().Select(BooksMapper.SummaryProjection).ToListAsync();
         }
 
-        public async Task<List<UserBook>?> GetBookSearchResult(string? title, string? author, string? sellerAccount, string? sellerDisplayName, BookCategory? bookCategory, string? isbn, string? keyword)
+        public Task<List<UserBookSummaryDto>> SearchAsync(string? title, string? author, string? sellerAccount, string? sellerDisplayName, BookCategory? bookCategory, string? isbn, string? keyword, int pageNum, int pageSize)
         {
-            var userBooks = _context.UserBooks
-                .Include(ub => ub.Book)
-                .Include(ub => ub.AppUser)
-                    .ThenInclude(au => au!.UserProfile)
-                .AsQueryable();
-            if (!string.IsNullOrWhiteSpace(title))
+            title = SearchKeyword.Validate(title);
+            author = SearchKeyword.Validate(author);
+            sellerAccount = SearchKeyword.Validate(sellerAccount);
+            sellerDisplayName = SearchKeyword.Validate(sellerDisplayName);
+            keyword = SearchKeyword.Validate(keyword);
+
+            var userBooks = Listed();
+            if (title != null)
             {
-                userBooks = userBooks.Where(b => b.Book!.Title.Contains(title));
+                var pattern = SearchKeyword.Contains(title);
+                userBooks = userBooks.Where(ub => EF.Functions.ILike(ub.Book!.Title, pattern, "\\"));
             }
-            if (!string.IsNullOrWhiteSpace(author))
+            if (author != null)
             {
-                userBooks = userBooks.Where(ub => ub.Book!.Author.Contains(author));
+                var pattern = SearchKeyword.Contains(author);
+                userBooks = userBooks.Where(ub => EF.Functions.ILike(ub.Book!.Author, pattern, "\\"));
             }
-            if (!string.IsNullOrWhiteSpace(sellerAccount))
+            if (sellerAccount != null)
             {
-                userBooks = userBooks.Where(ub => ub.AppUser!.AccountId.Contains(sellerAccount));
+                var pattern = SearchKeyword.Contains(sellerAccount);
+                userBooks = userBooks.Where(ub => EF.Functions.ILike(ub.AppUser!.AccountId, pattern, "\\"));
             }
-            if (!string.IsNullOrWhiteSpace(sellerDisplayName))
+            if (sellerDisplayName != null)
             {
-                userBooks = userBooks.Where(ub => ub.AppUser!.UserProfile!.DisplayName.Contains(sellerDisplayName));
+                var pattern = SearchKeyword.Contains(sellerDisplayName);
+                userBooks = userBooks.Where(ub => EF.Functions.ILike(ub.AppUser!.UserProfile!.DisplayName, pattern, "\\"));
             }
             if (!string.IsNullOrWhiteSpace(isbn))
             {
-                userBooks = userBooks.Where(ub => ub.Book!.ISBN == isbn);
+                var normalized = Isbn.Normalize(isbn);
+                userBooks = userBooks.Where(ub => ub.Book!.ISBN == normalized);
             }
             if (bookCategory.HasValue)
             {
                 userBooks = userBooks.Where(ub => ub.Book!.BookCategory == bookCategory);
             }
-            if (!string.IsNullOrWhiteSpace(keyword))
+            if (keyword != null)
             {
-                userBooks = userBooks.Where(ub => ub.Book!.Description.Contains(keyword) || ub.Book.Title.Contains(keyword));
+                var pattern = SearchKeyword.Contains(keyword);
+                userBooks = userBooks.Where(ub => EF.Functions.ILike(ub.Book!.Title, pattern, "\\")
+                                               || EF.Functions.ILike(ub.Book!.Description, pattern, "\\"));
             }
 
-            return await userBooks.ToListAsync();
+            return PageAsync(userBooks, pageNum, pageSize);
         }
-
     }
 }

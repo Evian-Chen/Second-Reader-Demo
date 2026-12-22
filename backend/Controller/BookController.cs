@@ -47,10 +47,7 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<UserBookSummaryDto>>> GetAllBooks([FromQuery] int pageNum = 1, [FromQuery] int pageSize = 10)
         {
-            pageNum = Math.Max(1, pageNum);
-            pageSize = Math.Clamp(pageSize, 1, 100);
-            var books = await _booksRepo.GetAllAsync(pageNum, pageSize) ?? [];
-            return Ok(books.Select(b => b.ToUserBookSummaryDto()).ToList());
+            return Ok(await _booksRepo.GetAllAsync(pageNum, pageSize));
         }
 
         /// <summary>
@@ -97,8 +94,8 @@ namespace backend.Controller
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<ActionResult<List<UserBookSummaryDto>>> GetBooksByAccountId([FromRoute] string accountId, [FromQuery] UserBookStatusFilterDto query)
         {
-            var books = await _booksRepo.GetBooksByAccountIdAsync(accountId, query) ?? [];
-            return Ok(books.Select(b => b.ToUserBookSummaryDto()).ToList());
+            var viewer = HttpContext.Items["AppUser"] as AppUser;
+            return Ok(await _booksRepo.GetBooksByAccountIdAsync(accountId, query, viewer));
         }
 
         /// <summary>
@@ -165,10 +162,9 @@ namespace backend.Controller
         [HttpGet("search")]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserBookSummaryDto>>> GetBookSearchResult([FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? sellerAccount, [FromQuery] string? sellerDisplayName, [FromQuery] BookCategory? bookCategory, [FromQuery] string? isbn, [FromQuery] string? keyword)
+        public async Task<ActionResult<List<UserBookSummaryDto>>> GetBookSearchResult([FromQuery] string? title, [FromQuery] string? author, [FromQuery] string? sellerAccount, [FromQuery] string? sellerDisplayName, [FromQuery] BookCategory? bookCategory, [FromQuery] string? isbn, [FromQuery] string? keyword, [FromQuery] int pageNum = 1, [FromQuery] int pageSize = 50)
         {
-            var resultList = await _booksRepo.GetBookSearchResult(title, author, sellerAccount, sellerDisplayName, bookCategory, isbn, keyword) ?? [];
-            return Ok(resultList.Select(b => b.ToUserBookSummaryDto()));
+            return Ok(await _booksRepo.SearchAsync(title, author, sellerAccount, sellerDisplayName, bookCategory, isbn, keyword, pageNum, pageSize));
         }
 
         /// <summary>
@@ -181,13 +177,12 @@ namespace backend.Controller
         [Authorize]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserBookSummaryDto>>> UploadBooks([FromBody] List<UploadUserBooksDto> uploadDtos)
+        public async Task<ActionResult<UploadUserBooksResultDto>> UploadBooks([FromBody] List<UploadUserBooksDto> uploadDtos)
         {
             var appUser = user;
             if (uploadDtos == null || uploadDtos.Count == 0) throw new BadRequestException(ErrorCodes.NoBookToUpload, "No book to upload.");
 
-            var uploadedBooksModels = await _userService.CreateUserBookAsync(uploadDtos, appUser);
-            return Ok(uploadedBooksModels.Select(u => u.ToUserBookSummaryDto()).ToList());
+            return Ok(await _userService.CreateUserBookAsync(uploadDtos, appUser));
         }
 
         /// <summary>

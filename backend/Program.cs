@@ -18,11 +18,18 @@ EnvFile.LoadFromParents(Directory.GetCurrentDirectory());
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 日誌：帶 scope（request id）；非 Development 輸出 JSON 方便查詢
+builder.Logging.ClearProviders();
+if (builder.Environment.IsDevelopment())
+    builder.Logging.AddSimpleConsole(o => o.IncludeScopes = true);
+else
+    builder.Logging.AddJsonConsole(o => o.IncludeScopes = true);
+
 // Add services to the container.
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "SecondReader API", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "SecondReader API", Version = "v1", Description = ApiDocs.ErrorCodeDescription() });
 
     // 讀取 XML 文檔註釋
     var xmlFile = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -134,7 +141,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .WithExposedHeaders(RequestLoggingMiddleware.HeaderName));
 });
 
 // Auth：正式環境使用 Clerk JWT；本機開發可切換成假驗證（Bearer <任意字串> 當作使用者 ID）
@@ -209,6 +217,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 app.UseCors("Frontend");
+
+app.UseMiddleware<RequestLoggingMiddleware>();  // 放在例外處理外層，才記得到最後的狀態碼
 
 app.UseMiddleware<ApiExceptionMiddleware>();
 app.UseAuthentication();

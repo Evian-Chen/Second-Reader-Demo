@@ -9,8 +9,8 @@ namespace backend.Model
     {
         public Guid FollowerId { get; set; }
         public Guid FollowedId { get; set; }
-        public string FollowerAccountId { get; set; } = string.Empty;
-        public string FollowedAccountId { get; set; } = string.Empty;
+        public AppUser? Follower { get; set; }
+        public AppUser? Followed { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

@@ -129,7 +129,8 @@ const submit = async () => {
     return
   }
   if (!authStore.userProfile) return
-  if (!form.title.trim() || !form.author.trim()) {
+  const isbn = form.isbn.replace(/[^0-9a-z]/gi, '')
+  if (!form.title.trim() || !form.author.trim() || isbn.length < 10 || isbn.length > 20) {
     notify.warning(t('books.upload.required'))
     return
   }
@@ -153,7 +154,12 @@ const submit = async () => {
         price: form.price,
       },
     }
-    await secondReaderService.uploadBooks([payload])
+    const { data } = await secondReaderService.uploadBooks([payload])
+    if (data.created.length === 0) {
+      // 一次只上架一本：沒有建立代表被略過，留在表單讓使用者修改
+      notify.warning(t('books.upload.alreadyListed'))
+      return
+    }
     notify.success(t('books.upload.success'))
     await router.push('/me/books')
   } catch (err) {

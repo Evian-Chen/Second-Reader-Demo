@@ -22,27 +22,27 @@ namespace backend.Repository
             _context = context;
         }
 
-        public async Task<List<SavedBookDto>?> GetAllSavedBooksAsync(AppUser user)
+        public async Task<List<SavedBookDto>> GetAllSavedBooksAsync(AppUser user)
         {
-            var books = await _context.SavedBooks
+            var books = await _context.SavedBooks.AsNoTracking()
+                .Include(s => s.User)
                 .Include(s => s.UserBook).ThenInclude(ub => ub.Book)
                 .Include(s => s.UserBook).ThenInclude(ub => ub.AppUser)
                 .Where(s => s.UserId == user.Id)
+                .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.UserBookId)
                 .ToListAsync();
-            if (books == null) return null;
-
             return books.Select(b => b.ToSavedBookDto()).ToList();
         }
 
-        public async Task<List<SavedPostDto>?> GetAllSavedPostsAsync(AppUser user)
+        public async Task<List<SavedPostDto>> GetAllSavedPostsAsync(AppUser user)
         {
-            var posts = await _context.SavedPosts
+            var posts = await _context.SavedPosts.AsNoTracking()
+                .Include(s => s.User)
                 .Include(s => s.ReadingPost).ThenInclude(p => p!.AppUser)
                 .Include(s => s.ReadingPost).ThenInclude(p => p!.Book)
                 .Where(s => s.UserId == user.Id)
+                .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.PostId)
                 .ToListAsync();
-            if (posts == null) return null;
-
             return posts.Select(p => p.ToSavedPostDto()).ToList();
         }
 

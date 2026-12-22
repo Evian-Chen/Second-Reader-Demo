@@ -44,7 +44,7 @@ namespace backend.Service
             if (keyword.Length == 0) return [];
             limit = Math.Clamp(limit, 1, 50);
 
-            var pattern = "%" + keyword.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var pattern = SearchKeyword.Contains(keyword);
             var books = await _context.Books.AsNoTracking()
                 .Where(b => EF.Functions.ILike(b.Title, pattern, "\\")
                          || EF.Functions.ILike(b.Author, pattern, "\\")
@@ -63,7 +63,7 @@ namespace backend.Service
             pageNum = Math.Max(1, pageNum);
             pageSize = Math.Clamp(pageSize, 1, 100);
 
-            var pattern = "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var pattern = SearchKeyword.Contains(q);
             return await _context.Books.AsNoTracking()
                 .Where(b => EF.Functions.ILike(b.Title, pattern, "\\"))
                 .OrderBy(b => b.Title).ThenBy(b => b.Id)
@@ -82,7 +82,7 @@ namespace backend.Service
 
         public async Task<CatalogBookDto> GetOrCreateByIsbnAsync(string isbn)
         {
-            isbn = new string(isbn.Where(char.IsLetterOrDigit).ToArray());  // 去掉連字號與空白
+            isbn = Isbn.Normalize(isbn);
             if (isbn.Length is < 10 or > 20)
                 throw new BadRequestException(ErrorCodes.ValidationError, "Invalid ISBN.");
 

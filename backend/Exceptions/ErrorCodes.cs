@@ -35,6 +35,8 @@ namespace backend.Exceptions
         public const string BookInfoNotFound = "BOOK_INFO_NOT_FOUND";
         public const string NoBookToUpload = "NO_BOOK_TO_UPLOAD";
         public const string ImageRequired = "IMAGE_REQUIRED";
+        public const string BookIsbnInvalid = "BOOK_ISBN_INVALID";
+        public const string SearchKeywordTooShort = "SEARCH_KEYWORD_TOO_SHORT";
 
         // 購物車 / 訂單
         public const string CartEmpty = "CART_EMPTY";

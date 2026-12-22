@@ -56,7 +56,7 @@ public static class DbAssert
     public static List<Notification> NotificationsFor(this TestDb db, AppUser user, Enums.NotificationType? type = null)
     {
         using var ctx = db.NewContext();
-        var q = ctx.Notifications.AsNoTracking().Where(n => n.ReceiverAccountId == user.AccountId);
+        var q = ctx.Notifications.AsNoTracking().Include(n => n.Actor).Where(n => n.ReceiverId == user.Id);
         if (type != null) q = q.Where(n => n.NotificationType == type);
         return q.OrderBy(n => n.CreatedAt).ToList();
     }

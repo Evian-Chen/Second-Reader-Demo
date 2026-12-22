@@ -47,14 +47,14 @@ namespace backend.Controller
 
         [HttpGet("{accountId}/followers")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserFollowDto>?>> GetAllFollowers([FromRoute] string accountId)
+        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowers([FromRoute] string accountId)
         {
             return await _userRepo.GetAllFollowersAsync(accountId);
         }
 
         [HttpGet("{accountId}/followings")]
         [ProducesResponseType(StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<UserFollowDto>?>> GetAllFollowings([FromRoute] string accountId)
+        public async Task<ActionResult<List<UserFollowDto>>> GetAllFollowings([FromRoute] string accountId)
         {
             return await _userRepo.GetAllFollowingsAsync(accountId);
         }

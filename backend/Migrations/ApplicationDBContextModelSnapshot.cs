@@ -172,10 +172,6 @@ namespace backend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("AuthorAccountId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uuid");
 
@@ -241,9 +237,8 @@ namespace backend.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ActorAccountId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -258,16 +253,17 @@ namespace backend.Migrations
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("ReceiverAccountId")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("UnRead")
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReceiverAccountId", "UnRead");
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("ReceiverId", "UnRead");
 
                     b.ToTable("Notification");
                 });
@@ -340,12 +336,17 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("UserBookId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("OrderId");
+
+                    b.HasIndex("SellerId");
 
                     b.HasIndex("UserBookId");
 
@@ -539,14 +540,6 @@ namespace backend.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("FollowedAccountId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("FollowerAccountId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.HasKey("FollowerId", "FollowedId");
 
                     b.HasIndex("FollowedId");
@@ -683,6 +676,24 @@ namespace backend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("backend.Model.Notification", b =>
+                {
+                    b.HasOne("backend.Model.AppUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("backend.Model.AppUser", "Receiver")
+                        .WithMany()
+                        .HasForeignKey("ReceiverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Receiver");
+                });
+
             modelBuilder.Entity("backend.Model.Order", b =>
                 {
                     b.HasOne("backend.Model.AppUser", "Buyer")
@@ -702,6 +713,12 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("backend.Model.AppUser", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("backend.Model.UserBook", "UserBook")
                         .WithMany()
                         .HasForeignKey("UserBookId")
@@ -709,6 +726,8 @@ namespace backend.Migrations
                         .IsRequired();
 
                     b.Navigation("Order");
+
+                    b.Navigation("Seller");
 
                     b.Navigation("UserBook");
                 });
@@ -835,17 +854,21 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Model.UserFollow", b =>
                 {
-                    b.HasOne("backend.Model.AppUser", null)
+                    b.HasOne("backend.Model.AppUser", "Followed")
                         .WithMany()
                         .HasForeignKey("FollowedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("backend.Model.AppUser", null)
+                    b.HasOne("backend.Model.AppUser", "Follower")
                         .WithMany()
                         .HasForeignKey("FollowerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Followed");
+
+                    b.Navigation("Follower");
                 });
 
             modelBuilder.Entity("backend.Model.UserProfile", b =>

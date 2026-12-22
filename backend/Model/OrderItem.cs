@@ -29,6 +29,9 @@ namespace backend.Model
         public PayMethod BuyerPayMethodSnapshot { get; set; }
         public DeliveryMethod BuyerDeliveryMethodSnapshot { get; set; }
 
-        public string SellerAccountIdSnapshot { get; set; } = string.Empty;
+        public string SellerAccountIdSnapshot { get; set; } = string.Empty;  // 顯示用；授權與查詢一律用 SellerId
+
+        public Guid SellerId { get; set; }  // FK -> AppUser
+        public AppUser? Seller { get; set; }
     }
 }

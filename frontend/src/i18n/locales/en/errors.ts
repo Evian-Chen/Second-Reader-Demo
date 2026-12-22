@@ -28,6 +28,8 @@ export default {
   BOOK_INFO_NOT_FOUND: 'No book information found for this ISBN.',
   NO_BOOK_TO_UPLOAD: 'There are no books to list.',
   IMAGE_REQUIRED: 'Please choose an image.',
+  BOOK_ISBN_INVALID: 'Please enter a valid ISBN (10 or 13 digits).',
+  SEARCH_KEYWORD_TOO_SHORT: 'That search term is too short. Enter at least 2 characters.',
 
   CART_EMPTY: 'Your cart is empty.',
   CART_ITEM_NOT_FOUND: 'That book is not in your cart.',

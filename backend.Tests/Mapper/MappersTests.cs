@@ -59,7 +59,7 @@ public class MappersTests
     public void Live_comment_keeps_its_content_and_thread_fields()
     {
         var root = Guid.NewGuid();
-        var dto = new Comment { Content = "hi", RootId = root, Depth = 2, ChildCommentCount = 5, AuthorAccountId = "bob" }.FromCommentModelToCommentDto();
+        var dto = new Comment { Content = "hi", RootId = root, Depth = 2, ChildCommentCount = 5, Author = new AppUser { AccountId = "bob" } }.FromCommentModelToCommentDto();
         Assert.Equal("hi", dto.Content);
         Assert.Equal(root, dto.RootId);
         Assert.Equal(2, dto.Depth);
@@ -155,7 +155,7 @@ public class MappersTests
         var order = new Order();
         order.OrderItems.Add(new OrderItem
         {
-            UserBook = ub, Price = 100, BookTitleSnapshot = "Snap", BookIsbnSnapshot = "123", BookAuthorSnapshot = "A",
+            UserBook = ub, Price = 100, SellerAccountIdSnapshot = "seller", BookTitleSnapshot = "Snap", BookIsbnSnapshot = "123", BookAuthorSnapshot = "A",
             BookConditionSnapshot = BookCondition.Good, BuyerPayMethodSnapshot = PayMethod.Cash,
             BuyerDeliveryMethodSnapshot = DeliveryMethod.Mail, OrderItemStatus = OrderItemStatus.Accepted,
         });
@@ -184,7 +184,7 @@ public class MappersTests
     [Fact]
     public void Follow_dto_copies_both_sides()
     {
-        var f = new UserFollow { FollowerId = Guid.NewGuid(), FollowedId = Guid.NewGuid(), FollowerAccountId = "a", FollowedAccountId = "b" };
+        var f = new UserFollow { FollowerId = Guid.NewGuid(), FollowedId = Guid.NewGuid(), Follower = User("a"), Followed = User("b") };
         var dto = f.ToUserFollowDto();
         Assert.Equal(("a", "b"), (dto.FollowerAccountId, dto.FollowedAccountId));
         Assert.Equal(f.FollowerId, dto.FollowerId);

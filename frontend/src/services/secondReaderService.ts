@@ -17,6 +17,7 @@ import type {
   UpdateReadingPostPayload,
   UpdateUserBookPayload,
   UploadUserBookPayload,
+  UploadUserBooksResultDto,
   UserBookListingDetailDto,
   UserBookSummaryDto,
   UserDto,
@@ -69,8 +70,8 @@ export const secondReaderService = {
     })
   },
 
-  searchBooks(keyword: string) {
-    return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword } })
+  searchBooks(keyword: string, pageNum = 1, pageSize = 20) {
+    return api.get<UserBookSummaryDto[]>('/api/books/search', { params: { keyword, pageNum, pageSize } })
   },
 
   /** 發文選書用：依關鍵字找書目（Book 表），回傳最多 limit 筆 */
@@ -161,7 +162,7 @@ export const secondReaderService = {
   },
 
   uploadBooks(payload: UploadUserBookPayload[]) {
-    return api.post<UserBookSummaryDto[]>('/api/books', payload)
+    return api.post<UploadUserBooksResultDto>('/api/books', payload)
   },
 
   /**

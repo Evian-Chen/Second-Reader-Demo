@@ -171,6 +171,7 @@ public class StateTransitionsTests
             UserBookId = ub.Id,
             OrderItemStatus = status,
             SellerAccountIdSnapshot = seller.AccountId,
+            SellerId = seller.Id,
             Price = 100,
         };
         ctx.Orders.Add(order);

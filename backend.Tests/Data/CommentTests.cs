@@ -124,7 +124,7 @@ public class CommentTests
 
         var notes = f.Db.NotificationsFor(f.Author, NotificationType.InformPostCreaterNewComment);
         var only = Assert.Single(notes);
-        Assert.Equal(f.Commenter.AccountId, only.ActorAccountId);
+        Assert.Equal(f.Commenter.AccountId, only.Actor!.AccountId);
         Assert.Contains(f.Post.Id.ToString(), only.ParamsJson, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -138,7 +138,7 @@ public class CommentTests
         await f.Comment(f.Commenter, "self reply", root.Id);
 
         var notes = f.Db.NotificationsFor(f.Commenter, NotificationType.InformRootCommentCreaterNewComment);
-        Assert.Equal(f.Third.AccountId, Assert.Single(notes).ActorAccountId);
+        Assert.Equal(f.Third.AccountId, Assert.Single(notes).Actor!.AccountId);
     }
 
     [Fact]

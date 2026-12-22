@@ -9,7 +9,7 @@ namespace backend.Mapper
 {
     public static class CommentMapper
     {
-        public static CommentDto FromCommentModelToCommentDto(this Comment model)
+        public static CommentDto FromCommentModelToCommentDto(this Comment model, string? authorAccountId = null)
         {
             return new CommentDto
             {
@@ -23,7 +23,7 @@ namespace backend.Mapper
                 Depth = model.Depth,
                 ChildCommentCount = model.ChildCommentCount,
                 AuthorId = model.AuthorId,
-                AuthorAccountId = model.AuthorAccountId
+                AuthorAccountId = authorAccountId ?? model.Author?.AccountId ?? string.Empty  // 查詢時需 Include(Author)
             };
         }
     }

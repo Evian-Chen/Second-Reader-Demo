@@ -11,8 +11,8 @@ namespace backend.Interface
 {
     public interface IMeSavedRepository
     {
-        Task<List<SavedPostDto>?> GetAllSavedPostsAsync(AppUser user);
-        Task<List<SavedBookDto>?> GetAllSavedBooksAsync(AppUser user);
+        Task<List<SavedPostDto>> GetAllSavedPostsAsync(AppUser user);
+        Task<List<SavedBookDto>> GetAllSavedBooksAsync(AppUser user);
         Task SavedPostById(AppUser user, Guid postId);
         Task<bool> RemovePostById(AppUser user, Guid postId);
         Task SavedBookById(AppUser user, Guid bookId);

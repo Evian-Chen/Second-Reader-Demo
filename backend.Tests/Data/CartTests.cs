@@ -323,7 +323,7 @@ public class CartTests
         var item = order.OrderItems.Single();
         Assert.Equal(250, item.Price);
         Assert.Equal("Dune", item.BookTitle);
-        Assert.Equal("9780441013593", item.BookISBN);
+        Assert.Equal("9780441013593", item.BookIsbn);
         Assert.Equal(BookCondition.Good, item.BookCondition);
     }
 

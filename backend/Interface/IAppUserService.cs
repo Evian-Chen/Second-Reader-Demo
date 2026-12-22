@@ -10,6 +10,6 @@ namespace backend.Interface
         /// 已存在且 Clerk 提供了不同的 email 時，同步更新 email。
         /// </summary>
         Task<AppUser> EnsureLocalUserAsync(string clerkUserId, string? email);
-        Task<List<UserBook>> CreateUserBookAsync(List<UploadUserBooksDto> uploadDtos, AppUser appUser);
+        Task<UploadUserBooksResultDto> CreateUserBookAsync(List<UploadUserBooksDto> uploadDtos, AppUser appUser);
     }
 }

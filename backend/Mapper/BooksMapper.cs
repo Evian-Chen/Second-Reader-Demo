@@ -17,7 +17,7 @@ namespace backend.Mapper
             return new UserBookListingDetailDto
             {
                 UserBookId = userBook.Id,
-                bookCondition = userBook.BookCondition,
+                BookCondition = userBook.BookCondition,
                 SellerPayMethods = userBook.SellerPayMethods.Select(pm => pm.PayMethod).ToList(),
                 SellerDeliveryMethods = userBook.SellerDeliveryMethods.Select(pm => pm.DeliveryMethod).ToList(),
                 Price = userBook.Price,
@@ -56,11 +56,25 @@ namespace backend.Mapper
             };
         }
 
+        /// <summary>列表查詢用的投影（只取需要的欄位，不需要 Include）</summary>
+        public static readonly System.Linq.Expressions.Expression<Func<UserBook, UserBookSummaryDto>> SummaryProjection = ub => new UserBookSummaryDto
+        {
+            UserBookId = ub.Id,
+            Title = ub.Book!.Title,
+            ISBN = ub.Book.ISBN,
+            Author = ub.Book.Author,
+            Description = ub.Book.Description,
+            BookCategory = ub.Book.BookCategory,
+            UserBookStatus = ub.UserBookStatus,
+            SellerAccountId = ub.AppUser!.AccountId,
+            Price = ub.Price
+        };
+
         public static UserBook ToUserBookModelFromUpload(this UploadUserBooksDto uploadDto)
         {
             return new UserBook
             {
-                BookCondition = uploadDto.bookCondition,
+                BookCondition = uploadDto.BookCondition,
                 SellerPayMethods = uploadDto.SellerPayMethods
                     .Select(pm => new UserBookPayMethod { PayMethod = pm })
                     .ToList(),

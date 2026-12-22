@@ -12,9 +12,11 @@ namespace backend.Model
     public class Notification
     {
         public Guid Id { get; set; } = Guid.NewGuid();
-        public string ReceiverAccountId { get; set; } = string.Empty;
-        /// <summary>觸發通知的人（買家 / 賣家 / 留言者…）；系統通知為 "System"</summary>
-        public string ActorAccountId { get; set; } = string.Empty;
+        public Guid ReceiverId { get; set; }  // FK -> AppUser
+        public AppUser? Receiver { get; set; }
+        /// <summary>觸發通知的人（買家 / 賣家 / 留言者…）；系統通知為 null</summary>
+        public Guid? ActorId { get; set; }  // FK -> AppUser
+        public AppUser? Actor { get; set; }
         public NotificationType NotificationType { get; set; }
         /// <summary>JSON 物件（camelCase 鍵），內容依類型而定，見 MeNotificationRepository</summary>
         [Column(TypeName = "jsonb")]

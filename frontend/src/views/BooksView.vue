@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useInfiniteList } from '@/composables/useInfiniteList'
 import { RouterLink, useRoute } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { UserBookSummaryDto } from '@/api/types/secondReader'
@@ -14,59 +15,51 @@ import { formatPrice } from '@/i18n/format'
 const { t, te } = useI18n()
 const statusLabel = (s: string) => (te(`books.status.${s}`) ? t(`books.status.${s}`) : s)
 const route = useRoute()
-const books = ref<UserBookSummaryDto[]>([])
 const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
-const loading = ref(false)
 const error = ref('')
 const authStore = useAuthStore()
+// 目前清單實際使用的關鍵字（輸入框改了但還沒送出時，翻頁仍用舊的）
+let activeKeyword = ''
 
-const fetchBooks = async () => {
-  if (isDemoMode) {
-    books.value = [...demoBooks]
-    return
-  }
-  loading.value = true
-  error.value = ''
-  try {
-    const { data } = await secondReaderService.getBooks()
-    books.value = data
-  } catch (err) {
-    error.value = errorMessage(err, 'books.list.loadFailed')
-  } finally {
-    loading.value = false
-  }
-}
+type BookCard = UserBookSummaryDto & { id: string }
 
-const searchBooks = async () => {
+const fetchPage = async (pageNum: number, pageSize: number): Promise<BookCard[]> => {
+  const q = activeKeyword
+  let data: UserBookSummaryDto[]
   if (isDemoMode) {
-    if (!keyword.value.trim()) {
-      books.value = [...demoBooks]
-      return
-    }
-    const k = keyword.value.trim().toLowerCase()
-    books.value = demoBooks.filter(
-      (b) => b.title.toLowerCase().includes(k) || b.author.toLowerCase().includes(k) || b.isbn.includes(k)
+    const k = q.toLowerCase()
+    const matched = demoBooks.filter(
+      (b) => !k || b.title.toLowerCase().includes(k) || b.author.toLowerCase().includes(k) || b.isbn.includes(k)
     )
-    return
+    data = matched.slice((pageNum - 1) * pageSize, pageNum * pageSize)
+  } else {
+    try {
+      const res = q
+        ? await secondReaderService.searchBooks(q, pageNum, pageSize)
+        : await secondReaderService.getBooks(pageNum, pageSize)
+      data = res.data
+    } catch (err) {
+      if (q === activeKeyword) error.value = errorMessage(err, q ? 'books.list.searchFailed' : 'books.list.loadFailed')
+      throw err
+    }
   }
-  if (!keyword.value.trim()) {
-    await fetchBooks()
-    return
-  }
-  loading.value = true
-  error.value = ''
-  try {
-    const { data } = await secondReaderService.searchBooks(keyword.value.trim())
-    books.value = data
-  } catch (err) {
-    error.value = errorMessage(err, 'books.list.searchFailed')
-  } finally {
-    loading.value = false
-  }
+  return data.map((b) => ({ ...b, id: b.userBookId }))
 }
 
-// 從搜尋頁點進來時網址帶 ?keyword=，直接套用篩選
-onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
+const { items: books, loading, loadingMore, failedMore, sentinel, reset, retry } = useInfiniteList(fetchPage)
+
+const load = (q: string) => {
+  activeKeyword = q
+  error.value = ''
+  return reset()
+}
+const searchBooks = () => load(keyword.value.trim())
+const fetchBooks = () => {
+  keyword.value = ''
+  return load('')
+}
+
+onMounted(searchBooks)
 </script>
 
 <template>
@@ -101,6 +94,11 @@ onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
         </RouterLink>
       </li>
     </ul>
+    <p v-if="loadingMore">{{ t('common.state.loading') }}</p>
+    <p v-if="failedMore">
+      <button type="button" @click="retry">{{ t('common.actions.retry') }}</button>
+    </p>
+    <div v-if="!loading" ref="sentinel" class="sentinel" aria-hidden="true" />
   </section>
 </template>
 
@@ -108,6 +106,7 @@ onMounted(() => (keyword.value.trim() ? searchBooks() : fetchBooks()))
 .page { padding: 1rem; }
 .search-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .toolbar { display: flex; justify-content: flex-end; margin-bottom: 0.75rem; }
+.sentinel { height: 1px; }
 input { flex: 1; padding: 0.75rem; border: 1px solid var(--border); border-radius: 999px; }
 button { padding: 0.6rem 0.9rem; border: 1px solid var(--border-strong); background: var(--surface); border-radius: 8px; }
 .secondary { background: var(--surface-2); }

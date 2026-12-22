@@ -289,3 +289,54 @@ VALUES ('20261215120218_InitialCreate', '10.0.1');
 
 COMMIT;
 
+START TRANSACTION;
+ALTER TABLE "OrderItem" ADD "SellerId" uuid;
+
+ALTER TABLE "Notification" ADD "ActorId" uuid;
+
+ALTER TABLE "Notification" ADD "ReceiverId" uuid;
+
+UPDATE "OrderItem" oi SET "SellerId" = ub."AppUserId"
+FROM "UserBook" ub WHERE ub."Id" = oi."UserBookId";
+
+UPDATE "Notification" n SET "ReceiverId" = u."Id" FROM "AppUser" u WHERE u."AccountId" = n."ReceiverAccountId";
+UPDATE "Notification" n SET "ActorId" = u."Id" FROM "AppUser" u WHERE u."AccountId" = n."ActorAccountId";
+DELETE FROM "Notification" WHERE "ReceiverId" IS NULL;  -- 收件人已不存在，本來就沒有人看得到
+
+UPDATE "UserProfile" p SET
+    "FollowerCount" = (SELECT COUNT(*) FROM "UserFollows" f WHERE f."FollowedId" = p."UserId"),
+    "FollowingCount" = (SELECT COUNT(*) FROM "UserFollows" f WHERE f."FollowerId" = p."UserId");
+
+ALTER TABLE "OrderItem" ALTER COLUMN "SellerId" SET NOT NULL;
+
+ALTER TABLE "Notification" ALTER COLUMN "ReceiverId" SET NOT NULL;
+
+DROP INDEX "IX_Notification_ReceiverAccountId_UnRead";
+
+ALTER TABLE "UserFollows" DROP COLUMN "FollowedAccountId";
+
+ALTER TABLE "UserFollows" DROP COLUMN "FollowerAccountId";
+
+ALTER TABLE "Notification" DROP COLUMN "ActorAccountId";
+
+ALTER TABLE "Notification" DROP COLUMN "ReceiverAccountId";
+
+ALTER TABLE "Comment" DROP COLUMN "AuthorAccountId";
+
+CREATE INDEX "IX_OrderItem_SellerId" ON "OrderItem" ("SellerId");
+
+CREATE INDEX "IX_Notification_ActorId" ON "Notification" ("ActorId");
+
+CREATE INDEX "IX_Notification_ReceiverId_UnRead" ON "Notification" ("ReceiverId", "UnRead");
+
+ALTER TABLE "Notification" ADD CONSTRAINT "FK_Notification_AppUser_ActorId" FOREIGN KEY ("ActorId") REFERENCES "AppUser" ("Id") ON DELETE SET NULL;
+
+ALTER TABLE "Notification" ADD CONSTRAINT "FK_Notification_AppUser_ReceiverId" FOREIGN KEY ("ReceiverId") REFERENCES "AppUser" ("Id") ON DELETE CASCADE;
+
+ALTER TABLE "OrderItem" ADD CONSTRAINT "FK_OrderItem_AppUser_SellerId" FOREIGN KEY ("SellerId") REFERENCES "AppUser" ("Id") ON DELETE RESTRICT;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261222034154_ForeignKeysByUserId', '10.0.1');
+
+COMMIT;
+

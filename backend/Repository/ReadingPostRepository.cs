@@ -8,6 +8,7 @@ using backend.Exceptions;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
+using backend.Util;
 using Microsoft.EntityFrameworkCore;
 
 namespace backend.Repository
@@ -74,7 +75,7 @@ namespace backend.Repository
             if (keyword.Length == 0) return Task.FromResult(new List<ReadingPostDto>());
 
             // 不分大小寫，且把使用者輸入的 % _ \ 當成一般字元
-            var pattern = "%" + keyword.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            var pattern = SearchKeyword.Contains(keyword);
             var query = _context.ReadingPosts.Where(p =>
                 EF.Functions.ILike(p.Title, pattern, "\\") ||
                 EF.Functions.ILike(p.Content, pattern, "\\") ||

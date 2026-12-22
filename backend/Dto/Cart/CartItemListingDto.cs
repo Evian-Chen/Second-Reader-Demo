@@ -13,7 +13,7 @@ namespace backend.Dto.Cart
         public Guid CartId { get; set; }
         public Guid UserBookId { get; set; }
         public int Price { get; set; }
-        public BookCondition bookCondition { get; set; }
+        public BookCondition BookCondition { get; set; }
         public List<PayMethod> SellerPayMethods { get; set; } = new List<PayMethod>();
         public List<DeliveryMethod> SellerDeliveryMethods { get; set; } = new List<DeliveryMethod>();
         public PayMethod BuyerPayMethod { get; set; }

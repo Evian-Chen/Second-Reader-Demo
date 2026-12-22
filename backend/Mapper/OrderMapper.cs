@@ -15,16 +15,17 @@ namespace backend.Mapper
             {
                 Id = item.Id,
                 OrderId = item.OrderId,
+                UserBookId = item.UserBookId,
                 OrderItemStatus = item.OrderItemStatus,
 
                 Price = item.Price,
                 BookCondition = item.BookConditionSnapshot,
                 BuyerPayMethod = item.BuyerPayMethodSnapshot,
                 BuyerDeliveryMethod = item.BuyerDeliveryMethodSnapshot,
-                SellerAccountId = item.UserBook.AppUser.AccountId,
+                SellerAccountId = item.SellerAccountIdSnapshot,
 
                 BookTitle = item.BookTitleSnapshot,
-                BookISBN = item.BookIsbnSnapshot,
+                BookIsbn = item.BookIsbnSnapshot,
                 BookAuthor = item.BookAuthorSnapshot,
             };
         }
@@ -34,7 +35,7 @@ namespace backend.Mapper
             return new OrderDto
             {
                 OrderId = order.Id,
-                OrderItems = order.OrderItems.Select(o => o.ToOrderItemDtoFromOrderItem()).ToList(),
+                OrderItems = order.OrderItems.OrderBy(o => o.BookTitleSnapshot).ThenBy(o => o.Id).Select(o => o.ToOrderItemDtoFromOrderItem()).ToList(),
                 CreatedAt = order.CreatedAt
             };
         }

@@ -14,7 +14,9 @@ namespace backend.Dto.UserBook
         public Guid UserBookId { get; set; }
         // 單純展示書的簡單資訊
         public string ISBN { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.MaxLength(200)]
         public string Title { get; set; } = string.Empty;
+        [System.ComponentModel.DataAnnotations.MaxLength(200)]
         public string Author { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public BookCategory BookCategory { get; set; }

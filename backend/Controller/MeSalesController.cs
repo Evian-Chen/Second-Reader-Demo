@@ -40,7 +40,7 @@ namespace backend.Controller
         {
             // /api/me/sales?status=Pending
 
-            var items = await _saleRepo.GetSaleItemsByStatusAsync(user, status) ?? [];
+            var items = await _saleRepo.GetSaleItemsByStatusAsync(user, status);
             return Ok(items);
         }
 

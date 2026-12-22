@@ -11,6 +11,7 @@ namespace backend.Dto.Order
     {
         public Guid Id { get; set; }
         public Guid OrderId { get; set; }
+        public Guid UserBookId { get; set; }
         public OrderItemStatus OrderItemStatus { get; set; }
 
         // snapshot
@@ -21,7 +22,7 @@ namespace backend.Dto.Order
         public string SellerAccountId { get; set; } = string.Empty;
 
         public string BookTitle { get; set; } = string.Empty;
-        public string BookISBN { get; set; } = string.Empty;
+        public string BookIsbn { get; set; } = string.Empty;
         public string BookAuthor { get; set; } = string.Empty;
     }
 }

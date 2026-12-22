@@ -196,6 +196,11 @@ export interface UploadUserBookPayload {
   }
 }
 
+export interface UploadUserBooksResultDto {
+  created: UserBookSummaryDto[]
+  skipped: { isbn: string; title: string; reason: 'ALREADY_LISTED' | 'DUPLICATE_IN_REQUEST' }[]
+}
+
 export interface UpdateMePayload {
   /** 首次設定可自選（小寫英數、底線、點，3–30 字）；設定後鎖定，之後須與目前的 accountId 相同 */
   accountId: string
@@ -213,6 +218,8 @@ export interface UpdateMePayload {
 export interface OrderItemDto {
   id: string
   orderId: string
+  /** 後端一定會帶；示範資料沒有 */
+  userBookId?: string
   orderItemStatus: string
   price: number
   bookCondition: string
@@ -220,7 +227,7 @@ export interface OrderItemDto {
   buyerDeliveryMethod: string
   sellerAccountId: string
   bookTitle: string
-  bookISBN: string
+  bookIsbn: string
   bookAuthor: string
 }
 

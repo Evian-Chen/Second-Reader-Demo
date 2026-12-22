@@ -87,12 +87,12 @@ namespace backend.Data
                 new Comment
                 {
                     Id = rootId, RootId = rootId, PostId = post1.Id, Content = "我也超愛這本！",
-                    Author = bob, AuthorId = bob.Id, AuthorAccountId = bob.AccountId, ChildCommentCount = 1,
+                    Author = bob, AuthorId = bob.Id, ChildCommentCount = 1,
                 },
                 new Comment
                 {
                     Id = Guid.NewGuid(), RootId = rootId, ParentId = rootId, Depth = 1, PostId = post1.Id,
-                    Content = "推薦你也看《嫌疑犯X的獻身》。", Author = alice, AuthorId = alice.Id, AuthorAccountId = alice.AccountId,
+                    Content = "推薦你也看《嫌疑犯X的獻身》。", Author = alice, AuthorId = alice.Id,
                 });
             post1.CommentCount = 2;
 

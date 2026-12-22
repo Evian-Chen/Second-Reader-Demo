@@ -6,7 +6,7 @@ namespace backend.Mapper
 {
     public static class NotificationMapper
     {
-        public static NotificationDto ToDtoFromModel(this Notification notification)
+        public static NotificationDto ToDtoFromModel(this Notification notification, string? actorAccountId = null)
         {
             JObject p;
             try { p = JObject.Parse(string.IsNullOrWhiteSpace(notification.ParamsJson) ? "{}" : notification.ParamsJson); }
@@ -16,7 +16,7 @@ namespace backend.Mapper
             {
                 Id = notification.Id,
                 NotificationType = notification.NotificationType,
-                ActorAccountId = notification.ActorAccountId,
+                ActorAccountId = actorAccountId ?? notification.Actor?.AccountId ?? Util.Accounts.System,  // 查詢時需 Include(Actor)
                 Params = p,
                 CreatedAt = notification.CreatedAt,
                 ReadAt = notification.ReadAt,

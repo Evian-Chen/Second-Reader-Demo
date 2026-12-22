@@ -48,29 +48,29 @@ namespace backend.Repository
             });
         }
 
-        public async Task<List<OrderDto>?> GetAllOrderAsync(AppUser user)
+        public async Task<List<OrderDto>> GetAllOrderAsync(AppUser user)
         {
-            var orderList = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Where(o => o.Buyer!.Id == user.Id).ToListAsync();
-            return [.. orderList.Select(o => o.ToOrderDtoFromOrder())];  // ToList()
+            var orderList = await _context.Orders.AsNoTracking().Include(o => o.OrderItems)
+                .Where(o => o.BuyerId == user.Id)
+                .OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id)
+                .ToListAsync();
+            return [.. orderList.Select(o => o.ToOrderDtoFromOrder())];
         }
 
         public async Task<OrderDto?> GetOrderByIdAsync(AppUser user, Guid orderId)
         {
             // 只有買家本人能看自己的訂單；不是自己的一律當作不存在，避免洩漏資源是否存在
-            var order = await _context.Orders.Include(o => o.OrderItems).ThenInclude(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser)
+            var order = await _context.Orders.AsNoTracking().Include(o => o.OrderItems)
                 .FirstOrDefaultAsync(o => o.Id == orderId && o.BuyerId == user.Id);
-            if (order == null) return null;
-            return order.ToOrderDtoFromOrder();
+            return order?.ToOrderDtoFromOrder();
         }
 
         public async Task<OrderItemDto?> GetOrderItemByIdAsync(AppUser user, Guid orderItemId)
         {
             // 訂單項目只有買家或賣家本人能看
-            var item = await _context.OrderItems.Include(oi => oi.UserBook).ThenInclude(ub => ub!.AppUser).Include(oi => oi.Order)
-                .FirstOrDefaultAsync(oi => oi.Id == orderItemId &&
-                    (oi.Order!.BuyerId == user.Id || oi.SellerAccountIdSnapshot == user.AccountId));
-            if (item == null) return null;
-            return item.ToOrderItemDtoFromOrderItem();
+            var item = await _context.OrderItems.AsNoTracking()
+                .FirstOrDefaultAsync(oi => oi.Id == orderItemId && (oi.Order!.BuyerId == user.Id || oi.SellerId == user.Id));
+            return item?.ToOrderItemDtoFromOrderItem();
         }
     }
 }
