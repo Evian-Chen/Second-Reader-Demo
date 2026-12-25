@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import BookCard from '@/components/BookCard.vue'
-import { encodeRouteGuid } from '@/utils/routeObfuscation'
 import { BookOpenIcon, PlusIcon } from '@heroicons/vue/24/outline'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { errorMessage } from '@/i18n/errors'
+import BookCard from '@/components/BookCard.vue'
+import LoadingState from '@/components/LoadingState.vue'
 import { formatPrice } from '@/i18n/format'
-import { secondReaderService } from '@/services/secondReaderService'
-import type { OrderItemDto, UserBookSummaryDto } from '@/api/types/secondReader'
-import { isDemoMode } from '@/config/demoMode'
-import { demoBooks } from '@/data/demoMocks'
+import { useLoadError } from '@/queries/errors'
+import { mySales, userBooks } from '@/queries/options'
 import { useAuthStore } from '@/stores/auth'
 import { bookConditionLabel } from '@/utils/orderDisplay'
 
@@ -18,48 +16,22 @@ const { t } = useI18n()
 const authStore = useAuthStore()
 const router = useRouter()
 
-const books = ref<UserBookSummaryDto[]>([])
-const sales = ref<OrderItemDto[]>([])
-const loading = ref(false)
-const error = ref('')
+const booksQuery = useQuery(computed(() => userBooks(authStore.userProfile?.accountId ?? '', 'Listed')))
+const salesQuery = useQuery(computed(() => mySales(authStore.isLoggedIn, 'Completed')))
+const loading = computed(() => booksQuery.isLoading.value || salesQuery.isLoading.value)
+const booksError = useLoadError(booksQuery, 'sales.loadFailed')
+const salesError = useLoadError(salesQuery, 'sales.loadFailed')
+const error = computed(() =>
+  authStore.isLoggedIn ? booksError.value || salesError.value : t('sales.loginRequired')
+)
 
-const listedBooks = computed(() => books.value.filter((b) => b.userBookStatus === 'Listed'))
-const completedSales = computed(() => sales.value.filter((s) => s.orderItemStatus === 'Completed'))
+const listedBooks = computed(() => (booksQuery.data.value ?? []).filter((b) => b.userBookStatus === 'Listed'))
+const completedSales = computed(() => (salesQuery.data.value ?? []).filter((s) => s.orderItemStatus === 'Completed'))
 const totalRevenue = computed(() => completedSales.value.reduce((a, s) => a + s.price, 0))
 
-const fetchData = async () => {
-  const me = authStore.userProfile?.accountId
-  if (!me && !isDemoMode) {
-    error.value = t('sales.loginRequired')
-    return
-  }
-  if (isDemoMode) {
-    books.value = demoBooks.filter((b) => b.sellerAccountId === me)
-    return
-  }
-  loading.value = true
-  error.value = ''
-  try {
-    const [bRes, sRes] = await Promise.all([
-      secondReaderService.getBooksByAccountId(me!, 'Listed'),
-      secondReaderService.getSales('Completed'),
-    ])
-    books.value = bRes.data
-    sales.value = sRes.data
-  } catch (err) {
-    error.value = errorMessage(err, 'sales.loadFailed')
-  } finally {
-    loading.value = false
-  }
-}
-
-const listBook = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) return
-  void router.push('/books/new')
-}
-
-onMounted(fetchData)
+const listBook = () => void router.push('/books/new')
 </script>
+
 
 <template>
   <section class="page page-wide">
@@ -72,7 +44,7 @@ onMounted(fetchData)
     </header>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-if="loading" />
 
     <div v-else class="stats">
       <div class="card stat">
@@ -98,11 +70,11 @@ onMounted(fetchData)
           :price="formatPrice(b.price)"
           :tag="b.bookCondition ? bookConditionLabel(b.bookCondition) : undefined"
           :hue="(idx * 47) % 360"
-          :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }"
+          :book-id="b.userBookId"
         />
       </li>
     </ul>
-    <p v-if="!listedBooks.length" class="state"><BookOpenIcon class="icon" />{{ t('sales.empty') }}</p>
+    <p v-if="!loading && !listedBooks.length" class="state"><BookOpenIcon class="icon" />{{ t('sales.empty') }}</p>
   </section>
 </template>
 

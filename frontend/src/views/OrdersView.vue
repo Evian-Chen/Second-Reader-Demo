@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ArchiveBoxIcon, BookOpenIcon, ClockIcon, InboxIcon } from '@heroicons/vue/24/outline'
-import { computed, onMounted, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
+import LoadingState from '@/components/LoadingState.vue'
 import OrderContact from '@/components/OrderContact.vue'
 import OrderRow from '@/components/order/OrderRow.vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -9,8 +11,11 @@ import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { MyWaitlistEntryDto, OrderDto, OrderItemDto } from '@/api/types/secondReader'
-import { isDemoMode } from '@/config/demoMode'
+import type { OrderItemDto } from '@/api/types/secondReader'
+import { changed } from '@/queries/changes'
+import { useLoadError } from '@/queries/errors'
+import { myOrders, mySales, myWaiting } from '@/queries/options'
+import { useAuthStore } from '@/stores/auth'
 import { orderItemStatusLabel, payMethodLabel, deliveryMethodLabel } from '@/utils/orderDisplay'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
@@ -25,10 +30,21 @@ const tab = computed<Tab>({
   get: () => (route.query.tab === 'sell' || route.query.tab === 'queue' ? route.query.tab : 'buy'),
   set: (next) => void router.replace({ query: { ...route.query, tab: next } }),
 })
-const sales = ref<OrderItemDto[]>([])
-const waiting = ref<MyWaitlistEntryDto[]>([])
-const loading = ref(false)
-const error = ref('')
+const authStore = useAuthStore()
+const ordersQuery = useQuery(computed(() => myOrders(authStore.isLoggedIn)))
+const salesQuery = useQuery(computed(() => mySales(authStore.isLoggedIn)))
+const waitingQuery = useQuery(computed(() => myWaiting(authStore.isLoggedIn)))
+const queries = [ordersQuery, salesQuery, waitingQuery]
+const loading = computed(() => queries.some((q) => q.isLoading.value))
+const errors = [
+  useLoadError(ordersQuery, 'orders.loadFailed'),
+  useLoadError(salesQuery, 'orders.loadFailed'),
+  useLoadError(waitingQuery, 'orders.loadFailed'),
+]
+const error = computed(() => errors.find((e) => e.value)?.value ?? '')
+
+const sales = computed(() => salesQuery.data.value ?? [])
+const waiting = computed(() => waitingQuery.data.value ?? [])
 
 type FlatLine = {
   id: string
@@ -37,47 +53,21 @@ type FlatLine = {
   orderItem: OrderItemDto
 }
 
-const buyLines = ref<FlatLine[]>([])
-
-function flattenOrders(ods: OrderDto[]) {
-  const lines: FlatLine[] = []
-  for (const o of ods) {
-    for (const it of o.orderItems) {
-      lines.push({ id: it.id, orderId: o.orderId, createdAt: o.createdAt, orderItem: it })
-    }
-  }
-  lines.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-  buyLines.value = lines
-}
-
-const fetchAll = async () => {
-  if (isDemoMode) return
-  loading.value = true
-  error.value = ''
-  try {
-    const [oRes, sRes, wRes] = await Promise.all([
-      secondReaderService.getOrders(),
-      secondReaderService.getSales(),
-      secondReaderService.getMyWaitingBooks(),
-    ])
-    sales.value = sRes.data
-    waiting.value = wRes.data
-    flattenOrders(oRes.data)
-  } catch (err) {
-    error.value = errorMessage(err, 'orders.loadFailed')
-  } finally {
-    loading.value = false
-  }
-}
+/** 訂單攤平成一本書一列，新的在前 */
+const buyLines = computed<FlatLine[]>(() =>
+  (ordersQuery.data.value ?? [])
+    .flatMap((o) => o.orderItems.map((it) => ({ id: it.id, orderId: o.orderId, createdAt: o.createdAt, orderItem: it })))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+)
 
 const confirmReceive = async (orderItemId: string) => {
   try {
     await secondReaderService.completePurchaseOrderItem(orderItemId)
     notify.success(t('orders.receiveConfirmed'))
-    await fetchAll()
   } catch (err) {
     notify.error(errorMessage(err, 'orders.actionFailed'))
   }
+  await changed.trade() // 失敗多半是狀態已經改變，一樣更新畫面
 }
 
 const viewDetail = (line: FlatLine) => {
@@ -96,16 +86,15 @@ const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') 
     if (action === 'accept') await secondReaderService.acceptSaleItem(id)
     if (action === 'reject') await secondReaderService.rejectSaleItem(id)
     if (action === 'complete') await secondReaderService.completeSaleItem(id)
-    await fetchAll()
   } catch (err) {
     notify.error(errorMessage(err, 'orders.actionFailed'))
   }
+  await changed.trade()
 }
 
 const formatDate = (iso: string) => iso.slice(0, 10)
-
-onMounted(fetchAll)
 </script>
+
 
 <template>
   <section class="page">
@@ -115,7 +104,7 @@ onMounted(fetchAll)
     </header>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-if="loading" />
 
     <div v-else class="tabs">
       <button

@@ -7,6 +7,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
+import { changed, patchPost } from '@/queries/changes'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
 import { useDemoDataStore } from '@/stores/demoData'
@@ -60,16 +61,19 @@ const submit = async () => {
   try {
     if (isDemoMode) {
       demoData.addPostFromComposer(title.value.trim(), content.value.trim(), rating.value, book.value)
+      void changed.post()
       await router.push('/posts')
       return
     }
     if (editingId.value) {
-      await secondReaderService.updatePost(editingId.value, {
+      const { data } = await secondReaderService.updatePost(editingId.value, {
         title: title.value.trim(),
         content: content.value.trim(),
         rating: rating.value,
         bookId: book.value?.id ?? null,
       })
+      patchPost(data.id, { title: data.title, content: data.content, rating: data.rating, updatedAt: data.updatedAt })
+      void changed.post()
       await router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(editingId.value) } })
       return
     }
@@ -79,6 +83,7 @@ const submit = async () => {
       rating: rating.value,
       bookId: book.value?.id ?? null,
     })
+    void changed.post()
     await router.push('/posts')
   } catch (err) {
     alert(errorMessage(err, isEditing.value ? 'posts.composer.updateFailed' : 'posts.composer.failed'))

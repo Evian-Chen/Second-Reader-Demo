@@ -1,68 +1,49 @@
 <script setup lang="ts">
-import BookCard from '@/components/BookCard.vue'
 import { BookOpenIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
-import { onMounted, ref } from 'vue'
-import { useInfiniteList } from '@/composables/useInfiniteList'
-import { useRoute } from 'vue-router'
-import { secondReaderService } from '@/services/secondReaderService'
-import type { UserBookSummaryDto } from '@/api/types/secondReader'
-import { useAuthStore } from '@/stores/auth'
-import { isDemoMode } from '@/config/demoMode'
-import { demoBooks } from '@/data/demoMocks'
-import { encodeRouteGuid } from '@/utils/routeObfuscation'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '@/i18n/errors'
+import { useRoute, useRouter } from 'vue-router'
+import BookCard from '@/components/BookCard.vue'
+import LoadingState from '@/components/LoadingState.vue'
+import { useInfiniteList } from '@/composables/useInfiniteList'
+import { isDemoMode } from '@/config/demoMode'
 import { formatPrice } from '@/i18n/format'
+import { useLoadError } from '@/queries/errors'
+import { bookList } from '@/queries/options'
+import { useAuthStore } from '@/stores/auth'
 
 const { t, te } = useI18n()
 const statusLabel = (s: string) => (te(`books.status.${s}`) ? t(`books.status.${s}`) : s)
 const route = useRoute()
-const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
-const error = ref('')
+const router = useRouter()
 const authStore = useAuthStore()
-// 目前清單實際使用的關鍵字（輸入框改了但還沒送出時，翻頁仍用舊的）
-let activeKeyword = ''
 
-type BookCard = UserBookSummaryDto & { id: string }
-
-const fetchPage = async (pageNum: number, pageSize: number): Promise<BookCard[]> => {
-  const q = activeKeyword
-  let data: UserBookSummaryDto[]
-  if (isDemoMode) {
-    const k = q.toLowerCase()
-    const matched = demoBooks.filter(
-      (b) => !k || b.title.toLowerCase().includes(k) || b.author.toLowerCase().includes(k) || b.isbn.includes(k)
-    )
-    data = matched.slice((pageNum - 1) * pageSize, pageNum * pageSize)
-  } else {
-    try {
-      const res = q
-        ? await secondReaderService.searchBooks(q, pageNum, pageSize)
-        : await secondReaderService.getBooks(pageNum, pageSize)
-      data = res.data
-    } catch (err) {
-      if (q === activeKeyword) error.value = errorMessage(err, q ? 'books.list.searchFailed' : 'books.list.loadFailed')
-      throw err
-    }
+/** 篩選條件放在網址，從書籍頁按上一頁才會回到同一份清單 */
+const keywordInUrl = () => (typeof route.query.keyword === 'string' ? route.query.keyword.trim() : '')
+const activeKeyword = ref(keywordInUrl())
+const keyword = ref(activeKeyword.value)
+watch(
+  () => route.fullPath,
+  () => {
+    if (route.name !== 'books') return // 正要離開這一頁
+    activeKeyword.value = keyword.value = keywordInUrl()
   }
-  return data.map((b) => ({ ...b, id: b.userBookId }))
-}
+)
 
-const { items: books, loading, loadingMore, failedMore, sentinel, reset, retry } = useInfiniteList(fetchPage)
+const list = useInfiniteList(() => bookList(activeKeyword.value))
+const { items: books, loading, loadingMore, failedMore, sentinel, loadMore } = list
+const error = useLoadError(list, 'books.list.loadFailed')
+const isEmpty = computed(() => !loading.value && !error.value && !books.value.length)
 
-const load = (q: string) => {
-  activeKeyword = q
-  error.value = ''
-  return reset()
+const search = (q: string) => {
+  keyword.value = q
+  if (q === activeKeyword.value) void list.refetch()
+  else void router.replace({ query: q ? { keyword: q } : {} })
 }
-const searchBooks = () => load(keyword.value.trim())
-const fetchBooks = () => {
-  keyword.value = ''
-  return load('')
-}
-
-onMounted(searchBooks)
+const searchBooks = () => search(keyword.value.trim())
+const clearSearch = () => search('')
 </script>
+
 
 <template>
   <section class="page page-wide">
@@ -72,12 +53,12 @@ onMounted(searchBooks)
         <input v-model="keyword" class="input input-pill" :placeholder="t('books.list.searchPlaceholder')" />
       </div>
       <button type="submit" class="btn btn-primary">{{ t('books.list.filter') }}</button>
-      <button type="button" class="btn" @click="fetchBooks">{{ t('books.list.reset') }}</button>
+      <button type="button" class="btn" @click="clearSearch">{{ t('books.list.reset') }}</button>
     </form>
     <p v-if="!isDemoMode && authStore.isInitialized && !authStore.isLoggedIn" class="banner">{{ t('books.list.guestHint') }}</p>
     <p v-else-if="isDemoMode" class="banner banner-success">{{ t('books.list.demoHint') }}</p>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-if="loading" variant="cards" />
     <ul v-else class="book-grid">
       <li v-for="(book, idx) in books" :key="book.userBookId">
         <BookCard
@@ -86,13 +67,13 @@ onMounted(searchBooks)
           :price="formatPrice(book.price)"
           :meta="statusLabel(book.userBookStatus)"
           :hue="(idx * 47) % 360"
-          :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(book.userBookId) } }"
+          :book-id="book.userBookId"
         />
       </li>
     </ul>
-    <p v-if="!loading && !error && !books.length" class="state"><BookOpenIcon class="icon" />{{ t('common.state.empty') }}</p>
+    <p v-if="isEmpty" class="state"><BookOpenIcon class="icon" />{{ t('common.state.empty') }}</p>
     <p v-if="loadingMore" class="state">{{ t('common.state.loading') }}</p>
-    <button v-if="failedMore" type="button" class="btn btn-sm" @click="retry">{{ t('common.actions.retry') }}</button>
+    <button v-if="failedMore" type="button" class="btn btn-sm" @click="loadMore">{{ t('common.actions.retry') }}</button>
     <div v-if="!loading" ref="sentinel" class="sentinel" aria-hidden="true" />
   </section>
 </template>

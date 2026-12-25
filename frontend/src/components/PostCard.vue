@@ -4,34 +4,31 @@ import {
   BookmarkIcon as BookmarkSolidIcon,
   HandThumbUpIcon as HandThumbUpSolidIcon,
 } from '@heroicons/vue/24/solid'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { usePostActions } from '@/composables/usePostActions'
+import { prefetchPost } from '@/queries/prefetch'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 /** 貼文卡片：貼文列表、搜尋、個人頁、收藏共用 */
 const props = defineProps<{ post: ReadingPostDto }>()
-const emit = defineEmits<{ update: [post: ReadingPostDto] }>()
 
 const { t } = useI18n()
 const router = useRouter()
 const { toggleLike, toggleSave } = usePostActions()
+const prefetch = computed(() => prefetchPost(props.post.id))
 
 const open = () =>
   void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(props.post.id) } })
 const openProfile = () =>
   void router.push({ name: 'user-profile', params: { accountId: props.post.accountId } })
-
-async function apply(action: typeof toggleLike) {
-  const next = await action(props.post)
-  if (next) emit('update', next)
-}
 </script>
 
 <template>
-  <li class="card card-link stack" @click="open">
+  <li class="card card-link stack" v-bind="prefetch" @click="open">
     <div class="row">
       <button
         type="button"
@@ -58,7 +55,7 @@ async function apply(action: typeof toggleLike) {
         :aria-pressed="!!post.likedByMe"
         :aria-label="post.likedByMe ? t('posts.card.unlikeTitle') : t('posts.card.likeTitle')"
         :title="post.likedByMe ? t('posts.card.unlikeTitle') : t('posts.card.likeTitle')"
-        @click="apply(toggleLike)"
+        @click="toggleLike(post)"
       >
         <HandThumbUpSolidIcon v-if="post.likedByMe" class="icon-sm on" />
         <HandThumbUpIcon v-else class="icon-sm" />{{ post.likes }}
@@ -72,7 +69,7 @@ async function apply(action: typeof toggleLike) {
         :aria-pressed="!!post.savedByMe"
         :aria-label="post.savedByMe ? t('posts.card.unsave') : t('posts.card.save')"
         :title="post.savedByMe ? t('posts.card.unsave') : t('posts.card.save')"
-        @click="apply(toggleSave)"
+        @click="toggleSave(post)"
       >
         <BookmarkSolidIcon v-if="post.savedByMe" class="icon-sm on" />
         <BookmarkIcon v-else class="icon-sm" />

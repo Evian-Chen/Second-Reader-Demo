@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { CommentDto } from '@/api/types/secondReader'
 import CommentBody from './CommentBody.vue'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
+import { useLoadError } from '@/queries/errors'
+import { commentReplies } from '@/queries/options'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
 import { demoBlocked } from '@/utils/demo'
@@ -13,35 +17,18 @@ import { notify } from '@/utils/toast'
 
 /** 一則根留言與它的回覆 */
 const props = defineProps<{ comment: CommentDto; autoExpand?: boolean }>()
-/** 留言或回覆有變動，需要重新載入留言列表與貼文計數 */
-const emit = defineEmits<{ changed: [] }>()
 
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const expanded = ref(false)
-const replies = ref<CommentDto[]>([])
+const expanded = ref(!!props.autoExpand && props.comment.childCommentCount > 0)
 const replying = ref(false)
 const replyText = ref('')
 
-const loadReplies = async () => {
-  try {
-    replies.value = (await secondReaderService.getChildComments(props.comment.id)).data
-  } catch (err) {
-    notify.error(errorMessage(err, 'posts.detail.loadFailed'))
-  }
-}
-
-const expand = async () => {
-  expanded.value = true
-  await loadReplies()
-}
-
-const toggleReplies = () => {
-  if (expanded.value) expanded.value = false
-  else void expand()
-}
+const query = useQuery(computed(() => commentReplies(props.comment.postId, props.comment.id, expanded.value)))
+const replies = computed(() => query.data.value ?? [])
+const repliesError = useLoadError(query, 'posts.detail.loadFailed')
 
 const openReply = () => {
   if (!authStore.isLoggedIn) {
@@ -59,23 +46,14 @@ const submitReply = async () => {
   try {
     await secondReaderService.createComment({ content, postId, parentId: id, rootId: id })
     replying.value = false
-    emit('changed')
-    await expand() // 回覆後直接展開，讓自己看得到剛送出的內容
+    expanded.value = true // 回覆後直接展開，讓自己看得到剛送出的內容
+    await changed.comments(postId)
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.replyFailed'))
   }
 }
 
-const onReplyChanged = () => {
-  emit('changed')
-  void loadReplies()
-}
-
 const goProfile = () => void router.push({ name: 'user-profile', params: { accountId: props.comment.authorAccountId } })
-
-onMounted(() => {
-  if (props.autoExpand && props.comment.childCommentCount > 0) void expand()
-})
 </script>
 
 <template>
@@ -85,19 +63,20 @@ onMounted(() => {
     </button>
     <div class="grow">
       <p class="c-name" @click="goProfile">{{ comment.authorAccountId }}</p>
-      <CommentBody :comment="comment" @changed="emit('changed')">
+      <CommentBody :comment="comment">
         <template #meta>
           <span>{{ formatTimeAgo(comment.createdAt) }} ·</span>
           <button type="button" class="btn btn-text c-act" @click="openReply">{{ t('posts.detail.reply') }}</button>
         </template>
       </CommentBody>
-      <button v-if="comment.childCommentCount > 0" type="button" class="btn btn-text link" @click="toggleReplies">
+      <button v-if="comment.childCommentCount > 0" type="button" class="btn btn-text link" @click="expanded = !expanded">
         {{ expanded ? t('posts.detail.collapseReplies') : t('posts.detail.expandReplies') }}
       </button>
+      <p v-if="expanded && repliesError" class="error">{{ repliesError }}</p>
       <ul v-if="expanded && replies.length" class="sublist">
         <li v-for="reply in replies" :key="reply.id">
           <p class="c-name sub">{{ reply.authorAccountId }} · {{ formatTimeAgo(reply.createdAt) }}</p>
-          <CommentBody :comment="reply" @changed="onReplyChanged" />
+          <CommentBody :comment="reply" />
         </li>
       </ul>
       <div v-if="replying" class="replybox">

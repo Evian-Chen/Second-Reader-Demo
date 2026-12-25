@@ -4,13 +4,13 @@ import { useI18n } from 'vue-i18n'
 import type { CommentDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
 import { notify } from '@/utils/toast'
 
 /** 一則留言的內文與本人的編輯 / 刪除（根留言與回覆共用）。`meta` 插槽放時間與回覆按鈕。 */
 const props = defineProps<{ comment: CommentDto }>()
-const emit = defineEmits<{ changed: [] }>()
 defineSlots<{ meta?(): unknown }>()
 
 const { t } = useI18n()
@@ -33,8 +33,8 @@ const save = async () => {
   }
   try {
     await secondReaderService.updateComment(props.comment.id, content)
+    await changed.comments(props.comment.postId)
     editing.value = false
-    emit('changed')
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.editFailed'))
   }
@@ -45,7 +45,7 @@ const remove = async () => {
   try {
     await secondReaderService.deleteComment(props.comment.id)
     notify.success(t('posts.detail.commentDeleted'))
-    emit('changed')
+    void changed.comments(props.comment.postId)
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.deleteFailed'))
   }

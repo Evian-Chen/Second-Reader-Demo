@@ -1,107 +1,131 @@
-import { describe, expect, it, vi } from 'vitest'
-import { createApp, defineComponent, h } from 'vue'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, defineComponent, h, ref } from 'vue'
 import { useInfiniteList } from '../useInfiniteList'
 
 type Item = { id: string }
-
-/** 在一個真的元件裡執行 composable（它用了 onBeforeUnmount） */
-function setup<T extends Item>(fetchPage: (page: number, size: number) => Promise<T[]>, pageSize = 2) {
-  let api!: ReturnType<typeof useInfiniteList<T>>
-  const app = createApp(defineComponent({ setup() { api = useInfiniteList(fetchPage, pageSize); return () => h('div') } }))
-  app.mount(document.createElement('div'))
-  return { api, unmount: () => app.unmount() }
-}
-
 const items = (...ids: string[]) => ids.map((id) => ({ id }))
-const deferred = <T,>() => {
-  let resolve!: (v: T) => void
-  const promise = new Promise<T>((r) => (resolve = r))
-  return { promise, resolve }
+const ids = (list: { items: { value: Item[] } }) => list.items.value.map((i) => i.id)
+
+let queryClient: QueryClient
+const cleanups: (() => void)[] = []
+afterEach(() => cleanups.splice(0).forEach((f) => f()))
+
+/** 在一個真的元件裡執行 composable；`reuse` 沿用上一次的快取（模擬離開頁面再回來） */
+function setup(
+  fetchPage: (key: string, page: number, size: number) => Promise<Item[]>,
+  { key = ref('k'), staleTime = 60_000, reuse = false } = {}
+) {
+  if (!reuse) queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  let api!: ReturnType<typeof useInfiniteList<Item>>
+  const app = createApp(
+    defineComponent({
+      setup() {
+        api = useInfiniteList<Item>(
+          () => ({ queryKey: [key.value], staleTime, fetchPage: (page, size) => fetchPage(key.value, page, size) }),
+          2
+        )
+        return () => h('div')
+      },
+    })
+  )
+  app.use(VueQueryPlugin, { queryClient })
+  app.mount(document.createElement('div'))
+  let mounted = true
+  const unmount = () => {
+    if (mounted) app.unmount()
+    mounted = false
+  }
+  cleanups.push(unmount)
+  return { api, unmount }
 }
 
 describe('useInfiniteList', () => {
-  it('loads the first page on reset and knows when there is more', async () => {
+  it('loads the first page and knows when there is more', async () => {
     const fetch = vi.fn().mockResolvedValue(items('a', 'b'))
     const { api } = setup(fetch)
-
-    await api.reset()
-
-    expect(fetch).toHaveBeenCalledWith(1, 2)
-    expect(api.items.value.map((i) => i.id)).toEqual(['a', 'b'])
-    expect(api.hasMore.value).toBe(true)          // 剛好一頁滿 → 可能還有
+    expect(api.loading.value).toBe(true)
+    await vi.waitFor(() => expect(ids(api)).toEqual(['a', 'b']))
+    expect(fetch).toHaveBeenCalledWith('k', 1, 2)
+    expect(api.hasMore.value).toBe(true) // 剛好一頁滿 → 可能還有
   })
 
   it('stops when a page comes back short', async () => {
     const { api } = setup(vi.fn().mockResolvedValue(items('a')))
-    await api.reset()
+    await vi.waitFor(() => expect(ids(api)).toEqual(['a']))
     expect(api.hasMore.value).toBe(false)
   })
 
   it('appends later pages and removes duplicates by id', async () => {
-    const fetch = vi.fn()
-      .mockResolvedValueOnce(items('a', 'b'))
-      .mockResolvedValueOnce(items('b', 'c'))      // b 因為新資料插入而重複出現
+    const fetch = vi.fn().mockResolvedValueOnce(items('a', 'b')).mockResolvedValueOnce(items('b', 'c'))
     const { api } = setup(fetch)
-
-    await api.reset()
+    await vi.waitFor(() => expect(api.hasMore.value).toBe(true))
     await api.loadMore()
-
-    expect(fetch).toHaveBeenLastCalledWith(2, 2)
-    expect(api.items.value.map((i) => i.id)).toEqual(['a', 'b', 'c'])
+    await vi.waitFor(() => expect(ids(api)).toEqual(['a', 'b', 'c'])) // b 因為新資料插入而重複出現
+    expect(fetch).toHaveBeenLastCalledWith('k', 2, 2)
   })
 
-  it('does not fetch more when there is nothing more or a load is already running', async () => {
-    const gate = deferred<Item[]>()
-    const fetch = vi.fn().mockResolvedValueOnce(items('a', 'b')).mockReturnValueOnce(gate.promise)
-    const { api } = setup(fetch)
-    await api.reset()
+  it('shows every loaded page at once when coming back, without a request while fresh', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(items('a', 'b')).mockResolvedValueOnce(items('c'))
+    const first = setup(fetch)
+    await vi.waitFor(() => expect(first.api.hasMore.value).toBe(true))
+    await first.api.loadMore()
+    first.unmount()
 
-    const first = api.loadMore()
-    await api.loadMore()                           // 第一個還沒回來：略過
-    expect(fetch).toHaveBeenCalledTimes(2)
-    gate.resolve(items('c'))
-    await first
-    await api.loadMore()                           // 已經沒有更多
+    const { api } = setup(fetch, { reuse: true })
+    expect(api.loading.value).toBe(false)
+    expect(ids(api)).toEqual(['a', 'b', 'c'])
+    await new Promise((r) => setTimeout(r, 20))
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('shows an error state when the first page fails', async () => {
+  it('shows old data while refreshing once it is stale', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(items('old')).mockResolvedValueOnce(items('new'))
+    const first = setup(fetch, { staleTime: 0 })
+    await vi.waitFor(() => expect(ids(first.api)).toEqual(['old']))
+    first.unmount()
+
+    const { api } = setup(fetch, { staleTime: 0, reuse: true })
+    expect(api.loading.value).toBe(false)
+    expect(ids(api)).toEqual(['old'])
+    await vi.waitFor(() => expect(ids(api)).toEqual(['new']))
+  })
+
+  it('reports an error when the first page fails', async () => {
     const { api } = setup(vi.fn().mockRejectedValue(new Error('down')))
-    await api.reset()
-    expect(api.error.value).toBe(true)
+    await vi.waitFor(() => expect(api.error.value).toBeTruthy())
     expect(api.items.value).toEqual([])
     expect(api.loading.value).toBe(false)
   })
 
-  it('stops auto-retrying when a later page fails and resumes on retry()', async () => {
-    const fetch = vi.fn()
+  it('keeps loaded items when a later page fails and resumes on loadMore()', async () => {
+    const fetch = vi
+      .fn()
       .mockResolvedValueOnce(items('a', 'b'))
       .mockRejectedValueOnce(new Error('down'))
       .mockResolvedValueOnce(items('c'))
     const { api } = setup(fetch)
-    await api.reset()
+    await vi.waitFor(() => expect(api.hasMore.value).toBe(true))
+    await api.loadMore()
+    await vi.waitFor(() => expect(api.failedMore.value).toBe(true))
+    expect(api.items.value).toHaveLength(2)
 
     await api.loadMore()
-    expect(api.failedMore.value).toBe(true)
-    expect(api.hasMore.value).toBe(false)
-    expect(api.items.value).toHaveLength(2)         // 已載入的不會消失
-
-    api.retry()
-    await vi.waitFor(() => expect(api.items.value.map((i) => i.id)).toEqual(['a', 'b', 'c']))
+    await vi.waitFor(() => expect(ids(api)).toEqual(['a', 'b', 'c']))
     expect(api.failedMore.value).toBe(false)
   })
 
-  it('a reset discards the response of an older request', async () => {
-    const slow = deferred<Item[]>()
-    const fetch = vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValueOnce(items('new'))
-    const { api } = setup(fetch)
-
-    const old = api.reset()
-    await api.reset()
-    slow.resolve(items('old-1', 'old-2'))
-    await old
-
-    expect(api.items.value.map((i) => i.id)).toEqual(['new'])
-    expect(api.loading.value).toBe(false)
+  it('never shows the answer of a previous keyword', async () => {
+    let finishOld!: (v: Item[]) => void
+    const key = ref('old')
+    const { api } = setup(
+      (k) => (k === 'old' ? new Promise((r) => (finishOld = r)) : Promise.resolve(items('new'))),
+      { key }
+    )
+    key.value = 'new'
+    await vi.waitFor(() => expect(ids(api)).toEqual(['new']))
+    finishOld(items('old'))
+    await new Promise((r) => setTimeout(r, 10))
+    expect(ids(api)).toEqual(['new'])
   })
 })

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { UserIcon } from '@heroicons/vue/24/outline'
-import { computed, ref, watch } from 'vue'
-import { secondReaderService } from '@/services/secondReaderService'
-import { isDemoMode } from '@/config/demoMode'
-import { useDemoDataStore } from '@/stores/demoData'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, ref } from 'vue'
+import { publicUser } from '@/queries/options'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import EditProfileModal from '@/components/modals/EditProfileModal.vue'
@@ -15,28 +14,8 @@ const route = useRoute()
 const me = computed(() => authStore.userProfile)
 const showEditProfileModal = ref(false)
 
-const demoData = useDemoDataStore()
-/** null = 還沒載入或載入失敗，畫面顯示「–」 */
-const stats = ref<{ posts: number; followers: number; following: number } | null>(null)
-
-// 換分頁時重新讀取，刪文 / 追蹤後數字才會跟上
-watch(
-  [() => me.value?.accountId, () => route.name],
-  async ([accountId]) => {
-    if (!accountId) return
-    if (isDemoMode) {
-      stats.value = { posts: demoData.posts.filter((p) => p.accountId === accountId).length, followers: 0, following: 0 }
-      return
-    }
-    try {
-      const { data } = await secondReaderService.getUserByAccountId(accountId)
-      stats.value = { posts: data.postCount, followers: data.followerCount, following: data.followingCount }
-    } catch {
-      stats.value = null
-    }
-  },
-  { immediate: true }
-)
+/** 還沒載入或載入失敗時，畫面顯示「–」 */
+const { data: stats } = useQuery(computed(() => publicUser(me.value?.accountId ?? '')))
 
 const tabClass = (names: string | string[]) => {
   const n = Array.isArray(names) ? names : [names]
@@ -56,9 +35,9 @@ const tabClass = (names: string | string[]) => {
         <p class="faint">@{{ me?.accountId }}</p>
         <p class="bio">{{ me?.userProfile?.bio || t('me.defaultBio') }}</p>
         <div class="row">
-          <RouterLink class="btn btn-text btn-stat" to="/me">{{ t('profile.stats.posts', { n: stats?.posts ?? '–' }) }}</RouterLink>
-          <RouterLink class="btn btn-text btn-stat" to="/me/followers">{{ t('profile.stats.followers', { n: stats?.followers ?? '–' }) }}</RouterLink>
-          <RouterLink class="btn btn-text btn-stat" to="/me/following">{{ t('profile.stats.following', { n: stats?.following ?? '–' }) }}</RouterLink>
+          <RouterLink class="btn btn-text btn-stat" to="/me">{{ t('profile.stats.posts', { n: stats?.postCount ?? '–' }) }}</RouterLink>
+          <RouterLink class="btn btn-text btn-stat" to="/me/followers">{{ t('profile.stats.followers', { n: stats?.followerCount ?? '–' }) }}</RouterLink>
+          <RouterLink class="btn btn-text btn-stat" to="/me/following">{{ t('profile.stats.following', { n: stats?.followingCount ?? '–' }) }}</RouterLink>
         </div>
       </div>
       <button class="btn btn-sm" type="button" @click="showEditProfileModal = true">{{ t('me.editProfile') }}</button>

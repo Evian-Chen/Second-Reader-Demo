@@ -6,6 +6,7 @@ import { isDemoMode } from '@/config/demoMode'
 import { authMode, DEV_TOKEN_STORAGE_KEY } from '@/config/auth'
 import { getAuthToken } from '@/api/authToken'
 import { demoUser } from '@/data/demoMocks'
+import { setCacheOwner } from '@/queries/client'
 
 type ClerkGlobal = { signOut?: () => Promise<void> }
 
@@ -73,6 +74,7 @@ export const useAuthStore = defineStore('auth', () => {
       isLoggedIn.value = false
     } finally {
       isInitialized.value = true
+      setCacheOwner(userProfile.value?.accountId ?? null)
     }
   }
 
@@ -89,6 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     isLoggedIn.value = false
     userProfile.value = null
+    setCacheOwner(null)
   }
 
   return {

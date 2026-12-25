@@ -1,102 +1,81 @@
+import { useQuery } from '@tanstack/vue-query'
 import { computed, reactive, ref, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { CartDto, UserBookListingDetailDto, WaitlistDto } from '@/api/types/secondReader'
-import { isDemoMode } from '@/config/demoMode'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
+import { bookDetail, bookWaitlist, myCart } from '@/queries/options'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
 import { demoBlocked } from '@/utils/demo'
 import { notify } from '@/utils/toast'
 
-/**
- * 書籍頁的購物車與排隊狀態。`load()` 可以和書籍資料同時開始；完成前按鈕先停用。
- */
-export function useBookReservation(userBookId: Ref<string>, detail: Ref<UserBookListingDetailDto | null>) {
+/** 書籍頁的購物車與排隊狀態。先顯示快取的內容，但按鈕要等最新狀態回來才能按。 */
+export function useBookReservation(userBookId: Ref<string>) {
   const { t } = useI18n()
   const authStore = useAuthStore()
 
-  const waitlist = ref<WaitlistDto[]>([])
-  const cart = ref<CartDto | null>(null)
-  const ready = ref(false)
+  const detail = useQuery(computed(() => bookDetail(userBookId.value)))
+  const waitlist = useQuery(computed(() => bookWaitlist(userBookId.value)))
+  const cart = useQuery(computed(() => myCart(authStore.isLoggedIn)))
   const busy = ref(false)
 
+  const status = computed(() => detail.data.value?.userBookStatus ?? '')
+  const upToDate = computed(
+    () =>
+      !detail.isPlaceholderData.value &&
+      !detail.isFetching.value &&
+      !waitlist.isFetching.value &&
+      !cart.isFetching.value
+  )
+
   const meId = computed(() => authStore.userProfile?.accountId ?? '')
-  const isOwner = computed(() => !!meId.value && detail.value?.sellerAccountId === meId.value)
-  const waiting = computed(() => waitlist.value.filter((w) => w.waitlistStatus === 'Waiting'))
+  const isOwner = computed(() => !!meId.value && detail.data.value?.sellerAccountId === meId.value)
+  const waiting = computed(() => (waitlist.data.value ?? []).filter((w) => w.waitlistStatus === 'Waiting'))
   const waitingCount = computed(() => waiting.value.length)
   const inQueue = computed(() => waiting.value.some((w) => w.waiterAccountId === meId.value))
-  const inCart = computed(() => !!cart.value?.cartItems.some((c) => c.userBookId === userBookId.value))
-  const usable = computed(() => !!detail.value && ready.value && authStore.isLoggedIn && !isOwner.value)
+  const inCart = computed(() => !!cart.data.value?.cartItems.some((c) => c.userBookId === userBookId.value))
+  const usable = computed(() => !!detail.data.value && upToDate.value && authStore.isLoggedIn && !isOwner.value)
 
   const canAddToCart = computed(
-    () => usable.value && detail.value!.userBookStatus === 'Listed' && !inCart.value && waitingCount.value === 0
+    () => usable.value && status.value === 'Listed' && !inCart.value && waitingCount.value === 0
   )
 
   // 只有書被別人預約（Reserved / WaitForConfirmation）時才能加入排隊；沒人預約（Listed）就直接加入購物車。
   // 已經在排隊的人隨時可以取消排隊。
   const canUseQueue = computed(
-    () =>
-      usable.value &&
-      !inCart.value &&
-      (inQueue.value || ['Reserved', 'WaitForConfirmation'].includes(detail.value!.userBookStatus))
+    () => usable.value && !inCart.value && (inQueue.value || ['Reserved', 'WaitForConfirmation'].includes(status.value))
   )
 
-  async function loadCart() {
-    if (!(await authStore.ready())) return
-    try {
-      cart.value = (await secondReaderService.getCart()).data
-    } catch {
-      cart.value = null
-    }
-  }
-
-  async function loadWaitlist() {
-    try {
-      waitlist.value = (await secondReaderService.getWaitlist(userBookId.value)).data
-    } catch {
-      waitlist.value = []
-    }
-  }
-
-  async function load() {
-    const id = userBookId.value
-    ready.value = false
-    if (!isDemoMode) await Promise.all([loadWaitlist(), loadCart()])
-    if (id === userBookId.value) ready.value = true
-  }
-
-  async function run(action: () => Promise<void>, fallback: string) {
+  async function run(action: () => Promise<unknown>, success: string, fallback: string) {
     if (busy.value || demoBlocked()) return
     busy.value = true
     try {
       await action()
+      notify.success(t(success))
     } catch (err) {
       notify.error(errorMessage(err, fallback))
-    } finally {
-      busy.value = false
     }
+    // 失敗多半是書的狀態已經改變（例如被別人搶先），一樣要更新畫面
+    await changed.trade()
+    busy.value = false
   }
 
   async function addToCart() {
     if (!canAddToCart.value) return
-    await run(async () => {
-      await secondReaderService.addToCart(userBookId.value)
-      notify.success(t('books.detail.addedToCart'))
-      await loadCart()
-    }, 'books.detail.addToCartFailed')
+    await run(() => secondReaderService.addToCart(userBookId.value), 'books.detail.addedToCart', 'books.detail.addToCartFailed')
   }
 
   async function toggleQueue() {
     if (!canUseQueue.value) return
     const add = !inQueue.value
-    await run(async () => {
-      await secondReaderService.toggleWaitlist(userBookId.value, add)
-      notify.success(add ? t('books.detail.queueJoined') : t('books.detail.queueLeft'))
-      await Promise.all([loadWaitlist(), loadCart()])
-    }, 'books.detail.queueFailed')
+    await run(
+      () => secondReaderService.toggleWaitlist(userBookId.value, add),
+      add ? 'books.detail.queueJoined' : 'books.detail.queueLeft',
+      'books.detail.queueFailed'
+    )
   }
 
-  return reactive({ isOwner, waitingCount, inQueue, inCart, canAddToCart, canUseQueue, busy, load, addToCart, toggleQueue })
+  return reactive({ isOwner, waitingCount, inQueue, inCart, canAddToCart, canUseQueue, busy, addToCart, toggleQueue })
 }
 
 export type BookReservation = ReturnType<typeof useBookReservation>

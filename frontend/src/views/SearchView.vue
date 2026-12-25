@@ -1,26 +1,20 @@
 <script setup lang="ts">
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
-import PostCard from '@/components/PostCard.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { errorMessage } from '@/i18n/errors'
 import { useRoute, useRouter } from 'vue-router'
-import { secondReaderService } from '@/services/secondReaderService'
-import type { BookSearchResultDto, ReadingPostDto, SearchSummaryDto, UserSearchResultDto } from '@/api/types/secondReader'
-import { useDemoDataStore } from '@/stores/demoData'
-import { isDemoMode } from '@/config/demoMode'
-import { demoBooks } from '@/data/demoMocks'
+import LoadingState from '@/components/LoadingState.vue'
+import PostCard from '@/components/PostCard.vue'
+import { useInfiniteList } from '@/composables/useInfiniteList'
+import { useLoadError } from '@/queries/errors'
+import { searchBooks, searchPosts, searchSummary, searchUsers } from '@/queries/options'
 
 type TabKey = 'posts' | 'books' | 'users'
-const PAGE_SIZE = 20
 const TABS: TabKey[] = ['posts', 'books', 'users']
 const { t } = useI18n()
-
 const route = useRoute()
 const router = useRouter()
-const demoData = useDemoDataStore()
-const { posts: demoPosts } = storeToRefs(demoData)
 
 const q = computed(() => String(route.query.q ?? '').trim())
 const searchInput = ref(String(route.query.q ?? ''))
@@ -35,183 +29,28 @@ const tab = computed<TabKey>(() => {
   return v === 'books' || v === 'users' ? v : 'posts'
 })
 
-interface TabState<T> {
-  items: T[]
-  loading: boolean
-  loadingMore: boolean
-  error: string
-  hasMore: boolean
-  nextPage: number
-  loadedFor: string | null // 已載入的關鍵字；與目前 q 不同就要重載
-  failedMore: boolean
+// 切到某個分頁才載入該類結果；看過的分頁與關鍵字由快取保留
+const lists = {
+  posts: reactive(useInfiniteList(() => searchPosts(q.value, tab.value === 'posts'))),
+  books: reactive(useInfiniteList(() => searchBooks(q.value, tab.value === 'books'))),
+  users: reactive(useInfiniteList(() => searchUsers(q.value, tab.value === 'users'))),
 }
-const blank = <T,>(): TabState<T> => ({
-  items: [], loading: false, loadingMore: false, error: '', hasMore: true, nextPage: 1, loadedFor: null, failedMore: false,
-})
-const posts = ref(blank<ReadingPostDto>())
-const books = ref(blank<BookSearchResultDto>())
-const users = ref(blank<UserSearchResultDto>())
+const current = computed(() => lists[tab.value])
+const error = useLoadError(
+  { error: computed(() => current.value.error), data: computed(() => current.value.data) },
+  'search.failed'
+)
 
-const stateOf = (k: TabKey) => (k === 'posts' ? posts.value : k === 'books' ? books.value : users.value)
-let token = 0 // 關鍵字或分頁切換時作廢舊請求
-
-/** 示範模式：本地過濾 */
-function demoResults(k: TabKey): unknown[] {
-  const needle = q.value.toLowerCase()
-  if (k === 'posts')
-    return demoPosts.value.filter((p) => p.title.toLowerCase().includes(needle) || p.content.toLowerCase().includes(needle))
-  if (k === 'books') {
-    const seen = new Map<string, BookSearchResultDto>()
-    for (const b of demoBooks) {
-      if (!b.title.toLowerCase().includes(needle)) continue
-      const cur = seen.get(b.isbn)
-      if (cur) cur.listedCount += 1
-      else seen.set(b.isbn, { id: b.isbn, title: b.title, author: b.author, isbn: b.isbn, bookCategory: b.bookCategory, listedCount: 1 })
-    }
-    return [...seen.values()]
-  }
-  return []
-}
-
-async function fetchPage(k: TabKey, page: number): Promise<unknown[]> {
-  if (k === 'posts') return (await secondReaderService.searchPosts(q.value, page, PAGE_SIZE)).data
-  if (k === 'books') return (await secondReaderService.searchBookCatalog(q.value, page, PAGE_SIZE)).data
-  return (await secondReaderService.searchUsers(q.value, page, PAGE_SIZE)).data
-}
-
-/** 載入某個 Tab 的第一頁（同一個關鍵字已載入過就不重查） */
-async function loadTab(k: TabKey) {
-  const st = stateOf(k) as TabState<unknown>
-  if (!q.value || st.loadedFor === q.value) return
-  const myToken = ++token
-  Object.assign(st, blank<unknown>(), { loading: true, loadedFor: q.value })
-  if (isDemoMode) {
-    st.items = demoResults(k)
-    st.hasMore = false
-    st.loading = false
-    return
-  }
-  try {
-    const data = await fetchPage(k, 1)
-    if (myToken !== token) return
-    st.items = data
-    st.nextPage = 2
-    st.hasMore = data.length === PAGE_SIZE
-  } catch (err) {
-    if (myToken !== token) return
-    st.error = errorMessage(err, 'search.failed')
-    st.hasMore = false
-    st.loadedFor = null
-  } finally {
-    if (myToken === token) st.loading = false
-  }
-  await nextTick()
-  void maybeLoadMore()
-}
-
-async function loadMore() {
-  const k = tab.value
-  const st = stateOf(k) as TabState<unknown>
-  if (isDemoMode || st.loading || st.loadingMore || !st.hasMore || !q.value) return
-  const myToken = token
-  st.loadingMore = true
-  try {
-    const data = await fetchPage(k, st.nextPage)
-    if (myToken !== token) return
-    st.items = [...st.items, ...data]
-    st.nextPage += 1
-    st.hasMore = data.length === PAGE_SIZE
-  } catch {
-    if (myToken !== token) return
-    st.failedMore = true
-    st.hasMore = false
-  } finally {
-    if (myToken === token) st.loadingMore = false
-  }
-}
-
-function retryMore() {
-  const st = stateOf(tab.value)
-  st.failedMore = false
-  st.hasMore = true
-  void loadMore()
-}
-
-const sentinel = ref<HTMLElement | null>(null)
-let observer: IntersectionObserver | null = null
-async function maybeLoadMore() {
-  const el = sentinel.value
-  if (el && el.getBoundingClientRect().top < window.innerHeight + 200) await loadMore()
-}
+/** 三個分頁的總筆數；取不到就不顯示 */
+const { data: summary } = useQuery(computed(() => searchSummary(q.value)))
 
 function setTab(k: TabKey) {
   void router.replace({ query: { ...route.query, tab: k } })
 }
-
-watch(
-  [q, tab],
-  ([newQ], [oldQ]) => {
-    if (newQ !== oldQ) {
-      // 關鍵字改變：清掉三個 Tab 的快取
-      posts.value = blank()
-      books.value = blank()
-      users.value = blank()
-    }
-    void loadTab(tab.value)
-  },
-  { immediate: true }
-)
-
-watch(sentinel, (el, old) => {
-  if (old) observer?.unobserve(old)
-  if (el) observer?.observe(el)
-})
-
-onMounted(() => {
-  if (!isDemoMode) {
-    observer = new IntersectionObserver(
-      (entries) => { if (entries.some((e) => e.isIntersecting)) void loadMore() },
-      { rootMargin: '200px' }
-    )
-    if (sentinel.value) observer.observe(sentinel.value)
-  }
-})
-onBeforeUnmount(() => { observer?.disconnect(); observer = null })
-
-const cur = computed(() => stateOf(tab.value) as TabState<unknown>)
-/** 三個分頁的總筆數；取不到就不顯示 */
-const summary = ref<SearchSummaryDto | null>(null)
-watch(
-  q,
-  async (value) => {
-    summary.value = null
-    if (!value) return
-    if (isDemoMode) {
-      summary.value = {
-        posts: demoResults('posts').length,
-        books: demoResults('books').length,
-        users: demoResults('users').length,
-      }
-      return
-    }
-    try {
-      const { data } = await secondReaderService.getSearchSummary(value)
-      if (value === q.value) summary.value = data
-    } catch {
-      // 總數只是輔助資訊，失敗不影響搜尋結果
-    }
-  },
-  { immediate: true }
-)
-
-const replacePost = (next: ReadingPostDto) => {
-  const i = posts.value.items.findIndex((p) => p.id === next.id)
-  if (i >= 0) posts.value.items[i] = next
-}
-
 const goUser = (accountId: string) => void router.push({ name: 'user-profile', params: { accountId } })
 const goBooks = (title: string) => void router.push({ path: '/books', query: { keyword: title } })
 </script>
+
 
 <template>
   <section class="page">
@@ -245,15 +84,15 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
         </button>
       </div>
 
-      <p v-if="cur.error" class="error">{{ cur.error }}</p>
-      <p v-else-if="cur.loading" class="state">{{ t('search.searching') }}</p>
+      <p v-if="error" class="error">{{ error }}</p>
+      <LoadingState v-else-if="current.loading" :text="t('search.searching')" />
 
       <ul v-else-if="tab === 'posts'" class="list">
-        <PostCard v-for="p in posts.items" :key="p.id" :post="p" @update="replacePost" />
+        <PostCard v-for="p in lists.posts.items" :key="p.id" :post="p" />
       </ul>
 
       <ul v-else-if="tab === 'books'" class="list">
-        <li v-for="b in books.items" :key="b.id" class="card card-link" @click="goBooks(b.title)">
+        <li v-for="b in lists.books.items" :key="b.id" class="card card-link" @click="goBooks(b.title)">
           <h2 class="name">{{ b.title }}</h2>
           <p class="faint">{{ t('search.bookMeta', { author: b.author || t('search.unknownAuthor'), isbn: b.isbn }) }}</p>
           <p class="faint">{{ b.listedCount > 0 ? t('search.listed', { n: b.listedCount }) : t('search.notListed') }}</p>
@@ -261,7 +100,7 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
       </ul>
 
       <ul v-else class="list">
-        <li v-for="u in users.items" :key="u.accountId" class="card card-link row user" @click="goUser(u.accountId)">
+        <li v-for="u in lists.users.items" :key="u.accountId" class="card card-link row user" @click="goUser(u.accountId)">
           <div class="avatar">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
           <div class="grow">
             <p class="name">{{ u.displayName || u.accountId }}</p>
@@ -271,13 +110,13 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
         </li>
       </ul>
 
-      <p v-if="!cur.loading && !cur.error && cur.items.length === 0" class="state">{{ t('search.empty') }}</p>
+      <p v-if="!current.loading && !error && current.items.length === 0" class="state">{{ t('search.empty') }}</p>
 
-      <template v-if="!isDemoMode && !cur.loading && !cur.error">
-        <div ref="sentinel" class="sentinel" aria-hidden="true"></div>
-        <p v-if="cur.loadingMore" class="state">{{ t('common.state.loadingMore') }}</p>
-        <button v-else-if="cur.failedMore" type="button" class="btn btn-sm" @click="retryMore">{{ t('common.state.retryLoad') }}</button>
-        <p v-else-if="!cur.hasMore && cur.items.length > 0" class="state">{{ t('common.state.end') }}</p>
+      <template v-if="!current.loading && !error">
+        <div :key="tab" :ref="(el) => (current.sentinel = el as HTMLElement | null)" class="sentinel" aria-hidden="true"></div>
+        <p v-if="current.loadingMore" class="state">{{ t('common.state.loadingMore') }}</p>
+        <button v-else-if="current.failedMore" type="button" class="btn btn-sm" @click="current.loadMore()">{{ t('common.state.retryLoad') }}</button>
+        <p v-else-if="!current.hasMore && current.items.length > 0" class="state">{{ t('common.state.end') }}</p>
       </template>
     </template>
   </section>

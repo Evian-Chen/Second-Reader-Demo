@@ -6,6 +6,7 @@ import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
 import { notify } from '@/utils/toast'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{ open: boolean }>()
@@ -71,6 +72,7 @@ const submit = async () => {
       },
     })
     await authStore.checkAuth()
+    void changed.profile()
     emit('updated')
     emit('close')
   } catch (e) {

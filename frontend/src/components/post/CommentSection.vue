@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { ChatBubbleLeftIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
+import type { InfiniteData } from '@tanstack/vue-query'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { CommentDto } from '@/api/types/secondReader'
+import LoadingState from '@/components/LoadingState.vue'
 import CommentThread from './CommentThread.vue'
-import { isDemoMode } from '@/config/demoMode'
+import { useInfiniteList } from '@/composables/useInfiniteList'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
+import { queryClient } from '@/queries/client'
+import { useLoadError } from '@/queries/errors'
+import { keys } from '@/queries/keys'
+import { postComments } from '@/queries/options'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
 import { demoBlocked } from '@/utils/demo'
@@ -14,60 +21,16 @@ import { notify } from '@/utils/toast'
 
 /** 貼文的留言區。自己載入資料，所以可以和貼文同時開始載入。換貼文時請用 `:key` 重建。 */
 const props = defineProps<{ postId: string; count: number }>()
-/** 留言數量可能變了，請重新載入貼文 */
-const emit = defineEmits<{ changed: [] }>()
 
-const PAGE_SIZE = 20
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const comments = ref<CommentDto[]>([])
-const pageCount = ref(1)
-const hasMore = ref(false)
-const loading = ref(true)
-const loadingMore = ref(false)
-const error = ref('')
+const list = useInfiniteList(() => postComments(props.postId))
+const { items: comments, loading, loadingMore, hasMore, loadMore } = list
+const error = useLoadError(list, 'posts.detail.loadFailed')
 const draft = ref('')
 const sending = ref(false)
-
-const fetchPage = async (page: number) => (await secondReaderService.getPostComments(props.postId, page, PAGE_SIZE)).data
-
-/** 重新載入目前已展開的所有頁 */
-const reload = async () => {
-  if (!isDemoMode) {
-    try {
-      const pages = await Promise.all(Array.from({ length: pageCount.value }, (_, i) => fetchPage(i + 1)))
-      comments.value = pages.flat()
-      hasMore.value = pages[pages.length - 1]!.length === PAGE_SIZE
-      error.value = ''
-    } catch (err) {
-      error.value = errorMessage(err, 'posts.detail.loadFailed')
-    }
-  }
-  loading.value = false
-}
-
-const loadMore = async () => {
-  if (loadingMore.value) return
-  loadingMore.value = true
-  try {
-    const data = await fetchPage(pageCount.value + 1)
-    const seen = new Set(comments.value.map((c) => c.id))
-    comments.value = [...comments.value, ...data.filter((c) => !seen.has(c.id))]
-    pageCount.value += 1
-    hasMore.value = data.length === PAGE_SIZE
-  } catch (err) {
-    notify.error(errorMessage(err, 'posts.detail.loadFailed'))
-  } finally {
-    loadingMore.value = false
-  }
-}
-
-const onChanged = async () => {
-  emit('changed')
-  await reload()
-}
 
 const submit = async () => {
   const content = draft.value.trim()
@@ -80,18 +43,21 @@ const submit = async () => {
   try {
     const { data: created } = await secondReaderService.createComment({ content, postId: props.postId })
     draft.value = ''
-    await onChanged()
+    await changed.comments(props.postId)
     // 留言由舊到新分頁：還有下一頁時，剛送出的留言先接在最後，讓自己看得到
-    if (!comments.value.some((c) => c.id === created.id)) comments.value.push(created)
+    if (!comments.value.some((c) => c.id === created.id)) {
+      queryClient.setQueryData<InfiniteData<CommentDto[], number>>(keys.rootComments(props.postId), (data) =>
+        data && { ...data, pages: data.pages.map((p, i) => (i === data.pages.length - 1 ? [...p, created] : p)) }
+      )
+    }
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.commentFailed'))
   } finally {
     sending.value = false
   }
 }
-
-void reload()
 </script>
+
 
 <template>
   <section class="card stack" :aria-label="t('posts.detail.commentsLabel')">
@@ -111,9 +77,9 @@ void reload()
     </p>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-else-if="loading" />
     <ul v-else-if="comments.length" class="list">
-      <CommentThread v-for="(c, i) in comments" :key="c.id" :comment="c" :auto-expand="i === 0" @changed="onChanged" />
+      <CommentThread v-for="(c, i) in comments" :key="c.id" :comment="c" :auto-expand="i === 0" />
     </ul>
     <p v-else class="state"><ChatBubbleLeftIcon class="icon" />{{ t('posts.detail.noComments') }}</p>
     <button v-if="hasMore" type="button" class="btn btn-sm" :disabled="loadingMore" @click="loadMore">

@@ -4,13 +4,14 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BookEditModal from '@/components/modals/BookEditModal.vue'
 import { secondReaderService } from '@/services/secondReaderService'
+import { changed, removeBook } from '@/queries/changes'
 import { demoBlocked } from '@/utils/demo'
 import { errorMessage } from '@/i18n/errors'
 import { notify } from '@/utils/toast'
 
 /** 賣家對自己上架的書：編輯、下架、刪除。只有草稿 / 上架中 / 已下架可以改。 */
 const props = defineProps<{ userBookId: string; status: string; title: string; compact?: boolean }>()
-const emit = defineEmits<{ changed: []; removed: [] }>()
+const emit = defineEmits<{ removed: [] }>()
 const { t } = useI18n()
 
 const editing = ref(false)
@@ -25,8 +26,11 @@ async function remove(hard: boolean) {
   try {
     await secondReaderService.deleteBook(props.userBookId, hard)
     notify.success(t(hard ? 'books.owner.removed' : 'books.owner.delisted'))
-    if (hard) emit('removed')
-    else emit('changed')
+    if (hard) {
+      removeBook(props.userBookId)
+      emit('removed')
+    }
+    void changed.book()
   } catch (err) {
     notify.error(errorMessage(err, 'books.owner.failed'))
   } finally {
@@ -46,7 +50,7 @@ async function remove(hard: boolean) {
     <button type="button" class="btn btn-sm btn-danger" :disabled="busy" @click="remove(true)" :aria-label="t('books.owner.remove')" :title="t('books.owner.remove')">
       <TrashIcon class="icon-sm" /><span v-if="!compact">{{ t('books.owner.remove') }}</span>
     </button>
-    <BookEditModal :open="editing" :user-book-id="userBookId" @close="editing = false" @saved="emit('changed')" />
+    <BookEditModal :open="editing" :user-book-id="userBookId" @close="editing = false" @saved="changed.book()" />
   </div>
   <p v-else class="faint">{{ t('books.owner.locked') }}</p>
 </template>

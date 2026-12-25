@@ -2,7 +2,8 @@ import { expect, test, unique } from './support/app'
 
 test('訪客可以瀏覽市集與貼文，需要登入的頁面會導向登入頁', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveURL(/\/books$/)
+  await expect(page).toHaveURL(/\/posts$/)
+  await page.getByRole('button', { name: '二手書市集' }).first().click()
   await expect(page.getByRole('link', { name: /挪威的森林/ }).first()).toBeVisible()
   await page.getByRole('button', { name: '閱讀分享' }).first().click()
   await expect(page.getByRole('heading', { name: '《白夜行》讀後感' })).toBeVisible()

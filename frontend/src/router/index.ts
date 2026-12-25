@@ -1,14 +1,16 @@
-import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '@/stores/auth.ts'
-import MainLayout from '@/layouts/MainLayout.vue'
 import { isDemoMode } from '@/config/demoMode'
+import MainLayout from '@/layouts/MainLayout.vue'
+import { useAuthStore } from '@/stores/auth.ts'
+import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  // 上一頁 / 下一頁回到原本的捲動位置；換頁從頂端開始；同一頁切換分頁或篩選時不動
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
   routes: [
     {
       path: '/',
-      redirect: '/books',
+      redirect: '/posts',
     },
     {
       path: '/',

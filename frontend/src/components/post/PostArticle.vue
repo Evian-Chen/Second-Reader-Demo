@@ -1,74 +1,34 @@
 <script setup lang="ts">
 import { BookOpenIcon, BookmarkIcon, ChatBubbleLeftIcon, HandThumbUpIcon } from '@heroicons/vue/24/outline'
 import { BookmarkIcon as BookmarkSolidIcon, HandThumbUpIcon as HandThumbUpSolidIcon } from '@heroicons/vue/24/solid'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import type { PublicUserDto, ReadingPostDto } from '@/api/types/secondReader'
+import type { ReadingPostDto } from '@/api/types/secondReader'
+import { useFollow } from '@/composables/useFollow'
 import { usePostActions } from '@/composables/usePostActions'
 import { isDemoMode } from '@/config/demoMode'
 import { errorMessage } from '@/i18n/errors'
+import { changed, removePost } from '@/queries/changes'
 import { secondReaderService } from '@/services/secondReaderService'
 import { useAuthStore } from '@/stores/auth'
-import { demoBlocked } from '@/utils/demo'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { notify } from '@/utils/toast'
 
 /** 貼文詳情的主體：作者、內文、關聯書籍、按讚 / 收藏，以及作者本人的編輯 / 刪除 */
 const props = defineProps<{ post: ReadingPostDto }>()
-const emit = defineEmits<{ update: [post: ReadingPostDto] }>()
 
 const { t } = useI18n()
 const router = useRouter()
 const authStore = useAuthStore()
 
-const author = ref<PublicUserDto | null>(null)
-const isFollowing = ref(false)
-const followBusy = ref(false)
-
+// 作者資料在背景補上，不擋內文
+const { user: author, isFollowing, busy: followBusy, toggle: toggleFollow } = useFollow(() => props.post.accountId)
 const isSelf = computed(() => props.post.accountId === authStore.userProfile?.accountId)
 const displayName = computed(() => author.value?.userProfile?.displayName || props.post.accountId)
 
-// 作者資料在背景補上，不擋內文
-watch(
-  () => props.post.accountId,
-  async (accountId) => {
-    author.value = null
-    isFollowing.value = false
-    if (isDemoMode) return
-    try {
-      const { data } = await secondReaderService.getUserByAccountId(accountId)
-      if (props.post.accountId !== accountId) return
-      author.value = data
-      isFollowing.value = !!data.isFollowing
-    } catch {
-      // 拿不到作者資料時顯示帳號即可
-    }
-  },
-  { immediate: true }
-)
-
 const { toggleLike, toggleSave } = usePostActions()
-const apply = async (action: typeof toggleLike) => {
-  const next = await action(props.post)
-  if (next) emit('update', next)
-}
-
-const toggleFollow = async () => {
-  if (demoBlocked()) return
-  followBusy.value = true
-  try {
-    if (isFollowing.value) await secondReaderService.unfollowUser(props.post.accountId)
-    else await secondReaderService.followUser(props.post.accountId)
-    isFollowing.value = !isFollowing.value
-  } catch (err) {
-    notify.error(errorMessage(err, 'posts.actionFailed'))
-  } finally {
-    followBusy.value = false
-  }
-}
-
 const edit = () => void router.push({ name: 'post-edit', params: { postId: encodeRouteGuid(props.post.id) } })
 
 const remove = async () => {
@@ -76,7 +36,9 @@ const remove = async () => {
   try {
     await secondReaderService.deletePost(props.post.id)
     notify.success(t('posts.detail.postDeleted'))
-    void router.push({ name: 'posts' })
+    removePost(props.post.id)
+    await router.push({ name: 'posts' })
+    void changed.post()
   } catch (err) {
     notify.error(errorMessage(err, 'posts.detail.deleteFailed'))
   }
@@ -131,14 +93,14 @@ const goLinkedBook = () => void router.push({ name: 'books', query: { keyword: p
         class="btn btn-sm"
         :aria-pressed="!!post.likedByMe"
         :aria-label="post.likedByMe ? t('posts.card.unlikeTitle') : t('posts.card.likeTitle')"
-        @click="apply(toggleLike)"
+        @click="toggleLike(post)"
       >
         <HandThumbUpSolidIcon v-if="post.likedByMe" class="icon-sm on" />
         <HandThumbUpIcon v-else class="icon-sm" />{{ post.likes }}
       </button>
       <span class="chip"><ChatBubbleLeftIcon class="icon-sm" />{{ post.commentCount }}</span>
       <span class="grow"></span>
-      <button type="button" class="btn btn-sm" :aria-pressed="!!post.savedByMe" @click="apply(toggleSave)">
+      <button type="button" class="btn btn-sm" :aria-pressed="!!post.savedByMe" @click="toggleSave(post)">
         <BookmarkSolidIcon v-if="post.savedByMe" class="icon-sm on" />
         <BookmarkIcon v-else class="icon-sm" />{{ post.savedByMe ? t('posts.card.unsave') : t('posts.card.save') }}
       </button>

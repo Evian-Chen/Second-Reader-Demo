@@ -29,7 +29,7 @@ const dataDir = join(workDir, 'data')
 
 const init = spawnSync(pgBin('initdb'), ['-D', dataDir, '-U', 'postgres', '--auth=trust', '--encoding=UTF8', '--locale=C'], { encoding: 'utf8' })
 if (init.status !== 0) throw new Error(`initdb failed: ${init.stderr}`)
-const pg = spawn(pgBin('postgres'), ['-D', dataDir, '-p', String(DB_PORT), '-c', 'listen_addresses=localhost', '-c', 'fsync=off'], { stdio: 'ignore' })
+const pg = spawn(pgBin('postgres'), ['-D', dataDir, '-p', String(DB_PORT), '-c', 'listen_addresses=localhost', '-c', 'fsync=off', '-c', 'shared_buffers=16MB', '-c', 'max_connections=40'], { stdio: 'ignore' })
 
 async function connect(database) {
   for (let attempt = 0; ; attempt++) {

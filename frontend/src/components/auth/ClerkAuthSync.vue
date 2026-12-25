@@ -8,13 +8,13 @@ import { useAuth } from '@clerk/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-const { isLoaded, isSignedIn } = useAuth()
+const { isLoaded, isSignedIn, userId } = useAuth()
 const authStore = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
 watch(
-  [isLoaded, isSignedIn],
+  [isLoaded, isSignedIn, userId], // userId：直接切換成另一個帳號時也要更新
   async ([loaded, signedIn]) => {
     if (!loaded) return
     await authStore.checkAuth()

@@ -1,70 +1,87 @@
 import { useRouter } from 'vue-router'
-import { secondReaderService } from '@/services/secondReaderService'
 import type { ReadingPostDto } from '@/api/types/secondReader'
-import { useAuthStore } from '@/stores/auth'
-import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
 import { errorMessage } from '@/i18n/errors'
+import { changed, patchPost, pausePostRefreshes } from '@/queries/changes'
+import { secondReaderService } from '@/services/secondReaderService'
+import { useAuthStore } from '@/stores/auth'
+import { useDemoDataStore } from '@/stores/demoData'
 import { notify } from '@/utils/toast'
 
+/** 同一篇的同一個動作還沒回來就忽略，避免連點讓畫面與後端不一致 */
+const busy = new Set<string>()
+
 /**
- * 按讚與收藏（貼文卡片與詳情頁共用）。回傳更新後的貼文；沒變動回傳 null。
+ * 按讚與收藏（貼文卡片與詳情頁共用）。
+ * 點下去先更新所有快取中的這篇貼文，不等伺服器；失敗再還原。
  * 兩個動作互相獨立：按讚還沒回來時也可以收藏，所以各自只更新自己的欄位。
- * 點下去先更新畫面（直接改傳入的 post），不等伺服器；失敗再還原。
  */
 export function usePostActions() {
   const router = useRouter()
   const authStore = useAuthStore()
   const demoData = useDemoDataStore()
-  const busy = new Set<string>()
 
   async function run(
-    kind: 'like' | 'save',
-    post: ReadingPostDto,
+    key: string,
+    postId: string,
+    before: Partial<ReadingPostDto>,
     optimistic: Partial<ReadingPostDto>,
     action: () => Promise<Partial<ReadingPostDto> | void>,
     fallback: string
   ) {
     if (!(await authStore.ready())) {
       void router.push('/login')
-      return null
+      return
     }
-    // 同一篇的同一個動作還沒回來就忽略，避免連點讓畫面與後端不一致
-    const key = `${kind}:${post.id}`
-    if (busy.has(key)) return null
+    if (busy.has(key)) return
     busy.add(key)
-    const before: Partial<ReadingPostDto> =
-      kind === 'like' ? { likedByMe: post.likedByMe, likes: post.likes } : { savedByMe: post.savedByMe }
-    Object.assign(post, optimistic)
+    const resumeRefreshes = await pausePostRefreshes()
+    patchPost(postId, optimistic)
     try {
-      Object.assign(post, await action())
-      return { ...post }
+      patchPost(postId, (await action()) ?? {})
     } catch (err) {
-      Object.assign(post, before)
+      patchPost(postId, before)
       notify.error(errorMessage(err, fallback))
-      return null
     } finally {
       busy.delete(key)
+      resumeRefreshes()
     }
   }
 
-  function toggleLike(post: ReadingPostDto) {
-    if (isDemoMode) return Promise.resolve(demoData.toggleLike(post.id))
-    const liked = !post.likedByMe
-    const optimistic = { likedByMe: liked, likes: Math.max(0, post.likes + (liked ? 1 : -1)) }
-    return run('like', post, optimistic, async () => {
-      const { data } = await secondReaderService.likePost(post.id, liked ? 1 : -1)
-      return { likedByMe: data.likedByMe, likes: data.likes }
-    }, 'posts.actionFailed')
+  async function toggleLike(post: ReadingPostDto) {
+    if (isDemoMode) return patchPost(post.id, demoData.toggleLike(post.id) ?? {})
+    const { likedByMe, likes } = post
+    await run(
+      `like:${post.id}`,
+      post.id,
+      { likedByMe, likes },
+      { likedByMe: !likedByMe, likes: Math.max(0, likes + (likedByMe ? -1 : 1)) },
+      async () => {
+        const { data } = await secondReaderService.likePost(post.id, likedByMe ? -1 : 1)
+        return { likedByMe: data.likedByMe, likes: data.likes }
+      },
+      'posts.actionFailed'
+    )
   }
 
-  function toggleSave(post: ReadingPostDto) {
-    if (isDemoMode) return Promise.resolve(demoData.toggleSave(post.id))
-    const saved = !post.savedByMe
-    return run('save', post, { savedByMe: saved }, async () => {
-      if (saved) await secondReaderService.savePost(post.id)
-      else await secondReaderService.unsavePost(post.id)
-    }, 'posts.card.saveFailed')
+  async function toggleSave(post: ReadingPostDto) {
+    if (isDemoMode) {
+      patchPost(post.id, demoData.toggleSave(post.id) ?? {})
+      return changed.savedPosts()
+    }
+    const { savedByMe } = post
+    await run(
+      `save:${post.id}`,
+      post.id,
+      { savedByMe },
+      { savedByMe: !savedByMe },
+      async () => {
+        if (savedByMe) await secondReaderService.unsavePost(post.id)
+        else await secondReaderService.savePost(post.id)
+        void changed.savedPosts()
+      },
+      'posts.card.saveFailed'
+    )
   }
 
   return { toggleLike, toggleSave }

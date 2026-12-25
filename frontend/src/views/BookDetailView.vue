@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { ArrowLeftIcon, QueueListIcon } from '@heroicons/vue/24/outline'
-import { computed, ref, watch } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import type { UserBookListingDetailDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import BookCard from '@/components/BookCard.vue'
 import BookOwnerActions from '@/components/BookOwnerActions.vue'
+import LoadingState from '@/components/LoadingState.vue'
 import BookPurchasePanel from '@/components/book/BookPurchasePanel.vue'
 import SaveBookButton from '@/components/book/SaveBookButton.vue'
 import { useBookReservation } from '@/composables/useBookReservation'
-import { isDemoMode } from '@/config/demoMode'
-import { buildDemoBookDetail, demoBooks } from '@/data/demoMocks'
-import { errorMessage } from '@/i18n/errors'
+import { useInfiniteList } from '@/composables/useInfiniteList'
 import { formatPrice } from '@/i18n/format'
-import { secondReaderService } from '@/services/secondReaderService'
-import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
+import { useLoadError } from '@/queries/errors'
+import { bookDetail, bookList } from '@/queries/options'
+import { decodeRouteGuid } from '@/utils/routeObfuscation'
 import { formatTimeAgo } from '@/utils/timeFormat'
 
 const { t, te } = useI18n()
@@ -22,71 +22,38 @@ const route = useRoute()
 const router = useRouter()
 
 const userBookId = computed(() => decodeRouteGuid(String(route.params.userBookId ?? '')) ?? '')
-const detail = ref<UserBookListingDetailDto | null>(null)
-const relatedBooks = ref<UserBookSummaryDto[]>([])
-const loading = ref(true)
-const error = ref('')
-const reservation = useBookReservation(userBookId, detail)
+// 從列表點進來時，先用列表已有的書名、價格等內容顯示，其餘隨後補上
+const query = useQuery(computed(() => bookDetail(userBookId.value)))
+const detail = query.data
+const loadError = useLoadError(query, 'books.detail.loadFailed')
+const error = computed(() => {
+  if (!userBookId.value) return t('books.detail.invalid')
+  return detail.value === null ? t('books.detail.notFound') : loadError.value
+})
+const reservation = useBookReservation(userBookId)
+
+// 推薦與市集共用同一份資料：從市集點進來時不必再抓
+const { items: marketBooks } = useInfiniteList(() => bookList(''))
+const relatedBooks = computed(() => marketBooks.value.filter((b) => b.userBookId !== userBookId.value).slice(0, 6))
 
 const conditionLabel = (code: string) => (te(`books.condition.${code}`) ? t(`books.condition.${code}`) : code)
 const categoryLabel = (code: string) => (te(`books.category.${code}`) ? t(`books.category.${code}`) : code)
-
-async function loadRelated(id: string) {
-  try {
-    const all = isDemoMode ? demoBooks : (await secondReaderService.getBooks(1, 16)).data
-    if (id === userBookId.value) relatedBooks.value = all.filter((b) => b.userBookId !== id).slice(0, 6)
-  } catch {
-    relatedBooks.value = []
-  }
-}
-
-async function fetchDetail(id: string) {
-  if (!isDemoMode) return (await secondReaderService.getBookById(id)).data
-  const summary = demoBooks.find((b) => b.userBookId === id)
-  return summary ? buildDemoBookDetail(summary) : null
-}
-
-async function load() {
-  const id = userBookId.value
-  if (!id) {
-    error.value = t('books.detail.invalid')
-    loading.value = false
-    return
-  }
-  loading.value = true
-  error.value = ''
-  // 主要內容回來就先顯示；推薦、購物車與排隊狀態同時載入，各自補上
-  void loadRelated(id)
-  void reservation.load()
-  try {
-    const data = await fetchDetail(id)
-    if (id !== userBookId.value) return
-    detail.value = data
-    if (!data) error.value = t('books.detail.notFound')
-  } catch (err) {
-    if (id !== userBookId.value) return
-    error.value = errorMessage(err, 'books.detail.loadFailed')
-    detail.value = null
-  }
-  loading.value = false
-}
 
 function goStore() {
   if (!detail.value) return
   void router.push({ name: 'user-profile', params: { accountId: detail.value.sellerAccountId } })
 }
-
-watch(userBookId, load, { immediate: true })
 </script>
+
 
 <template>
   <section class="page page-wide">
     <button type="button" class="btn btn-text back" @click="router.back()"><ArrowLeftIcon class="icon-sm" />{{ t('common.actions.back') }}</button>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-else-if="!detail" variant="list" />
 
-    <template v-else-if="detail">
+    <template v-else>
       <div class="grid">
         <div class="visual">
           <div class="cover" aria-hidden="true">
@@ -101,7 +68,7 @@ watch(userBookId, load, { immediate: true })
           </div>
           <p class="muted">{{ detail.book.author }}</p>
           <div class="tags">
-            <span class="chip chip-warn">{{ conditionLabel(detail.bookCondition) }}</span>
+            <span v-if="detail.bookCondition" class="chip chip-warn">{{ conditionLabel(detail.bookCondition) }}</span>
             <span class="chip">{{ categoryLabel(detail.book.bookCategory) }}</span>
           </div>
           <p class="price big">{{ formatPrice(detail.price) }}</p>
@@ -111,7 +78,7 @@ watch(userBookId, load, { immediate: true })
               <div class="avatar" aria-hidden="true">{{ detail.sellerAccountId.slice(0, 1) }}</div>
               <div>
                 <p class="seller-name">@{{ detail.sellerAccountId }}</p>
-                <p class="faint">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
+                <p v-if="detail.createdAt" class="faint">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
               </div>
             </div>
             <button type="button" class="btn btn-sm" @click="goStore">{{ t('books.detail.viewStore') }}</button>
@@ -134,7 +101,6 @@ watch(userBookId, load, { immediate: true })
             :user-book-id="detail.userBookId"
             :status="detail.userBookStatus"
             :title="detail.book.title"
-            @changed="load"
             @removed="router.replace('/me/books')"
           />
           <BookPurchasePanel v-else :reservation="reservation" />
@@ -148,7 +114,7 @@ watch(userBookId, load, { immediate: true })
             :title="b.title"
             :price="formatPrice(b.price)"
             :hue="(idx * 53) % 360"
-            :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(b.userBookId) } }"
+            :book-id="b.userBookId"
           />
         </li>
       </ul>

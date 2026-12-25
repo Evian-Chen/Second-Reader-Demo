@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { prefetchBook } from '@/queries/prefetch'
+import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
-/** 書籍卡片：市集、收藏、我的書、賣場、個人頁、相關推薦共用 */
-defineProps<{
+/** 書籍卡片：市集、收藏、我的書、賣場、個人頁、相關推薦共用。點擊進入書籍頁。 */
+const props = defineProps<{
+  bookId: string
   title: string
   author?: string
   price: string
@@ -11,12 +15,17 @@ defineProps<{
   /** 價格下方的次要資訊，例如狀態或賣家 */
   meta?: string
   tag?: string
-  to?: RouteLocationRaw
 }>()
+
+const prefetch = computed(() => prefetchBook(props.bookId))
 </script>
 
 <template>
-  <component :is="to ? RouterLink : 'div'" :to="to" :class="['book-card', { link: to }]">
+  <RouterLink
+    class="book-card link"
+    :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(bookId) } }"
+    v-bind="prefetch"
+  >
     <div class="cover" :style="{ '--hue': hue }">
       <span class="clamp-3">{{ title }}</span>
       <span v-if="tag" class="chip tag">{{ tag }}</span>
@@ -27,7 +36,7 @@ defineProps<{
       <p class="price">{{ price }}</p>
       <p v-if="meta" class="faint one">{{ meta }}</p>
     </div>
-  </component>
+  </RouterLink>
 </template>
 
 <style scoped>

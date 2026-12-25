@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import BookPhotoScan from '@/components/book/BookPhotoScan.vue'
+import { changed } from '@/queries/changes'
 import { demoBlocked } from '@/utils/demo'
 import { useAuthStore } from '@/stores/auth'
 import type { GoogleBookResultDto, UploadUserBookPayload } from '@/api/types/secondReader'
@@ -87,6 +88,7 @@ const submit = async () => {
       return
     }
     notify.success(t('books.upload.success'))
+    void changed.book()
     await router.push('/me/books')
   } catch (err) {
     notify.error(errorMessage(err, 'books.upload.failed'))

@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { ArrowLeftIcon, ShoppingCartIcon } from '@heroicons/vue/24/outline'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useQuery } from '@tanstack/vue-query'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import type { CartDto, CartItemListingDto, CheckoutCartPayload, DeliveryMethod, PayMethod } from '@/api/types/secondReader'
+import type { CheckoutCartPayload, DeliveryMethod, PayMethod } from '@/api/types/secondReader'
+import LoadingState from '@/components/LoadingState.vue'
 import CartItemCard from '@/components/cart/CartItemCard.vue'
 import CartSummary from '@/components/cart/CartSummary.vue'
-import { isDemoMode } from '@/config/demoMode'
 import { errorMessage } from '@/i18n/errors'
+import { changed } from '@/queries/changes'
+import { useLoadError } from '@/queries/errors'
+import { myCart } from '@/queries/options'
 import { secondReaderService } from '@/services/secondReaderService'
+import { useAuthStore } from '@/stores/auth'
 import { notify } from '@/utils/toast'
 
 const router = useRouter()
 const { t } = useI18n()
 
-const cart = ref<CartDto | null>(null)
-const loading = ref(false)
-const error = ref('')
+const authStore = useAuthStore()
+const query = useQuery(computed(() => myCart(authStore.isLoggedIn)))
+const { data: cart, isLoading: loading, isFetching } = query
+const error = useLoadError(query, 'cart.loadFailed')
 const orderNote = ref('')
 const itemSelections = ref<Record<string, { payment: '' | PayMethod; delivery: '' | DeliveryMethod }>>({})
 const submitting = ref(false)
@@ -32,34 +38,27 @@ const hasExpired = computed(
   () => !!cart.value?.cartItems.some((item) => item.expiresAt && Date.parse(item.expiresAt) <= now.value)
 )
 
-function initSelections(items: CartItemListingDto[]) {
-  const chosen = <T extends string>(value?: T) => (value && value !== 'Undefined' ? value : '')
-  itemSelections.value = Object.fromEntries(
-    items.map((it) => [it.userBookId, { payment: chosen(it.buyerPayMethod), delivery: chosen(it.buyerDeliveryMethod) }])
-  )
-}
-
-const fetchCart = async () => {
-  if (isDemoMode) return
-  loading.value = true
-  error.value = ''
-  try {
-    const { data } = await secondReaderService.getCart()
-    initSelections(data.cartItems)
-    cart.value = data
-  } catch (err) {
-    error.value = errorMessage(err, 'cart.loadFailed')
-  } finally {
-    loading.value = false
-  }
-}
+// 背景更新時保留已經選好的方式，只補上新加入的書
+watch(
+  cart,
+  (data) => {
+    const chosen = <T extends string>(value?: T) => (value && value !== 'Undefined' ? value : '')
+    itemSelections.value = Object.fromEntries(
+      (data?.cartItems ?? []).map((it) => [
+        it.userBookId,
+        itemSelections.value[it.userBookId] ?? { payment: chosen(it.buyerPayMethod), delivery: chosen(it.buyerDeliveryMethod) },
+      ])
+    )
+  },
+  { immediate: true, flush: 'sync' }
+)
 
 const clearCart = async () => {
   if (!window.confirm(t('cart.clearConfirm'))) return
   clearing.value = true
   try {
     await secondReaderService.clearCart()
-    await fetchCart()
+    await changed.trade()
   } catch (err) {
     notify.error(errorMessage(err, 'cart.clearFailed'))
   } finally {
@@ -70,7 +69,7 @@ const clearCart = async () => {
 const remove = async (userBookId: string) => {
   try {
     await secondReaderService.removeCartItem(userBookId)
-    await fetchCart()
+    await changed.trade()
   } catch (err) {
     notify.error(errorMessage(err, 'cart.removeFailed'))
   }
@@ -96,15 +95,15 @@ const validateAndCheckout = async () => {
     await secondReaderService.checkoutCart({ bookMethodsPair, note: orderNote.value.trim() || undefined })
     notify.success(t('cart.orderCreated'))
     orderNote.value = ''
-    void router.push({ name: 'orders' })
+    void changed.trade()
+    await router.push({ name: 'orders' })
   } catch (err) {
     notify.error(errorMessage(err, 'cart.checkoutFailed'))
+    void changed.trade() // 多半是保留逾期或書的狀態已改變
   } finally {
     submitting.value = false
   }
 }
-
-onMounted(fetchCart)
 </script>
 
 <template>
@@ -115,7 +114,7 @@ onMounted(fetchCart)
       <span class="muted">{{ t('cart.itemCount', { n: cart?.cartItems?.length || 0 }) }}</span>
     </h1>
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading" class="state">{{ t('common.state.loading') }}</p>
+    <LoadingState v-if="loading" />
     <div v-else-if="cart?.cartItems?.length" class="layout">
       <div class="main">
         <ul class="list">
@@ -144,7 +143,7 @@ onMounted(fetchCart)
       <CartSummary
         :subtotal="subtotal"
         :has-expired="hasExpired"
-        :submitting="submitting"
+        :submitting="submitting || isFetching"
         :clearing="clearing"
         @checkout="validateAndCheckout"
         @clear="clearCart"
