@@ -222,6 +222,20 @@ if (app.Environment.IsDevelopment())
 }
 app.UseCors("Frontend");
 
+// 正式站的 API 經過 Vercel 轉送：回應含個人資料，不可以被 CDN 或瀏覽器存下來
+app.Use((context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Task.CompletedTask;
+        });
+    }
+    return next(context);
+});
+
 app.UseMiddleware<RequestLoggingMiddleware>();  // 放在例外處理外層，才記得到最後的狀態碼
 
 app.UseMiddleware<ApiExceptionMiddleware>();

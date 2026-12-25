@@ -14,6 +14,7 @@ declare module 'axios' {
 export const UNAUTHORIZED_EVENT = 'second-reader:unauthorized'
 
 const api = axios.create({
+  // 正式站為空字串：走同網域的 /api，由 Vercel 轉送到後端（見 vercel.json），不需要跨網域預檢
   baseURL: import.meta.env.VITE_API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
