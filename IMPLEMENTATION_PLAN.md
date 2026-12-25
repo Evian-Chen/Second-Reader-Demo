@@ -94,9 +94,7 @@
   4. 用兩個帳號互相下單，確認收得到信、有沒有進垃圾郵件。用 Gmail 當寄件者若被 Brevo 拒絕，需要改用自有網域。
   5. 之後若突然收不到信，檢查 Brevo 的 Settings → Security → Authorized IPs 是否封鎖了 Render 的 IP。
 - [ ] 用真實 Google 帳號在線上走一次登入後的操作（按讚、留言、購物車、下單）。
-- [ ] 刪除 `.env` 的 `OLD_*`（舊的 Render 服務與 Neon project 已停用）。
 - [ ] 正式對外開放前，將 Clerk 換成 Production instance。
-- [ ] 英文介面文案整體校稿。
 
 ## 暫不做
 

@@ -34,7 +34,7 @@ test('完整買賣：下單（含備註）→ 接受 → 出貨 → 確認收貨
   await expect(line(seller, book.title)).not.toContainText('ig_') // 成立前不公開聯絡方式
   await line(seller, book.title).getByRole('button', { name: '接受' }).click()
   await expect(line(seller, book.title)).toContainText(`ig_${buyer.accountId}`)
-  await line(seller, book.title).getByRole('button', { name: '標記完成' }).click()
+  await line(seller, book.title).getByRole('button', { name: '標記已出貨' }).click()
   await expect(line(seller, book.title)).toContainText('已出貨')
 
   await buyer.expectNotification(`賣家 ${seller.accountId} 接受了您訂購的《${book.title}》。`)

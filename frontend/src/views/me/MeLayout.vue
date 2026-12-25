@@ -35,8 +35,8 @@ const tabClass = (names: string | string[]) => {
         <p class="faint">@{{ me?.accountId }}</p>
         <p class="bio">{{ me?.userProfile?.bio || t('me.defaultBio') }}</p>
         <div class="row">
-          <RouterLink class="btn btn-text btn-stat" to="/me">{{ t('profile.stats.posts', { n: stats?.postCount ?? '–' }) }}</RouterLink>
-          <RouterLink class="btn btn-text btn-stat" to="/me/followers">{{ t('profile.stats.followers', { n: stats?.followerCount ?? '–' }) }}</RouterLink>
+          <RouterLink class="btn btn-text btn-stat" to="/me">{{ t('profile.stats.posts', { n: stats?.postCount ?? '–' }, stats?.postCount ?? 2) }}</RouterLink>
+          <RouterLink class="btn btn-text btn-stat" to="/me/followers">{{ t('profile.stats.followers', { n: stats?.followerCount ?? '–' }, stats?.followerCount ?? 2) }}</RouterLink>
           <RouterLink class="btn btn-text btn-stat" to="/me/following">{{ t('profile.stats.following', { n: stats?.followingCount ?? '–' }) }}</RouterLink>
         </div>
       </div>

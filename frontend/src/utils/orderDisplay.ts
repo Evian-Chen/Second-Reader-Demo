@@ -22,7 +22,7 @@ export const deliveryMethodOptions: { value: DeliveryMethod; label: string }[] =
 
 export function bookConditionLabel(code: string) {
   if (!code) return '—'
-  return labelOrCode(`orders.bookCondition.${code}`, code)
+  return labelOrCode(`books.condition.${code}`, code)
 }
 
 export function orderItemStatusLabel(status: string) {

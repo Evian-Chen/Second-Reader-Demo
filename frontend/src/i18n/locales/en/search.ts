@@ -1,5 +1,5 @@
 export default {
-  title: 'Search results for "{q}"',
+  title: 'Search results for “{q}”',
   promptKeyword: 'Enter a keyword in the search box above.',
   tabs: {
     posts: 'Posts',
@@ -11,8 +11,8 @@ export default {
   postStats: 'Likes {likes} · Comments {comments}',
   unknownAuthor: 'Unknown author',
   bookMeta: '{author} · ISBN {isbn}',
-  listed: '{n} listed now',
-  notListed: 'Not listed by anyone',
-  userMeta: "{'@'}{accountId} · {n} followers",
-  empty: 'No matching results found.',
+  listed: '{n} copy for sale | {n} copies for sale',
+  notListed: 'No copies for sale',
+  userMeta: "{'@'}{accountId} · {n} follower | {'@'}{accountId} · {n} followers",
+  empty: 'No results found.',
 }

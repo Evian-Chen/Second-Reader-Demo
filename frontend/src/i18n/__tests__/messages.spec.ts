@@ -12,17 +12,25 @@ describe('every message can actually be displayed', () => {
 
   it.each(SUPPORTED_LOCALES)('%s', (locale) => {
     setLocale(locale)
-    const wrong = flatten(i18n.global.getLocaleMessage(locale)).flatMap(([key, source]) => {
+    const wrong = flatten(i18n.global.getLocaleMessage(locale)).flatMap(([key, message]) => message.split(' | ').flatMap((source, form, forms) => {
       const names = [...source.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!)
-      const params = Object.fromEntries(names.map((n) => [n, `<${n}>`]))
-      const expected = source.replace(/\{'(.)'\}/g, '$1').replace(/\{(\w+)\}/g, '<$1>')
+      // 「單數 | 複數」由數字 n 決定，其他情況 | 仍是錯誤
+      const plural = forms.length === 2 && names.includes('n')
+      const params = Object.fromEntries(names.map((n) => [n, n === 'n' && plural ? form + 1 : `<${n}>`]))
+      const expected = source.replace(/\{'(.)'\}/g, '$1').replace(/\{(\w+)\}/g, (_, n: string) => String(params[n]))
       try {
         const shown = translate(key, params)
         return shown === expected ? [] : [`${key}: ${shown}`]
       } catch (err) {
         return [`${key}: ${(err as Error).message}`]
       }
-    })
+    }))
     expect(wrong).toEqual([])
+  })
+
+  it('英文依數量使用單數或複數，0 用複數', () => {
+    setLocale('en')
+    const followers = (n: number) => translate('profile.stats.followers', { n })
+    expect([0, 1, 2].map(followers)).toEqual(['0 followers', '1 follower', '2 followers'])
   })
 })

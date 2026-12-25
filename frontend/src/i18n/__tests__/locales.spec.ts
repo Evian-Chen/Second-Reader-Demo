@@ -25,7 +25,8 @@ describe('locales', () => {
 
   it('every key uses the same placeholders in both locales', () => {
     for (const k of keys(zhTW)) {
-      expect(placeholders(get(en, k)), k).toEqual(placeholders(get(zhTW, k)))
+      // 英文可用「單數 | 複數」，每一種都要有同樣的參數
+      for (const form of get(en, k).split(' | ')) expect(placeholders(form), k).toEqual(placeholders(get(zhTW, k)))
     }
   })
 

@@ -143,7 +143,7 @@ const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
         <div class="grid">
           <select class="input" v-model="form.bookCondition" :disabled="loading">
             <option v-for="c in ['New', 'LikelyNew', 'Good', 'Fair', 'Poor', 'Bad']" :key="c" :value="c">
-              {{ t(`books.upload.condition.${c}`) }}
+              {{ t(`books.condition.${c}`) }}
             </option>
           </select>
           <select class="input" v-model="form.category" :aria-label="t('books.upload.category')" :disabled="loading">

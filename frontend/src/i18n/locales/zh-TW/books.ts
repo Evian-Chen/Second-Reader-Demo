@@ -38,7 +38,7 @@ export default {
     reset: '重設',
     guestHint: '訪客可瀏覽市集，點進書籍可加入購物車、排隊或收藏（需先登入）。',
     demoHint: 'DEMO 模式：點擊卡片進入書籍頁。',
-    loadFailed: '取得書籍失敗，請檢查 API 或 token。',
+    loadFailed: '無法載入書籍，請稍後再試。',
     searchFailed: '搜尋失敗，請稍後再試。',
   },
   detail: {
@@ -96,14 +96,6 @@ export default {
     pricePlaceholder: '價格 (NT$) *',
     descriptionPlaceholder: '書籍描述（可含品相、版本說明等）',
     category: '分類',
-    condition: {
-      New: '全新',
-      LikelyNew: '近全新',
-      Good: '良好',
-      Fair: '普通',
-      Poor: '差',
-      Bad: '很差',
-    },
     deliveryMethods: '出貨方式',
     delivery: {
       Mail: '郵寄',

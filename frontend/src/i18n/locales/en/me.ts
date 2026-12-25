@@ -1,6 +1,6 @@
 export default {
   defaultName: 'User',
-  defaultBio: 'Love reading and sharing · Literature fan · Swap good books, swap good ideas',
+  defaultBio: 'Book lover · Swapping good books and good ideas',
   editProfile: 'Edit profile',
   tabsLabel: 'Profile tabs',
   tabs: {

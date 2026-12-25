@@ -1,19 +1,19 @@
 export default {
   tagline: '0. Phil Check',
-  searchPlaceholder: 'Search posts, books, users…',
-  searchLabel: 'Site search',
+  searchPlaceholder: 'Search posts, books and users…',
+  searchLabel: 'Search the site',
   links: {
-    books: 'Book Market',
-    posts: 'Reading Posts',
+    books: 'Marketplace',
+    posts: 'Reading posts',
     cart: 'Cart',
     me: 'Profile',
     orders: 'Orders',
-    sales: 'My Shop',
+    sales: 'My shop',
     notifications: 'Notifications',
   },
   tabs: {
-    posts: 'Reading Posts',
-    books: 'Book Market',
+    posts: 'Reading posts',
+    books: 'Marketplace',
   },
   actions: {
     publishPost: 'New post',
@@ -29,7 +29,7 @@ export default {
     quick: 'Quick actions',
     account: 'Account',
     browse: 'Browse',
-    post: 'Post',
-    list: 'List',
+    post: 'New post',
+    list: 'List a book',
   },
 }
