@@ -1,8 +1,44 @@
 # Second Reader 實作計劃
 
-> 依據：`PROJECT_REVIEW.md` + 設計問題與缺漏的回覆。**目前只是計劃，尚未實作。**
+> 依據：`PROJECT_REVIEW.md` + 設計問題與缺漏的回覆。各 Phase 皆已實作並上線，現況見下一節。
 > 實作完成後：刪除 `PROJECT_REVIEW.md`。
 > 技術前提：Clerk 登入（含 Google）、Postgres（Neon 免費方案）、純線下交易媒合（不處理金流）、購物車保留 24 小時、前後端分離、只寫 unit test、OCR 與部署最後再談。
+
+---
+
+## 目前狀況（2026-12-25）
+
+Phase 1–12 全部完成並上線。下方各 Phase 是當時的紀錄，其中「尚未驗證 / 尚未套用到 Neon」等文字以本節為準。
+
+**部署**
+
+| 部分 | 平台 | 位置 |
+|---|---|---|
+| 前端 | Vercel，<https://second-reader-demo.vercel.app> | 全球 CDN |
+| 後端 | Render（Docker），<https://second-reader-3tku.onrender.com> | 新加坡 |
+| 資料庫 | Neon（Postgres 18） | AWS 新加坡 `ap-southeast-1` |
+| 登入 | Clerk（目前是 Development instance） | — |
+
+- 推上 `main` 會自動部署；GitHub Actions 同時跑後端、前端、E2E。
+- 新的 migration 由後端啟動時自動套用。
+- 環境變數：`DATABASE_URL`（直連）、`DATABASE_URL_POOL`（連線池）；本機 `.env` 的 `OLD_*` 是舊的美國資料庫，程式不會讀取。
+
+**搬遷到新加坡**：舊資料庫（美國 Ohio）的 19 張表全部複製，逐表比對筆數與內容雜湊皆一致。公開 API 從台灣量測的中位數由 174–243 ms 降為 88–136 ms。
+
+**驗證狀態**
+
+| 項目 | 結果 |
+|---|---|
+| 後端測試 / 前端測試 / E2E（本機） | 278 / 80 / 20 全部通過 |
+| 線上：公開 API、訪客頁面、CORS、需登入頁面導向 | 通過 |
+| 線上：Google 登入後的操作（按讚、留言、購物車、下單等） | **尚未在新加坡環境測試** |
+
+**待辦**
+- [ ] 用真實 Google 帳號在線上走一次登入後的操作。
+- [ ] 確認無誤後，移除舊的 Render 服務與 Neon project，以及 `.env` 的 `OLD_*`。
+- [ ] 設定 `GoogleBooks__ApiKey`（選填；沒有金鑰時查書常失敗）。
+- [ ] 正式對外開放前，將 Clerk 換成 Production instance。
+- [ ] 待決定：書況照片 / 頭像、即時推送通知。
 
 ---
 
@@ -432,9 +468,9 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 
 **效能**（本機模擬資料庫往返 60 ms，中位數）：個人頁 310 → 93 ms、購物車 235 → 94 ms、搜尋總數 219 → 78 ms、通知 156 → 80 ms。另有啟動暖機、CORS 預檢快取、公開頁面不再等登入、前端請求平行化。
 
-**重構**：貼文詳情（665 → 75 行）、書籍詳情、導覽列、購物車、訂單、上架頁拆成 `components/{post,book,cart,order,layout}` 與 `composables/`；`demoMocks` 只保留上架書籍與貼文，其他頁面在示範模式顯示空狀態。
+**重構**：貼文詳情（665 → 72 行）、書籍詳情、導覽列、購物車、訂單、上架頁拆成 `components/{post,book,cart,order,layout}` 與 `composables/`；`demoMocks` 只保留上架書籍與貼文，其他頁面在示範模式顯示空狀態。
 
-**尚未做**：書況照片 / 頭像、即時推送（待決定）。
+**尚未做**：見最上方「目前狀況」的待辦。
 
 ---
 
@@ -458,10 +494,10 @@ OCR（最後）
 
 ---
 
-## 尚待討論（不阻擋開工）
+## 討論事項
 
-1. 部署：Render（後端現況）+ Neon + 前端靜態託管（Netlify / Vercel / Cloudflare Pages），本地穩定後再談。
-2. OCR：之後討論（tessdata 檔案大小、Docker 內安裝、準確率）。
+1. 部署：✅ 已完成（Render + Neon + Vercel）。
+2. OCR：✅ 已完成（Docker 映像檔內建 `tesseract`）。
 3. 圖片：書況照片 / 頭像（目前完全沒有）— 是否納入 demo 範圍？
 4. 通知是否需要即時推送（SignalR）還是維持輪詢？
 5. 被取消 / 過期的排隊者能否立即重新排隊（Phase 6-7 預設允許）。
