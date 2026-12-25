@@ -10,7 +10,7 @@ import { secondReaderService } from '@/services/secondReaderService'
 import type { BookSearchResultDto, ReadingPostDto, SearchSummaryDto, UserSearchResultDto } from '@/api/types/secondReader'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
-import { demoBooks, demoPublicProfiles, demoProfileFollowStats } from '@/data/demoMocks'
+import { demoBooks } from '@/data/demoMocks'
 
 type TabKey = 'posts' | 'books' | 'users'
 const PAGE_SIZE = 20
@@ -70,16 +70,7 @@ function demoResults(k: TabKey): unknown[] {
     }
     return [...seen.values()]
   }
-  return Object.entries(demoPublicProfiles)
-    .filter(([id, p]) => id.toLowerCase().includes(needle) || p.displayName.toLowerCase().includes(needle))
-    .map(([id, p]) => ({
-      accountId: id,
-      displayName: p.displayName,
-      bio: p.bio,
-      followerCount: demoProfileFollowStats[id]?.followers ?? 0,
-      followingCount: demoProfileFollowStats[id]?.following ?? 0,
-      isFollowing: false,
-    }))
+  return []
 }
 
 async function fetchPage(k: TabKey, page: number): Promise<unknown[]> {

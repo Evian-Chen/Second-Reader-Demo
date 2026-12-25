@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { UpdateUserBookPayload } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
+import { demoBlocked } from '@/utils/demo'
 import { errorMessage } from '@/i18n/errors'
 import { notify } from '@/utils/toast'
 import { deliveryMethodOptions, payMethodOptions } from '@/utils/orderDisplay'
@@ -63,8 +64,7 @@ async function submit() {
     notify.warning(t('books.owner.priceInvalid'))
     return
   }
-  if (isDemoMode) {
-    notify.info(t('books.owner.demo'))
+  if (demoBlocked()) {
     emit('close')
     return
   }

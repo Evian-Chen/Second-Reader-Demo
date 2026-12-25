@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ArchiveBoxIcon, BookOpenIcon, ClockIcon, InboxIcon } from '@heroicons/vue/24/outline'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import OrderContact from '@/components/OrderContact.vue'
-import { RouterLink } from 'vue-router'
+import OrderRow from '@/components/order/OrderRow.vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
@@ -10,15 +11,20 @@ import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { MyWaitlistEntryDto, OrderDto, OrderItemDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
-import { demoMyWaitingBooks, demoOrders, demoSales } from '@/data/demoMocks'
 import { orderItemStatusLabel, payMethodLabel, deliveryMethodLabel } from '@/utils/orderDisplay'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 const { t } = useI18n()
 
-const tab = ref<'buy' | 'sell' | 'queue'>('buy')
-const orders = ref<OrderDto[]>([])
+type Tab = 'buy' | 'sell' | 'queue'
+const route = useRoute()
+const router = useRouter()
+/** 分頁放在網址，通知才能直接連到「我的銷售」 */
+const tab = computed<Tab>({
+  get: () => (route.query.tab === 'sell' || route.query.tab === 'queue' ? route.query.tab : 'buy'),
+  set: (next) => void router.replace({ query: { ...route.query, tab: next } }),
+})
 const sales = ref<OrderItemDto[]>([])
 const waiting = ref<MyWaitlistEntryDto[]>([])
 const loading = ref(false)
@@ -45,13 +51,7 @@ function flattenOrders(ods: OrderDto[]) {
 }
 
 const fetchAll = async () => {
-  if (isDemoMode) {
-    orders.value = demoOrders
-    sales.value = [...demoSales]
-    waiting.value = [...demoMyWaitingBooks]
-    flattenOrders(demoOrders)
-    return
-  }
+  if (isDemoMode) return
   loading.value = true
   error.value = ''
   try {
@@ -60,7 +60,6 @@ const fetchAll = async () => {
       secondReaderService.getSales(),
       secondReaderService.getMyWaitingBooks(),
     ])
-    orders.value = oRes.data
     sales.value = sRes.data
     waiting.value = wRes.data
     flattenOrders(oRes.data)
@@ -72,10 +71,6 @@ const fetchAll = async () => {
 }
 
 const confirmReceive = async (orderItemId: string) => {
-  if (isDemoMode) {
-    notify.success(t('orders.demoReceiveConfirmed'))
-    return
-  }
   try {
     await secondReaderService.completePurchaseOrderItem(orderItemId)
     notify.success(t('orders.receiveConfirmed'))
@@ -97,10 +92,6 @@ const viewDetail = (line: FlatLine) => {
 }
 
 const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') => {
-  if (isDemoMode) {
-    notify.info(t('orders.demoSimulated', { action }))
-    return
-  }
   try {
     if (action === 'accept') await secondReaderService.acceptSaleItem(id)
     if (action === 'reject') await secondReaderService.rejectSaleItem(id)
@@ -111,13 +102,7 @@ const updateSale = async (id: string, action: 'accept' | 'reject' | 'complete') 
   }
 }
 
-const formatDate = (iso: string) => {
-  try {
-    return iso.slice(0, 10)
-  } catch {
-    return iso
-  }
-}
+const formatDate = (iso: string) => iso.slice(0, 10)
 
 onMounted(fetchAll)
 </script>
@@ -130,7 +115,7 @@ onMounted(fetchAll)
     </header>
 
     <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>
+    <p v-if="loading" class="state">{{ t('common.state.loading') }}</p>
 
     <div v-else class="tabs">
       <button
@@ -157,17 +142,15 @@ onMounted(fetchAll)
     </div>
 
     <ul v-show="tab === 'buy' && buyLines.length" class="card order-list">
-      <li v-for="line in buyLines" :key="line.id" class="order">
-        <div class="thumb"><BookOpenIcon class="icon" /></div>
-        <div class="mid">
-          <h3>{{ line.orderItem.bookTitle }}</h3>
-          <p class="muted">{{ t('orders.seller', { seller: line.orderItem.sellerAccountId }) }}</p>
-          <p class="muted">
-            {{ t('orders.dateAndPrice', { date: formatDate(line.createdAt), price: formatPrice(line.orderItem.price) }) }}
-          </p>
-          <OrderContact v-if="line.orderItem.contact" :contact="line.orderItem.contact" />
-        </div>
-        <div class="right">
+      <OrderRow v-for="line in buyLines" :key="line.id" :icon="BookOpenIcon">
+        <h3>{{ line.orderItem.bookTitle }}</h3>
+        <p class="muted">{{ t('orders.seller', { seller: line.orderItem.sellerAccountId }) }}</p>
+        <p class="muted">
+          {{ t('orders.dateAndPrice', { date: formatDate(line.createdAt), price: formatPrice(line.orderItem.price) }) }}
+        </p>
+        <p v-if="line.orderItem.note" class="muted pre">{{ t('orders.note', { note: line.orderItem.note }) }}</p>
+        <OrderContact v-if="line.orderItem.contact" :contact="line.orderItem.contact" />
+        <template #actions>
           <p class="status">{{ orderItemStatusLabel(line.orderItem.orderItemStatus) }}</p>
           <button
             v-if="line.orderItem.orderItemStatus === 'SellerSent'"
@@ -185,26 +168,24 @@ onMounted(fetchAll)
           >
             {{ t('orders.viewDetail') }}
           </button>
-        </div>
-      </li>
+        </template>
+      </OrderRow>
     </ul>
 
     <p v-show="tab === 'buy' && !buyLines.length" class="state"><InboxIcon class="icon" />{{ t('orders.emptyBuy') }}</p>
 
     <ul v-show="tab === 'sell' && sales.length" class="card order-list">
-      <li v-for="item in sales" :key="item.id" class="order">
-        <div class="thumb"><ArchiveBoxIcon class="icon" /></div>
-        <div class="mid">
-          <h3>{{ item.bookTitle }}</h3>
-          <p class="muted">
-            {{ t('orders.priceAndStatus', { price: formatPrice(item.price), status: orderItemStatusLabel(item.orderItemStatus) }) }}
-          </p>
-          <p class="muted">
-            {{ t('orders.buyerChoice', { pay: payMethodLabel(String(item.buyerPayMethod)), delivery: deliveryMethodLabel(String(item.buyerDeliveryMethod)) }) }}
-          </p>
-          <OrderContact v-if="item.contact" :contact="item.contact" />
-        </div>
-        <div class="right">
+      <OrderRow v-for="item in sales" :key="item.id" :icon="ArchiveBoxIcon">
+        <h3>{{ item.bookTitle }}</h3>
+        <p class="muted">
+          {{ t('orders.priceAndStatus', { price: formatPrice(item.price), status: orderItemStatusLabel(item.orderItemStatus) }) }}
+        </p>
+        <p class="muted">
+          {{ t('orders.buyerChoice', { pay: payMethodLabel(String(item.buyerPayMethod)), delivery: deliveryMethodLabel(String(item.buyerDeliveryMethod)) }) }}
+        </p>
+        <p v-if="item.note" class="muted pre">{{ t('orders.note', { note: item.note }) }}</p>
+        <OrderContact v-if="item.contact" :contact="item.contact" />
+        <template #actions>
           <button
             v-if="item.orderItemStatus === 'Pending'"
             type="button"
@@ -229,31 +210,28 @@ onMounted(fetchAll)
           >
             {{ t('orders.markComplete') }}
           </button>
-        </div>
-      </li>
+        </template>
+      </OrderRow>
     </ul>
 
     <p v-show="tab === 'sell' && !sales.length" class="state"><InboxIcon class="icon" />{{ t('orders.emptySell') }}</p>
 
     <ul v-show="tab === 'queue' && waiting.length" class="card order-list">
-      <li v-for="row in waiting" :key="row.userBookId" class="order">
-        <div class="thumb"><ClockIcon class="icon" /></div>
-        <div class="mid">
-          <RouterLink
-            :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(row.userBookId) } }"
-            class="book-link"
-          >
-            <h3>{{ row.book.title }}</h3>
-          </RouterLink>
-          <p class="muted">{{ t('orders.seller', { seller: '@' + row.book.sellerAccountId }) }}</p>
-          <p class="muted">
-            {{ t('orders.queuedAt', { time: formatTimeAgo(row.queuedAt), price: formatPrice(row.book.price) }) }}
-          </p>
-        </div>
-        <div class="right">
+      <OrderRow v-for="row in waiting" :key="row.userBookId" :icon="ClockIcon">
+        <RouterLink
+          :to="{ name: 'book-detail', params: { userBookId: encodeRouteGuid(row.userBookId) } }"
+          class="book-link"
+        >
+          <h3>{{ row.book.title }}</h3>
+        </RouterLink>
+        <p class="muted">{{ t('orders.seller', { seller: '@' + row.book.sellerAccountId }) }}</p>
+        <p class="muted">
+          {{ t('orders.queuedAt', { time: formatTimeAgo(row.queuedAt), price: formatPrice(row.book.price) }) }}
+        </p>
+        <template #actions>
           <p class="status">{{ t('orders.waitingRelease') }}</p>
-        </div>
-      </li>
+        </template>
+      </OrderRow>
     </ul>
 
     <p v-show="tab === 'queue' && !waiting.length" class="state"><InboxIcon class="icon" />{{ t('orders.emptyQueue') }}</p>
@@ -263,38 +241,6 @@ onMounted(fetchAll)
 <style scoped>
 .order-list {
   padding: 0 var(--space-4);
-}
-.order {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--border);
-}
-.order:last-child {
-  border-bottom: 0;
-}
-.thumb {
-  display: grid;
-  place-items: center;
-  width: var(--control);
-  height: var(--control);
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-.mid {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-.right {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-left: auto;
 }
 .status {
   font-size: var(--fs-sm);

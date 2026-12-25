@@ -11,7 +11,7 @@ export default {
   end: '已經到底了',
   types: {
     OrderCreated: '您的訂單已成立。書單：{books}',
-    OrderRequest: '{actor} 下單了您的書《{bookTitle}》，請盡速前往賣場確認。',
+    OrderRequest: '{actor} 下單了您的書《{bookTitle}》，請盡速前往訂單管理確認。',
     OrderAccepted: '賣家 {actor} 接受了您訂購的《{bookTitle}》。',
     OrderRejected: '賣家 {actor} 拒絕了您訂購的《{bookTitle}》。',
     OrderCompletedBySeller: '賣家 {actor} 已出貨您訂購的《{bookTitle}》。',

@@ -2,8 +2,6 @@ export default {
   invalidUser: '無效的使用者',
   loadFailed: '無法載入使用者頁面',
   actionFailed: '操作失敗',
-  demoFollowed: 'DEMO：已追蹤',
-  demoUnfollowed: 'DEMO：已取消追蹤',
   follow: '追蹤',
   unfollow: '取消追蹤',
   stats: {

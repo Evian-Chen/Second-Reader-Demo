@@ -13,6 +13,6 @@ export default {
   bookMeta: '{author} · ISBN {isbn}',
   listed: '目前 {n} 本上架中',
   notListed: '目前無人上架',
-  userMeta: '@{accountId} · {n} 位追蹤者',
+  userMeta: "{'@'}{accountId} · {n} 位追蹤者",
   empty: '沒有找到相符的結果。',
 }

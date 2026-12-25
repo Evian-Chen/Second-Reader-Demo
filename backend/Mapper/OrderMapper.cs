@@ -27,6 +27,7 @@ namespace backend.Mapper
                 BookTitle = item.BookTitleSnapshot,
                 BookIsbn = item.BookIsbnSnapshot,
                 BookAuthor = item.BookAuthorSnapshot,
+                Note = item.Order?.Note ?? string.Empty,
             };
         }
 

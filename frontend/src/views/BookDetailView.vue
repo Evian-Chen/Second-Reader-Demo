@@ -1,150 +1,49 @@
 <script setup lang="ts">
+import { ArrowLeftIcon, QueueListIcon } from '@heroicons/vue/24/outline'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import type { UserBookListingDetailDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import BookCard from '@/components/BookCard.vue'
 import BookOwnerActions from '@/components/BookOwnerActions.vue'
-import { ArrowLeftIcon, HeartIcon, LinkIcon, QueueListIcon } from '@heroicons/vue/24/outline'
-import { HeartIcon as HeartSolidIcon } from '@heroicons/vue/24/solid'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { notify } from '@/utils/toast'
-import { secondReaderService } from '@/services/secondReaderService'
-import type { CartDto, UserBookListingDetailDto, UserBookSummaryDto, WaitlistDto } from '@/api/types/secondReader'
-import { useAuthStore } from '@/stores/auth'
+import BookPurchasePanel from '@/components/book/BookPurchasePanel.vue'
+import SaveBookButton from '@/components/book/SaveBookButton.vue'
+import { useBookReservation } from '@/composables/useBookReservation'
 import { isDemoMode } from '@/config/demoMode'
-import { buildDemoBookDetail, demoBooks, demoMyListedBooks, demoSavedBooks } from '@/data/demoMocks'
-import { formatTimeAgo } from '@/utils/timeFormat'
-import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
-
-import { useI18n } from 'vue-i18n'
+import { buildDemoBookDetail, demoBooks } from '@/data/demoMocks'
 import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
+import { secondReaderService } from '@/services/secondReaderService'
+import { decodeRouteGuid, encodeRouteGuid } from '@/utils/routeObfuscation'
+import { formatTimeAgo } from '@/utils/timeFormat'
 
 const { t, te } = useI18n()
-
 const route = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
 
-const routeBookId = computed(() => String(route.params.userBookId ?? ''))
-const userBookId = computed(() => decodeRouteGuid(routeBookId.value) ?? '')
-
+const userBookId = computed(() => decodeRouteGuid(String(route.params.userBookId ?? '')) ?? '')
 const detail = ref<UserBookListingDetailDto | null>(null)
-const waitlist = ref<WaitlistDto[]>([])
-const cart = ref<CartDto | null>(null)
-const savedIds = ref<Set<string>>(new Set())
 const relatedBooks = ref<UserBookSummaryDto[]>([])
 const loading = ref(true)
 const error = ref('')
-const actionBusy = ref(false)
+const reservation = useBookReservation(userBookId, detail)
 
-const canAct = computed(() => isDemoMode || authStore.isLoggedIn)
-const meId = computed(() => authStore.userProfile?.accountId ?? '')
+const conditionLabel = (code: string) => (te(`books.condition.${code}`) ? t(`books.condition.${code}`) : code)
+const categoryLabel = (code: string) => (te(`books.category.${code}`) ? t(`books.category.${code}`) : code)
 
-const isOwner = computed(
-  () => !!(detail.value && meId.value && detail.value.sellerAccountId === meId.value)
-)
-
-const waitingCount = computed(
-  () => waitlist.value.filter((w) => w.waitlistStatus === 'Waiting').length
-)
-
-const imInQueue = computed(() =>
-  waitlist.value.some((w) => w.waiterAccountId === meId.value && w.waitlistStatus === 'Waiting')
-)
-
-const inMyCart = computed(() => {
-  const id = userBookId.value
-  return !!cart.value?.cartItems.some((c) => c.userBookId === id)
-})
-
-const isSaved = computed(() => savedIds.value.has(userBookId.value))
-
-const canAddToCart = computed(() => {
-  if (!detail.value || !canAct.value || isOwner.value) return false
-  if (detail.value.userBookStatus !== 'Listed') return false
-  if (inMyCart.value || imInQueue.value) return false
-  if (waitingCount.value > 0) return false
-  return true
-})
-
-// 只有書被別人預約（Reserved / WaitForConfirmation）時才能加入排隊；沒人預約（Listed）就直接加入購物車。
-// 已經在排隊的人隨時可以取消排隊。
-const canUseQueue = computed(() => {
-  if (!detail.value || !canAct.value || isOwner.value) return false
-  if (inMyCart.value) return false
-  if (imInQueue.value) return true
-  return ['Reserved', 'WaitForConfirmation'].includes(detail.value.userBookStatus)
-})
-
-const queueButtonLabel = computed(() =>
-  imInQueue.value
-    ? t('books.detail.cancelQueue')
-    : waitingCount.value
-      ? t('books.detail.joinQueueWithCount', { n: waitingCount.value })
-      : t('books.detail.joinQueue')
-)
-
-function conditionLabel(code: string) {
-  return te(`books.condition.${code}`) ? t(`books.condition.${code}`) : code
-}
-
-async function loadSaved() {
-  if (!canAct.value) return
-  if (isDemoMode) {
-    savedIds.value = new Set(demoSavedBooks.map((s) => s.book.userBookId))
-    return
-  }
+async function loadRelated(id: string) {
   try {
-    const { data } = await secondReaderService.getSavedBooks()
-    savedIds.value = new Set(data.map((s) => s.book.userBookId))
+    const all = isDemoMode ? demoBooks : (await secondReaderService.getBooks(1, 16)).data
+    if (id === userBookId.value) relatedBooks.value = all.filter((b) => b.userBookId !== id).slice(0, 6)
   } catch {
-    savedIds.value = new Set()
+    relatedBooks.value = []
   }
 }
 
-async function loadCart() {
-  if (!canAct.value) return
-  if (isDemoMode) {
-    const { demoCart } = await import('@/data/demoMocks')
-    cart.value = demoCart
-    return
-  }
-  try {
-    const { data } = await secondReaderService.getCart()
-    cart.value = data
-  } catch {
-    cart.value = null
-  }
-}
-
-async function loadWaitlist() {
-  const id = userBookId.value
-  if (isDemoMode) {
-    if (id.endsWith('1')) {
-      waitlist.value = []
-    } else {
-      waitlist.value = [
-        {
-          userBookId: id,
-          waiterAccountId: 'demo_waiter_1',
-          createdAt: new Date().toISOString(),
-          waitlistStatus: 'Waiting',
-        },
-        {
-          userBookId: id,
-          waiterAccountId: 'demo_waiter_2',
-          createdAt: new Date().toISOString(),
-          waitlistStatus: 'Waiting',
-        },
-      ]
-    }
-    return
-  }
-  try {
-    const { data } = await secondReaderService.getWaitlist(id)
-    waitlist.value = data
-  } catch {
-    waitlist.value = []
-  }
+async function fetchDetail(id: string) {
+  if (!isDemoMode) return (await secondReaderService.getBookById(id)).data
+  const summary = demoBooks.find((b) => b.userBookId === id)
+  return summary ? buildDemoBookDetail(summary) : null
 }
 
 async function load() {
@@ -156,111 +55,20 @@ async function load() {
   }
   loading.value = true
   error.value = ''
+  // 主要內容回來就先顯示；推薦、購物車與排隊狀態同時載入，各自補上
+  void loadRelated(id)
+  void reservation.load()
   try {
-    if (isDemoMode) {
-      const summary = [...demoBooks, ...demoMyListedBooks].find((b) => b.userBookId === id)
-      if (!summary) {
-        error.value = t('books.detail.notFound')
-        detail.value = null
-        return
-      }
-      detail.value = buildDemoBookDetail(summary)
-      relatedBooks.value = demoBooks.filter((b) => b.userBookId !== id).slice(0, 6)
-    } else {
-      const { data } = await secondReaderService.getBookById(id)
-      detail.value = data
-      const booksRes = await secondReaderService.getBooks(1, 16)
-      relatedBooks.value = booksRes.data.filter((b) => b.userBookId !== id).slice(0, 6)
-    }
-    await Promise.all([loadWaitlist(), loadCart(), loadSaved()])
+    const data = await fetchDetail(id)
+    if (id !== userBookId.value) return
+    detail.value = data
+    if (!data) error.value = t('books.detail.notFound')
   } catch (err) {
+    if (id !== userBookId.value) return
     error.value = errorMessage(err, 'books.detail.loadFailed')
     detail.value = null
-  } finally {
-    loading.value = false
   }
-}
-
-async function onAddToCart() {
-  if (!canAddToCart.value) return
-  actionBusy.value = true
-  try {
-    if (isDemoMode) {
-      notify.success(t('books.detail.demoAddedToCart'))
-      return
-    }
-    await secondReaderService.addToCart(userBookId.value)
-    notify.success(t('books.detail.addedToCart'))
-    await loadCart()
-  } catch (err) {
-    notify.error(errorMessage(err, 'books.detail.addToCartFailed'))
-  } finally {
-    actionBusy.value = false
-  }
-}
-
-async function onToggleQueue() {
-  if (!imInQueue.value && !canUseQueue.value) return
-  actionBusy.value = true
-  const add = !imInQueue.value
-  try {
-    if (isDemoMode) {
-      if (add) {
-        waitlist.value = [
-          ...waitlist.value,
-          {
-            userBookId: userBookId.value,
-            waiterAccountId: meId.value,
-            createdAt: new Date().toISOString(),
-            waitlistStatus: 'Waiting',
-          },
-        ]
-      } else {
-        waitlist.value = waitlist.value.filter(
-          (w) => !(w.waiterAccountId === meId.value && w.waitlistStatus === 'Waiting')
-        )
-      }
-      notify.success(add ? t('books.detail.demoQueueJoined') : t('books.detail.demoQueueLeft'))
-      return
-    }
-    await secondReaderService.toggleWaitlist(userBookId.value, add)
-    notify.success(add ? t('books.detail.queueJoined') : t('books.detail.queueLeft'))
-    await Promise.all([loadWaitlist(), loadCart()])
-  } catch (err) {
-    notify.error(errorMessage(err, 'books.detail.queueFailed'))
-  } finally {
-    actionBusy.value = false
-  }
-}
-
-async function onToggleSave() {
-  if (!canAct.value) {
-    notify.warning(t('books.detail.loginFirst'))
-    return
-  }
-  actionBusy.value = true
-  const id = userBookId.value
-  try {
-    if (isDemoMode) {
-      if (savedIds.value.has(id)) savedIds.value.delete(id)
-      else savedIds.value.add(id)
-      notify.success(t('books.detail.demoSaveUpdated'))
-      return
-    }
-    if (savedIds.value.has(id)) {
-      await secondReaderService.unsaveBook(id)
-      savedIds.value.delete(id)
-      notify.success(t('books.detail.unsaved'))
-    } else {
-      await secondReaderService.saveBook(id)
-      savedIds.value.add(id)
-      notify.success(t('books.detail.saved'))
-    }
-  } catch (err) {
-    notify.error(errorMessage(err, 'books.detail.actionFailed'))
-  } finally {
-    actionBusy.value = false
-  }
+  loading.value = false
 }
 
 function goStore() {
@@ -268,22 +76,7 @@ function goStore() {
   void router.push({ name: 'user-profile', params: { accountId: detail.value.sellerAccountId } })
 }
 
-async function sharePage() {
-  const url = window.location.href
-  try {
-    await navigator.clipboard.writeText(url)
-    notify.success(t('books.detail.linkCopied'))
-  } catch {
-    notify.info(t('books.detail.copyFailed'))
-  }
-}
-
-onMounted(() => {
-  void load()
-})
-watch(userBookId, () => {
-  void load()
-})
+watch(userBookId, load, { immediate: true })
 </script>
 
 <template>
@@ -304,22 +97,12 @@ watch(userBookId, () => {
         <div class="content">
           <div class="title-row">
             <h1>{{ detail.book.title }}</h1>
-            <button
-              type="button"
-              class="icon-btn"
-              :disabled="!canAct"
-              :aria-pressed="isSaved"
-              :title="!canAct ? t('books.detail.saveLoginRequired') : isSaved ? t('books.detail.unsave') : t('books.detail.save')"
-              @click="onToggleSave"
-            >
-              <HeartSolidIcon v-if="isSaved" class="icon saved" />
-              <HeartIcon v-else class="icon" />
-            </button>
+            <SaveBookButton :user-book-id="detail.userBookId" />
           </div>
           <p class="muted">{{ detail.book.author }}</p>
           <div class="tags">
             <span class="chip chip-warn">{{ conditionLabel(detail.bookCondition) }}</span>
-            <span class="chip">{{ detail.book.bookCategory }}</span>
+            <span class="chip">{{ categoryLabel(detail.book.bookCategory) }}</span>
           </div>
           <p class="price big">{{ formatPrice(detail.price) }}</p>
 
@@ -340,57 +123,21 @@ watch(userBookId, () => {
           <p class="row muted">
             <QueueListIcon class="icon-sm" />
             <i18n-t keypath="books.detail.queueCount" tag="span">
-              <template #n><strong>{{ waitingCount }}</strong></template>
+              <template #n><strong>{{ reservation.waitingCount }}</strong></template>
             </i18n-t>
-            <span v-if="inMyCart">{{ t('books.detail.inMyCart') }}</span>
-            <span v-else-if="imInQueue">{{ t('books.detail.inQueue') }}</span>
+            <span v-if="reservation.inCart">{{ t('books.detail.inMyCart') }}</span>
+            <span v-else-if="reservation.inQueue">{{ t('books.detail.inQueue') }}</span>
           </p>
 
           <BookOwnerActions
-            v-if="isOwner"
+            v-if="reservation.isOwner"
             :user-book-id="detail.userBookId"
             :status="detail.userBookStatus"
             :title="detail.book.title"
             @changed="load"
             @removed="router.replace('/me/books')"
           />
-          <div v-if="!isOwner" class="row">
-            <button
-              type="button"
-              class="btn btn-primary cta"
-              :disabled="!canAddToCart || actionBusy"
-              :title="
-                isOwner
-                  ? t('books.detail.ownBook')
-                  : waitingCount > 0
-                    ? t('books.detail.cartBlockedByQueue')
-                    : imInQueue
-                      ? t('books.detail.cartBlockedInQueue')
-                      : ''
-              "
-              @click="onAddToCart"
-            >
-              {{ t('books.detail.addToCart') }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-primary cta"
-              :disabled="!canUseQueue || actionBusy"
-              :title="!canAct ? t('books.detail.loginRequired') : inMyCart ? t('books.detail.alreadyInCart') : !canUseQueue ? t('books.detail.noReservation') : ''"
-              @click="onToggleQueue"
-            >
-              {{ queueButtonLabel }}
-            </button>
-            <button type="button" class="btn" :disabled="actionBusy" :aria-label="t('books.detail.linkCopied')" @click="sharePage"><LinkIcon class="icon-sm" /></button>
-          </div>
-
-          <div v-if="!isOwner" class="banner banner-warn" role="status">
-            <i18n-t keypath="books.detail.queueRule" tag="span">
-              <template #title
-                ><strong>{{ t('books.detail.queueRuleTitle') }}</strong></template
-              >
-            </i18n-t>
-          </div>
+          <BookPurchasePanel v-else :reservation="reservation" />
         </div>
       </div>
 
@@ -439,9 +186,6 @@ watch(userBookId, () => {
   align-items: flex-start;
   gap: var(--space-2);
 }
-.saved {
-  color: var(--danger);
-}
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -454,9 +198,6 @@ watch(userBookId, () => {
   font-size: var(--fs-sm);
   font-weight: 600;
   word-break: break-all;
-}
-.cta {
-  flex: 1 1 120px;
 }
 @media (max-width: 768px) {
   .grid {

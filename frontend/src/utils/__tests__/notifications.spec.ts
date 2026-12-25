@@ -60,8 +60,8 @@ describe('notificationLink', () => {
     expect(notificationLink(note(t))).toEqual({ name: 'orders' })
   })
 
-  it.each(['OrderRequest', 'OrderCompletedByBuyer'])('%s goes to sales', (t) => {
-    expect(notificationLink(note(t))).toEqual({ name: 'sales' })
+  it.each(['OrderRequest', 'OrderCompletedByBuyer'])('%s goes to the sell tab of orders', (t) => {
+    expect(notificationLink(note(t))).toEqual({ name: 'orders', query: { tab: 'sell' } })
   })
 
   it('a promotion goes to the cart', () => {

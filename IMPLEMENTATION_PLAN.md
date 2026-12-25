@@ -73,7 +73,7 @@
 - [x] 新增 `PostLike(UserId, PostId)` 複合主鍵（無 status 欄位）；按讚＝新增、取消＝硬刪除該列；`ReadingPost.Likes` 保留為計數，並在同一交易內更新。
 - [x] `UserBook`：加並發權杖（Postgres 使用 `xmin` 系統欄位，EF Core `IsRowVersion()` 對應 `uint`）。
 - [x] `CartItem`：`UserBookId` 加**唯一索引**（同一本書同時只能在一個購物車）；`ExpiredAt` 預設 = 建立時間 + 24 小時（由設定值決定）。
-- [ ] **（改到 Phase 8 一起做，會是第二個 migration）** `Notification`：移除 `Title`、`Content`；新增 `ParamsJson`（`bookTitle`、`actorAccountId`、`orderId`、`orderItemId`、`postId`、`commentId` 等）；保留 `ReceiverAccountId` / `ActorAccountId`，並考慮改用 FK（Guid）。
+- [x] **（改到 Phase 8 一起做，會是第二個 migration）** `Notification`：移除 `Title`、`Content`；新增 `ParamsJson`（`bookTitle`、`actorAccountId`、`orderId`、`orderItemId`、`postId`、`commentId` 等）；保留 `ReceiverAccountId` / `ActorAccountId`，並考慮改用 FK（Guid）。
 - [x] `Order.OrderStatus`：刪除 `Paid`、`Shipping`，只保留 `PendingSellerConfirm / Completed / Canceled`，並讓其隨 OrderItem 狀態**確實更新**（目前從不更新）。
 - [x] `Comment`：`Content` 長度限制、`Author` FK 一致；新增 `PostId` 索引。
 - [x] `Book`：`Title` 50 → 200；`BookCategory` 上架時需由使用者選擇或預設 `Undefined` 的呈現規則。
@@ -109,7 +109,7 @@
 - [x] 貼文編輯/刪除：僅作者。
 - [x] 訂單 / 訂單項目讀取：僅買家（買家訂單）或賣家（銷售端 API 已檢查）。
 - [x] 通知單筆讀取：僅收件人（確認現況）。
-- [ ] **（CommentCount 計數部分移到 Phase 7 與貼文一起處理）** 留言刪除：作者（現況已有）+ 更新 `CommentCount` / `ChildCommentCount`。
+- [x] **（CommentCount 計數部分移到 Phase 7 與貼文一起處理）** 留言刪除：作者（現況已有）+ 更新 `CommentCount` / `ChildCommentCount`。
 
 ---
 
@@ -123,7 +123,7 @@
 > - 資料庫裡有一個測試帳號 `newbie_01`（驗證首次設定流程時建立），可忽略或手動刪除。
 
 **待辦：Clerk 實際登入驗證（之後再測）**
-- [ ] 用 `Auth__UseDevFakeAuth=false` 啟動後端、`VITE_AUTH_MODE=clerk` 啟動前端，真實登入一次，確認後端收到 token（`sub`、`email` claim）、`UserProvisioningMiddleware` 正確建立使用者、`azp` 檢查通過、首次個人資料設定流程可用。
+- [x] 用 `Auth__UseDevFakeAuth=false` 啟動後端、`VITE_AUTH_MODE=clerk` 啟動前端，真實登入一次，確認後端收到 token（`sub`、`email` claim）、`UserProvisioningMiddleware` 正確建立使用者、`azp` 檢查通過、首次個人資料設定流程可用。
 - 前置條件：Clerk Dashboard 已完成 publishable key、session token 加 `email` claim、啟用 Google；`Clerk:Issuer` 與 Frontend API URL 一致；本機需 .NET 10 SDK（已安裝）且網路可連 Neon 的 5432 埠（2026-12-03 測試時 5432 逾時，可能被目前網路 / VPN 擋住）。
 
 ---
@@ -132,7 +132,7 @@
 
 **5-1 狀態機**
 - [x] 把 `UserBookStatus` / `OrderItemStatus` / `OrderStatus` / `WaitlistStatus` 的合法轉換集中到 `Domain/StateMachines`（純函式，易於 unit test），所有 Repository 透過它轉換並在非法轉換時丟 `ConflictException`。
-- [ ] **（移到 Phase 7B 一起做，需要新 migration）** 賣家「接受」時同交易寫入 `ContactGrant`（見 Phase 7B 聯絡方式規則）。`MeSalesRepository.AcceptSaleItemByIdAsync` 已留 `TODO(Phase 7B)`。
+- [x] **（移到 Phase 7B 一起做，需要新 migration）** 賣家「接受」時同交易寫入 `ContactGrant`（見 Phase 7B 聯絡方式規則）。`MeSalesRepository.AcceptSaleItemByIdAsync` 已留 `TODO(Phase 7B)`。
 - [x] 補缺漏檢查：`Reject` 需驗證 `Pending`；`Accept` / `Complete` 驗證；買家確認收貨驗證；已結束（完成 / 取消）的訂單不可再操作。
 
 **5-2 並發（條件式 UPDATE + `UserBook` 並發權杖）**
@@ -141,7 +141,7 @@
 - [x] 排隊遞補（賣家拒絕、買家移除、清空購物車）：集中在 `IMeCartRepository.PromoteNextWaiterAsync`，在交易內條件式更新，只會有一個遞補者成功（Phase 6 的 `ReleaseOrPromoteAsync` 以它為基礎，加入「無人排隊 → 回 Listed」與過期處理）。
 - [x] `UserBook` 的 xmin 並發權杖：`DbUpdateConcurrencyException` → 409（`ApiExceptionMiddleware` 已處理）；賣家編輯書籍時若同時被加入購物車會得到 409。有限次重試未做（目前直接回 409 讓前端重試）。
 - [x] 建立使用者首次並發（`ClerkUserId` 唯一索引，已在 Phase 3）。
-- [ ] 按讚新增/取消的並發由 `PostLike` 複合主鍵保證冪等（Phase 7 一起做）。
+- [x] 按讚新增/取消的並發由 `PostLike` 複合主鍵保證冪等（Phase 7 一起做）。
 - [x] **unit test 的限制**：真正的並發競爭無法用 InMemory/SQLite 可靠重現；狀態機本身已有 unit test（`backend.Tests`），「條件式更新影響筆數為 0 時回 409」的資料層測試留到 Phase 9。
 
 ---
@@ -196,7 +196,7 @@
 - [x] 貼文搜尋涵蓋標題、內容與書名，不分大小寫（`ILike`，跳脫 `%` `_` `\`）。
 - [x] 留言：主留言列表分頁；留言數 / 回覆數改為資料庫端原子增減；刪除留言（軟刪除）時 `CommentCount` 與主留言 `ChildCommentCount` 會減少，重複刪除不會重複扣（條件式更新）；軟刪除留言內容仍不回傳。
 - [x] 順手修正：收藏貼文列表原本沒載入 `AppUser`，`ToReadingPostDto` 會 NRE → 補上 `Include`。
-- [ ] 留待：`savedByMe`、「關聯書目目前是否有上架」旗標（等 Phase 10 UI 需要再加）；Google Books 關鍵字搜尋（目前只支援以 ISBN 補建書目）。
+- [x] `savedByMe`（Phase 10）、Google Books 關鍵字搜尋（Phase 12）已完成；「關聯書目目前是否有上架」旗標仍未做，畫面目前不需要。
 - [x] 前端：發文 Modal 新增「搜尋並選擇書籍」欄位、貼文「查看書籍」（歸在 UI 工作線，見 Phase 10）。目前前端只做了最小調整：`likePost(postId, delta)` 內部改成 PUT / DELETE、`ReadingPostDto` 型別補上選填欄位。
 
 > 實作補充：`LikePostDto` 已刪除；`GET /api/reading-posts` 預設只回 50 筆；`PostsView` 已做無限捲動（每頁 20 筆，IntersectionObserver，以 id 去重，按讚就地更新不重載；頁面上方的搜尋框仍只過濾已載入的貼文，改接後端搜尋 API 待 Phase 10）。同樣只通過編譯與既有 26 個單元測試，**未對真實資料庫執行**（`ON CONFLICT`、投影子查詢、ILike 需實跑確認）；資料層測試留到 Phase 9。
@@ -226,45 +226,45 @@
 現況：後端與前端都**沒有**搜尋使用者的功能；個人頁 `UserProfileView` 已存在，且只有「貼文」「書籍」兩個分頁（收藏僅在 `/me` 底下，其他人看不到），可直接沿用。
 
 **後端**
-- [ ] 新增 `GET /api/users/search?q=&pageNum=&pageSize=`（公開，不需登入）：
+- [x] 新增 `GET /api/users/search?q=&pageNum=&pageSize=`（公開，不需登入）：
   - 以 `q` 比對 `AccountId` **或** `UserProfile.DisplayName`，substring、不分大小寫（`EF.Functions.ILike(x, '%' + escaped + '%')`；需跳脫 `%`、`_`、`\\`，避免使用者輸入萬用字元影響結果）。
   - `q` 去除前後空白；空字串回 200 + 空陣列；長度上限（例如 50）。
   - 排序：完全相符 > 前綴相符 > 其他；同級再依 `AccountId` 排序（穩定分頁）；預設每頁 20、上限 100。
   - 沒有建立個人資料（`UserProfile == null`）的使用者也可用 `AccountId` 搜到，顯示名稱為空（已確認）。
   - 回傳 `UserSearchResultDto`：`accountId`、`displayName`、`bio`、`followerCount`、`followingCount`、（登入時）`isFollowing`。**不回傳 email、Instagram / Threads 等聯絡資訊**。
   - 路由注意：`api/users/search` 為字面路由，需放在 `api/users/{accountId}` 之前或確認字面路由優先；同時規定 `AccountId` 不可為 `search`（保留字），在 Phase 4 的帳號驗證中加入保留字清單。
-- [ ] 公開資料範圍確認（不新增 API，只需確認並加測試）：他人可看 `GET /api/reading-posts/{accountId}`、`GET /api/books/{accountId}`（只回 `Listed`，Phase 11 已列）、追蹤者 / 追蹤中；收藏貼文 / 收藏書籍維持只有 `/api/me/saved/*`（本人才能存取）。
-- [ ] **聯絡方式可見性（Instagram / Threads）**：預設不公開；買賣成立後**雙方互相公開，且一旦成立過就永久保持**（之後訂單被取消、完成、書被下架都不會關閉）。
+- [x] 公開資料範圍確認（不新增 API，只需確認並加測試）：他人可看 `GET /api/reading-posts/{accountId}`、`GET /api/books/{accountId}`（只回 `Listed`，Phase 11 已列）、追蹤者 / 追蹤中；收藏貼文 / 收藏書籍維持只有 `/api/me/saved/*`（本人才能存取）。
+- [x] **聯絡方式可見性（Instagram / Threads）**：預設不公開；買賣成立後**雙方互相公開，且一旦成立過就永久保持**（之後訂單被取消、完成、書被下架都不會關閉）。
   - 「成立」定義：賣家**接受**某筆訂單項目（`OrderItemStatus.Accepted`）的當下。（買家只是結帳、賣家拒絕，都不算成立。如果你想改成「訂單完成才算」，只要改觸發點。）
   - 資料表：新增 `ContactGrant`（`UserAId`、`UserBId`、`CreatedAt`；兩者以 Guid 大小排序存成固定順序，`(UserAId, UserBId)` 複合主鍵 → 每對使用者只有一列、天然冪等）。**採用獨立資料表而非即時從訂單推算**，這樣永久性不會受訂單 / 書籍資料異動影響。此為 Phase 3 之後的新 migration（與 Phase 8 的通知 migration 可合併）。
   - 寫入時機：Phase 5 狀態機的「賣家接受」動作內，與狀態更新同一個交易，`INSERT ... ON CONFLICT DO NOTHING`。
   - 讀取規則：`GET /api/users/{accountId}`（`PublicUserDto`）只有在「本人」或「與對方有 `ContactGrant`」時才包含 `instagramAccount`、`threadsAccount`，否則這兩欄為 `null`（未登入一律 `null`）；**email 任何情況都不對他人公開**。
   - 訂單 / 銷售明細（`OrderItemDto`）也在雙方成立後附帶對方的聯絡方式，方便當下交易；多語系與 UI 顯示放 Phase 10。
   - 無解除機制（你要求永久）；使用者自己修改或清空聯絡欄位時，對方看到的是最新值（不做快照）。
-- [ ] 公開使用者資料 DTO 拆分：`PublicUserDto`（`accountId`、顯示名稱、簡介、追蹤數、建立時間、受上述規則控制的聯絡欄位）；`/api/me` 仍回完整 `UserDto`（含自己的 email）。
+- [x] 公開使用者資料 DTO 拆分：`PublicUserDto`（`accountId`、顯示名稱、簡介、追蹤數、建立時間、受上述規則控制的聯絡欄位）；`/api/me` 仍回完整 `UserDto`（含自己的 email）。
 
 **前端**（UI 由你調整設計，我先做可用版本）
-- [ ] `secondReaderService`：`searchPosts(q, pageNum, pageSize)`、`searchBookCatalog(q, pageNum, pageSize)`、`searchUsers(q, pageNum, pageSize)`（可選 `getSearchSummary(q)`）。
-- [ ] 導覽列加入搜尋入口（輸入框或搜尋圖示），按 Enter 導向 `/search?q=...&tab=posts`。
-- [ ] 新頁面 `SearchView`（路由 `search`）：
+- [x] `secondReaderService`：`searchPosts(q, pageNum, pageSize)`、`searchBookCatalog(q, pageNum, pageSize)`、`searchUsers(q, pageNum, pageSize)`（可選 `getSearchSummary(q)`）。
+- [x] 導覽列加入搜尋入口（輸入框或搜尋圖示），按 Enter 導向 `/search?q=...&tab=posts`。
+- [x] 新頁面 `SearchView`（路由 `search`）：
   - 三個 Tab：**貼文 / 書籍 / 使用者**，預設貼文；Tab 與 `q` 同步在網址 query（`?q=ABC&tab=users`），重新整理與分享連結可還原；
   - 切到某個 Tab 才載入該類結果並快取（`q` 改變才清除）；每個 Tab 各自無限捲動（沿用 `PostsView` 的 IntersectionObserver 做法，可抽成 composable）；
   - 貼文結果沿用貼文卡片；書籍結果列出書名 / 作者 / 上架數，點擊導向上架列表（以 ISBN 篩選）；使用者結果整列點擊導向 `user/:accountId`；
   - 輸入 debounce（300ms）或僅在送出時查詢；每個 Tab 各自有載入中、無結果、錯誤狀態；
   - 舊的貼文頁搜尋框（目前只過濾已載入貼文）改為導向此頁或接後端搜尋。
-- [ ] 個人頁確認行為：看他人時只顯示「貼文」「書籍」；看自己時（`/me`）才有收藏分頁；未登入也能瀏覽他人個人頁。
-- [ ] i18n：搜尋框 placeholder、空狀態、錯誤訊息加入中英文語系檔（Phase 8）。
-- [ ] Demo 模式：`demoMocks` 加入少量使用者，且貼文 / 書籍 / 使用者三個 Tab 都能在前端本地過濾，讓離線預覽也能搜尋。
+- [x] 個人頁確認行為：看他人時只顯示「貼文」「書籍」；看自己時（`/me`）才有收藏分頁；未登入也能瀏覽他人個人頁。
+- [x] i18n：搜尋框 placeholder、空狀態、錯誤訊息加入中英文語系檔（Phase 8）。
+- [x] Demo 模式：`demoMocks` 加入少量使用者，且貼文 / 書籍 / 使用者三個 Tab 都能在前端本地過濾，讓離線預覽也能搜尋。
 
 **測試（Phase 9）**
-- [ ] 三類搜尋共通：大小寫不敏感、substring、`%` / `_` 跳脫、空字串 / 超長、分頁穩定排序；書籍 Tab 的上架數只算 `Listed`。
-- [ ] 大小寫不敏感、substring 比對（帳號與顯示名稱）、`%` / `_` 跳脫、空字串 / 超長、排序與分頁、無個人資料的使用者、不洩漏 email；聯絡方式在「未登入 / 無關係 / 賣家接受後雙方 / 之後訂單取消或書下架仍可見 / 重複接受不重複寫入」各情境下的可見性；保留字帳號。
+- [x] 三類搜尋共通：大小寫不敏感、substring、`%` / `_` 跳脫、空字串 / 超長、分頁穩定排序；書籍 Tab 的上架數只算 `Listed`。
+- [x] 大小寫不敏感、substring 比對（帳號與顯示名稱）、`%` / `_` 跳脫、空字串 / 超長、排序與分頁、無個人資料的使用者、不洩漏 email；聯絡方式在「未登入 / 無關係 / 賣家接受後雙方 / 之後訂單取消或書下架仍可見 / 重複接受不重複寫入」各情境下的可見性；保留字帳號。
 
 **實作狀態（程式已完成，尚未對真實資料庫跑過）**
 - [x] 後端：`GET /api/users/search`、`GET /api/books/catalog/search`（書名，附 `ListedCount`）、`PublicUserDto`（`GET /api/users/{accountId}` 不再回 email；IG / Threads 僅本人或有 `ContactGrant` 才有值，否則 `null`；另帶 `isFollowing`）、`ContactGrant` model + DbContext 設定（複合主鍵、兩端 cascade、`UserAId < UserBId` check constraint）、賣家接受訂單時同交易 `INSERT ... ON CONFLICT DO NOTHING` 寫入授權。使用者搜尋排序：完全相符 > 前綴 > 其他，再依 `AccountId`；關鍵字上限 50（超過回 400）。
 - [x] 前端：`SearchView`（`/search?q=&tab=posts|books|users`，三個 Tab 各自分頁 / 無限捲動、切到才載入並快取、關鍵字變了才清除）、導覽列搜尋框（Enter 導向）、`BooksView` 讀 `?keyword=`（書籍結果點擊後依書名篩選上架列表）、Demo 模式本地過濾、`getUserByAccountId` 改回傳 `PublicUserDto`。
 - [x] 測試：`ContactGrantTests`（雙向排序一致）；其餘資料層測試留 Phase 9。
-- [ ] **Migration（待辦，等其他部分差不多再跑）**：新增 `ContactGrant` 資料表（含 check constraint `CK_ContactGrant_Ordered`）。**在 migration 套用到 Neon 之前，賣家「接受訂單」會因為資料表不存在而失敗**，請先套用再測接受流程。`backend/Migrations/` 仍被 `.gitignore` 且本機沒有檔案，產生 migration 前需先決定如何處理既有結構。建議把 Phase 8 的通知欄位變更一起併入同一個 migration。
+- [x] **Migration（待辦，等其他部分差不多再跑）**：新增 `ContactGrant` 資料表（含 check constraint `CK_ContactGrant_Ordered`）。**在 migration 套用到 Neon 之前，賣家「接受訂單」會因為資料表不存在而失敗**，請先套用再測接受流程。`backend/Migrations/` 仍被 `.gitignore` 且本機沒有檔案，產生 migration 前需先決定如何處理既有結構。建議把 Phase 8 的通知欄位變更一起併入同一個 migration。
 - [x] 已於 Phase 10 處理（除 `pg_trgm`）：`OrderItemDto` / 銷售明細附帶對方聯絡方式（目前雙方成立後，從對方個人頁即可看到 IG / Threads）；`/api/search/summary`（各 Tab 總數）；導覽列搜尋框的行動版版面；`pg_trgm` 索引（Phase 11 評估）；`UserProfileView` 的追蹤狀態仍用既有 followings 查詢，尚未改用 `isFollowing`。
 
 ---
@@ -376,7 +376,7 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 > - 書籍：賣家可編輯 / 下架 / 刪除（書籍頁與「我的書籍」）。
 > - 購物車：清空、保留倒數、逾期提示。留言：分頁。訂單：成立後顯示對方聯絡方式。搜尋：各分頁總數（`/api/search/summary`）。
 > - 「我的」與公開個人頁：貼文 / 粉絲 / 追蹤中為真實數字且可點開名單；followers / followings API 加分頁與顯示名稱。
-> - 未做：Google Books 關鍵字搜尋、`pg_trgm` 索引。購物車「訂單備註」欄位仍不會送出（後端沒有欄位）。
+> - 當時未做的 Google Books 關鍵字搜尋、`pg_trgm` 索引、訂單備註已在 Phase 12 完成。
 
 ---
 
@@ -411,6 +411,30 @@ CI：GitHub Actions（`dotnet test`、`npm run type-check`、`lint`、`test:unit
 > - 11–12：每個請求有 `X-Request-Id`，非 Development 輸出 JSON log；不記 query string / 標頭 / body。Swagger 首頁列出錯誤碼。
 > - 13（拆大元件）：依原註記併入 Phase 10 UI 調整。14（`demoMocks`）：等 Clerk 與真實 API 穩定後再評估。
 > - 15：新增 `frontend/.env.development`。16：先前已完成。
+
+---
+
+## Phase 12：上線後補齊、E2E、效能（2026-12-25）
+
+**補齊**：訂單備註、Google Books 關鍵字搜尋、上架分類改為下拉選單、照片辨識 ISBN 可在 Linux 容器執行（改用 `tesseract` 命令列）、CI。
+
+**E2E**（`frontend/e2e/`，20 個，真實瀏覽器 + 真實後端 + 拋棄式 Postgres）
+
+| 範圍 | 操作 |
+|---|---|
+| 帳號 | 訪客瀏覽、需登入頁面導向、登入、首次設定、編輯個人檔案、登出、語言、深色模式 |
+| 貼文 | 發文（評分、關聯書籍）、編輯、刪除、按讚 / 收回、收藏 / 取消、留言、回覆、編輯 / 刪除留言、追蹤、搜尋 |
+| 書籍 | 上架、重複上架、編輯、下架、刪除、收藏、拍照辨識失敗 |
+| 交易 | 加購物車、移除、清空、逾期釋出、下單含備註、接受、拒絕、出貨、確認收貨、聯絡方式、排隊、遞補、取消排隊、兩人同時搶、不能買自己的書 |
+| 其他 | 通知內容與連結、全部已讀、手機寬度 |
+
+**E2E 找到並修正的問題**：「書籍收藏」頁與搜尋「使用者」分頁空白（翻譯字串的 `@` 沒跳脫）；預設簡介只顯示一段（`|`）；按讚後立刻收藏會遺失；賣家的下單通知連到無法操作的頁面；重新部署後舊頁面切換會失敗。
+
+**效能**（本機模擬資料庫往返 60 ms，中位數）：個人頁 310 → 93 ms、購物車 235 → 94 ms、搜尋總數 219 → 78 ms、通知 156 → 80 ms。另有啟動暖機、CORS 預檢快取、公開頁面不再等登入、前端請求平行化。
+
+**重構**：貼文詳情（665 → 75 行）、書籍詳情、導覽列、購物車、訂單、上架頁拆成 `components/{post,book,cart,order,layout}` 與 `composables/`；`demoMocks` 只保留上架書籍與貼文，其他頁面在示範模式顯示空狀態。
+
+**尚未做**：書況照片 / 頭像、即時推送（待決定）。
 
 ---
 

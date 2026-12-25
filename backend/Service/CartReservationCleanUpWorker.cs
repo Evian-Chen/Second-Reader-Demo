@@ -32,7 +32,8 @@ namespace backend.Service
             _logger.LogInformation("Cart expiry worker started; checking every {Interval}.", interval);
 
             using var timer = new PeriodicTimer(interval, _time);
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            // 先跑一次再等：主機休眠期間逾期的項目，醒來就會處理
+            do
             {
                 try
                 {
@@ -48,7 +49,7 @@ namespace backend.Service
                 {
                     _logger.LogError(ex, "CartReservationCleanUpWorker iteration failed.");
                 }
-            }
+            } while (await timer.WaitForNextTickAsync(stoppingToken));
         }
     }
 }

@@ -3,3 +3,5 @@ obj/
 **/bin/
 **/obj/
 .vs/
+# OCR 語言資料由容器內的 tesseract-ocr 套件提供
+tessdata/

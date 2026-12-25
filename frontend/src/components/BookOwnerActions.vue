@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BookEditModal from '@/components/modals/BookEditModal.vue'
 import { secondReaderService } from '@/services/secondReaderService'
-import { isDemoMode } from '@/config/demoMode'
+import { demoBlocked } from '@/utils/demo'
 import { errorMessage } from '@/i18n/errors'
 import { notify } from '@/utils/toast'
 
@@ -20,10 +20,7 @@ const editable = computed(() => ['Drafted', 'Listed', 'Delisted'].includes(props
 async function remove(hard: boolean) {
   const key = hard ? 'books.owner.removeConfirm' : 'books.owner.delistConfirm'
   if (!window.confirm(t(key, { title: props.title }))) return
-  if (isDemoMode) {
-    notify.info(t('books.owner.demo'))
-    return
-  }
+  if (demoBlocked()) return
   busy.value = true
   try {
     await secondReaderService.deleteBook(props.userBookId, hard)

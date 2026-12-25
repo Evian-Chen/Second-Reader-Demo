@@ -3,7 +3,6 @@ import { UserIcon } from '@heroicons/vue/24/outline'
 import { computed, ref, watch } from 'vue'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
-import { demoProfileFollowStats } from '@/data/demoMocks'
 import { useDemoDataStore } from '@/stores/demoData'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -26,11 +25,7 @@ watch(
   async ([accountId]) => {
     if (!accountId) return
     if (isDemoMode) {
-      stats.value = {
-        posts: demoData.posts.filter((p) => p.accountId === accountId).length,
-        followers: demoProfileFollowStats[accountId]?.followers ?? 0,
-        following: demoProfileFollowStats[accountId]?.following ?? 0,
-      }
+      stats.value = { posts: demoData.posts.filter((p) => p.accountId === accountId).length, followers: 0, following: 0 }
       return
     }
     try {

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using backend.Exceptions;
 using System;
 using System.Collections.Generic;
@@ -5,17 +7,24 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using backend.Interface;
-using TesseractOCR;
-using TesseractOCR.Enums;
 
 namespace backend.Service
 {
+    /// <summary>
+    /// 呼叫 Tesseract 命令列程式做 OCR。原本的 NuGet 套件只附 Windows 的原生 DLL，在 Linux 容器（Render）上無法載入；
+    /// 命令列版本兩邊都能用：Docker 以 apt 安裝，Windows 安裝 Tesseract 後放進 PATH，或設定 <c>Ocr:TesseractPath</c>。
+    /// </summary>
     public class OcrService : IOcrService
     {
-        private readonly string _tessdataPath;
-        public OcrService()
+        private const long MaxImageBytes = 10 * 1024 * 1024;
+        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+        private readonly string _tesseract;
+        private readonly ILogger<OcrService> _logger;
+
+        public OcrService(IConfiguration config, ILogger<OcrService> logger)
         {
-            _tessdataPath = Path.Combine(AppContext.BaseDirectory, "tessdata");
+            _tesseract = config["Ocr:TesseractPath"] is { Length: > 0 } path ? path : "tesseract";
+            _logger = logger;
         }
 
         public async Task<string?> ExtractIsbnAsync(IFormFile img)
@@ -27,18 +36,61 @@ namespace backend.Service
         public async Task<string> ExtractTextAsync(IFormFile img)
         {
             if (img == null || img.Length == 0) throw new BadRequestException(ErrorCodes.ImageRequired, "Image is required.");
+            if (img.Length > MaxImageBytes) throw new BadRequestException(ErrorCodes.ValidationError, "Image is too large (max 10 MB).");
 
-            byte[] bytes;
-            await using (var ms = new MemoryStream())
+            using var process = new Process
             {
-                await img.CopyToAsync(ms);
-                bytes = ms.ToArray();
+                StartInfo = new ProcessStartInfo(_tesseract)
+                {
+                    // 圖片走 stdin、文字走 stdout，不落地存檔；參數固定，不含使用者輸入
+                    ArgumentList = { "stdin", "stdout", "-l", "eng" },
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                },
+            };
+            process.StartInfo.Environment["OMP_THREAD_LIMIT"] = "1";  // 小主機上多執行緒反而更慢
+
+            try
+            {
+                process.Start();
+            }
+            catch (Win32Exception ex)
+            {
+                _logger.LogError(ex, "Tesseract executable not found or not runnable.");
+                throw new ExternalServiceException("Text recognition is currently unavailable.");
             }
 
-            using var engine = new Engine(_tessdataPath, Language.English, EngineMode.Default);
-            using var pix = TesseractOCR.Pix.Image.LoadFromMemory(bytes);
-            using var page = engine.Process(pix);
-            return (page.Text ?? string.Empty).Trim();
+            using var cts = new CancellationTokenSource(Timeout);
+            try
+            {
+                var stdout = process.StandardOutput.ReadToEndAsync(cts.Token);
+                var stderr = process.StandardError.ReadToEndAsync(cts.Token);
+                try
+                {
+                    await using var input = process.StandardInput.BaseStream;
+                    await img.CopyToAsync(input, cts.Token);
+                }
+                catch (IOException)
+                {
+                    // 圖檔無法解析時 Tesseract 會提早結束並關閉 stdin；由下面的結束碼判斷
+                }
+                await process.WaitForExitAsync(cts.Token);
+                var text = await stdout;
+                if (process.ExitCode != 0)
+                {
+                    _logger.LogWarning("Tesseract exited with {ExitCode}: {Error}", process.ExitCode, (await stderr).Trim());
+                    return string.Empty;  // 不是可辨識的圖片 → 視為沒有文字（回 BOOK_ISBN_NOT_EXTRACTED）
+                }
+                return text.Trim();
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw new ExternalServiceException("Text recognition timed out.");
+            }
         }
     }
     internal static class IsbnExtractor

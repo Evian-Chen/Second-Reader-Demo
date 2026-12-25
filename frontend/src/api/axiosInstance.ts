@@ -1,6 +1,14 @@
 import axios, { type AxiosError } from 'axios'
 import type { ErrorResponseDTO } from '@/api/types/ErrorResponseDTO.ts'
 import { getAuthToken } from '@/api/authToken'
+import { useServerStatusStore } from '@/stores/serverStatus'
+
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    /** 結束「等待回應」計時（見 stores/serverStatus） */
+    stopTracking?: () => void
+  }
+}
 
 /** 後端回 401（token 無效或過期）時由 App.vue 接手登出並導向登入頁。 */
 export const UNAUTHORIZED_EVENT = 'second-reader:unauthorized'
@@ -21,12 +29,18 @@ api.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  // 上傳照片辨識本來就比較久，不當成伺服器喚醒
+  if (!(config.data instanceof FormData)) config.stopTracking = useServerStatusStore().track()
   return config
 })
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.config.stopTracking?.()
+    return response
+  },
   (error: AxiosError<ErrorResponseDTO>) => {
+    error.config?.stopTracking?.()
     if (error.response?.status === 401 && error.config?.headers?.Authorization) {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
     }

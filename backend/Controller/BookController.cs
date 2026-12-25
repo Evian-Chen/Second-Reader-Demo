@@ -72,6 +72,19 @@ namespace backend.Controller
         }
 
         /// <summary>
+        /// 用關鍵字搜尋 Google Books（本站書目找不到時使用）；選定後以 ISBN 呼叫 POST catalog 建立書目
+        /// </summary>
+        [HttpGet("catalog/external")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<GoogleBookResultDto>>> SearchExternalCatalog([FromQuery] string? keyword, [FromQuery] int limit = 10)
+        {
+            if (keyword?.Length > 50) throw new BadRequestException(ErrorCodes.ValidationError, "Search keyword is too long (max 50).");
+            return Ok(await _googleService.SearchAsync(keyword ?? string.Empty, limit));
+        }
+
+        /// <summary>
         /// 以 ISBN 取得書目；資料庫沒有時向 Google Books 查詢並建立（冪等）
         /// </summary>
         [HttpPost("catalog")]

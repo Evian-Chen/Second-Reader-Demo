@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { CameraIcon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { onBeforeUnmount, reactive, ref, useTemplateRef } from 'vue'
+import { XMarkIcon } from '@heroicons/vue/24/outline'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
+import BookPhotoScan from '@/components/book/BookPhotoScan.vue'
+import { demoBlocked } from '@/utils/demo'
 import { useAuthStore } from '@/stores/auth'
-import { isDemoMode } from '@/config/demoMode'
 import type { GoogleBookResultDto, UploadUserBookPayload } from '@/api/types/secondReader'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
@@ -16,9 +17,6 @@ const router = useRouter()
 const authStore = useAuthStore()
 const loading = ref(false)
 const ocrLoading = ref(false)
-const fileInputRef = useTemplateRef<HTMLInputElement>('fileInput')
-const lastPreviewUrl = ref<string | null>(null)
-const selectedFileName = ref('')
 
 const form = reactive({
   title: '',
@@ -31,24 +29,6 @@ const form = reactive({
   payMethods: ['Cash'] as UploadUserBookPayload['sellerPayMethods'],
   deliveryMethods: ['FaceToFace'] as UploadUserBookPayload['sellerDeliveryMethods'],
 })
-
-function clearPreview() {
-  if (lastPreviewUrl.value) {
-    URL.revokeObjectURL(lastPreviewUrl.value)
-    lastPreviewUrl.value = null
-  }
-}
-
-function normalizeGooglePayload(raw: unknown): GoogleBookResultDto {
-  const o = raw as Record<string, unknown> & { Title?: string; Authors?: string[]; ISBN?: string; PreviewLink?: string }
-  const authors = (o.authors ?? o.Authors ?? []) as string[]
-  return {
-    title: String(o.title ?? o.Title ?? ''),
-    authors: Array.isArray(authors) ? authors : [],
-    isbn: String(o.isbn ?? o.ISBN ?? ''),
-    previewLink: String(o.previewLink ?? o.PreviewLink ?? ''),
-  }
-}
 
 function applyGoogleResult(data: GoogleBookResultDto) {
   form.title = data.title || form.title
@@ -71,65 +51,10 @@ const toggleValue = <T extends string>(arr: T[], value: T) => {
   else arr.push(value)
 }
 
-const triggerPickImage = () => {
-  if (ocrLoading.value || loading.value) return
-  fileInputRef.value?.click()
-}
-
-const onFileInputChange = (ev: Event) => {
-  const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  if (!file.type.startsWith('image/')) {
-    notify.warning(t('books.upload.pickImage'))
-    return
-  }
-  selectedFileName.value = file.name
-  clearPreview()
-  lastPreviewUrl.value = URL.createObjectURL(file)
-  void runPrefillFromImage(file, input)
-}
-
-const runPrefillFromImage = async (file: File, input: HTMLInputElement) => {
-  ocrLoading.value = true
-  try {
-    if (isDemoMode) {
-      await new Promise((r) => setTimeout(r, 700))
-      applyGoogleResult({
-        title: t('books.upload.demoTitle'),
-        authors: [t('books.upload.demoAuthorA'), t('books.upload.demoAuthorB')],
-        isbn: '9789570000000',
-        previewLink: 'https://books.google.com/',
-      })
-      notify.success(t('books.upload.demoPrefilled'))
-    } else {
-      const { data } = await secondReaderService.prefillBookFromIsbnImage(file)
-      applyGoogleResult(normalizeGooglePayload(data))
-      notify.success(t('books.upload.prefilled'))
-    }
-  } catch (err) {
-    notify.error(
-      isDemoMode
-        ? t('books.upload.demoPrefillFailed')
-        : errorMessage(err, 'books.upload.prefillFailed')
-    )
-  } finally {
-    ocrLoading.value = false
-    input.value = ''
-  }
-}
-
-onBeforeUnmount(clearPreview)
-
 const cancel = () => router.back()
 
 const submit = async () => {
-  if (isDemoMode) {
-    notify.success(t('books.upload.demoSubmitted'))
-    await router.push('/books')
-    return
-  }
-  if (!authStore.userProfile) return
+  if (demoBlocked() || !authStore.userProfile) return
   const isbn = form.isbn.replace(/[^0-9a-z]/gi, '')
   if (!form.title.trim() || !form.author.trim() || isbn.length < 10 || isbn.length > 20) {
     notify.warning(t('books.upload.required'))
@@ -170,6 +95,10 @@ const submit = async () => {
   }
 }
 
+/** 與後端 BookCategory 一致 */
+const BOOK_CATEGORIES = [
+  'Mandarin', 'World', 'GenreFic', 'LightNovel', 'Manga', 'Bl', 'Gl', 'History', 'Poem', 'Art', 'Philosophy', 'Religion', 'Biography',
+] as const
 const deliveryChoices = ['Mail', 'FaceToFace', 'ConvenienceStore'] as const
 const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
 </script>
@@ -182,39 +111,7 @@ const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
         <button type="button" class="icon-btn" :aria-label="t('books.upload.close')" @click="cancel()"><XMarkIcon class="icon" /></button>
       </div>
       <div class="stack">
-        <div class="scan stack">
-          <h3>{{ t('books.upload.scanTitle') }}</h3>
-          <i18n-t keypath="books.upload.scanDesc" tag="p" class="muted">
-            <template #isbn
-              ><strong>{{ t('books.upload.scanDescIsbn') }}</strong></template
-            >
-          </i18n-t>
-          <input
-            ref="fileInput"
-            type="file"
-            class="sr-only"
-            accept="image/*"
-            capture="environment"
-            :disabled="ocrLoading || loading"
-            @change="onFileInputChange"
-          />
-          <div class="row">
-            <button
-              type="button"
-              class="btn btn-primary"
-              :disabled="ocrLoading || loading"
-              @click="triggerPickImage"
-            >
-              <span v-if="ocrLoading" class="spin" aria-hidden="true" />
-              <CameraIcon v-else class="icon-sm" />
-              {{ ocrLoading ? t('books.upload.recognizing') : t('books.upload.pickPhoto') }}
-            </button>
-            <span v-if="selectedFileName" class="faint">{{ selectedFileName }}</span>
-          </div>
-          <div v-if="lastPreviewUrl" class="thumb">
-            <img :src="lastPreviewUrl" :alt="t('books.upload.previewAlt')" />
-          </div>
-        </div>
+        <BookPhotoScan v-model:busy="ocrLoading" :disabled="loading" @result="applyGoogleResult" />
 
         <p class="faint divider">{{ t('books.upload.orManual') }}</p>
 
@@ -237,12 +134,9 @@ const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
               {{ t(`books.upload.condition.${c}`) }}
             </option>
           </select>
-          <input
-            class="input"
-            v-model="form.category"
-            :placeholder="t('books.upload.categoryPlaceholder')"
-            :disabled="loading"
-          />
+          <select class="input" v-model="form.category" :aria-label="t('books.upload.category')" :disabled="loading">
+            <option v-for="c in BOOK_CATEGORIES" :key="c" :value="c">{{ t(`books.category.${c}`) }}</option>
+          </select>
         </div>
         <fieldset class="group">
           <legend>{{ t('books.upload.deliveryMethods') }}</legend>
@@ -272,43 +166,6 @@ const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
 </template>
 
 <style scoped>
-.scan {
-  padding: var(--space-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-.thumb {
-  max-width: 200px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-.thumb img {
-  display: block;
-  width: 100%;
-}
-.spin {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  border: 2px solid var(--surface-3);
-  border-top-color: var(--text);
-  border-radius: var(--radius-full);
-  animation: sp 0.7s linear infinite;
-}
-@keyframes sp {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .divider {
   text-align: center;
 }

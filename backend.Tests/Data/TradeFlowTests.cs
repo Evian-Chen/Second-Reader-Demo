@@ -53,6 +53,26 @@ public class TradeFlowTests
         public void Dispose() => Db.Dispose();
     }
 
+    [Theory]
+    [InlineData("  請週末面交  ", "請週末面交")]
+    [InlineData("   ", "")]
+    [InlineData(null, "")]
+    public async Task Note_is_trimmed_and_saved_with_the_order(string? note, string expected)
+    {
+        using var w = new World();
+        using (var s = new Services(w.Db))
+        {
+            await s.Cart.AddItemToCartByIdAsync(s.User(w.Buyer), w.Book.Id);
+            await s.Cart.CreateOrderAsync(s.User(w.Buyer), new CheckoutCartDto
+            {
+                BookMethodsPair = new() { [w.Book.Id] = new Methods { PaymentMethod = PayMethod.Cash, DeliveryMethod = DeliveryMethod.FaceToFace } },
+                Note = note,
+            });
+        }
+        using var ctx = w.Db.NewContext();
+        Assert.Equal(expected, ctx.Orders.AsNoTracking().Single().Note);
+    }
+
     [Fact]
     public async Task Happy_path_from_checkout_to_completed_order()
     {

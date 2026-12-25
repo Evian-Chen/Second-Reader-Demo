@@ -5,7 +5,6 @@ import { onMounted, ref } from 'vue'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { SavedBookDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
-import { demoSavedBooks } from '@/data/demoMocks'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
@@ -18,10 +17,7 @@ const loading = ref(false)
 const error = ref('')
 
 const load = async () => {
-  if (isDemoMode) {
-    list.value = [...demoSavedBooks]
-    return
-  }
+  if (isDemoMode) return
   loading.value = true
   error.value = ''
   try {

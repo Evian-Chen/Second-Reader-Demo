@@ -74,7 +74,7 @@ onMounted(searchBooks)
       <button type="submit" class="btn btn-primary">{{ t('books.list.filter') }}</button>
       <button type="button" class="btn" @click="fetchBooks">{{ t('books.list.reset') }}</button>
     </form>
-    <p v-if="!isDemoMode && !authStore.isLoggedIn" class="banner">{{ t('books.list.guestHint') }}</p>
+    <p v-if="!isDemoMode && authStore.isInitialized && !authStore.isLoggedIn" class="banner">{{ t('books.list.guestHint') }}</p>
     <p v-else-if="isDemoMode" class="banner banner-success">{{ t('books.list.demoHint') }}</p>
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="loading && !isDemoMode" class="state">{{ t('common.state.loading') }}</p>

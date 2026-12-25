@@ -2,8 +2,6 @@ export default {
   invalidUser: 'Invalid user',
   loadFailed: 'Unable to load this profile',
   actionFailed: 'Action failed',
-  demoFollowed: 'DEMO: Followed',
-  demoUnfollowed: 'DEMO: Unfollowed',
   follow: 'Follow',
   unfollow: 'Unfollow',
   stats: {

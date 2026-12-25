@@ -20,6 +20,7 @@ namespace backend.Migrations
                 .HasAnnotation("ProductVersion", "10.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("backend.Model.AppUser", b =>
@@ -71,6 +72,11 @@ namespace backend.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "AccountId" }, "IX_AppUser_AccountId_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "AccountId" }, "IX_AppUser_AccountId_Trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "AccountId" }, "IX_AppUser_AccountId_Trgm"), new[] { "gin_trgm_ops" });
+
                     b.ToTable("AppUser");
                 });
 
@@ -106,6 +112,11 @@ namespace backend.Migrations
 
                     b.HasIndex("ISBN")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "Title", "Author", "Description" }, "IX_Book_Search_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Title", "Author", "Description" }, "IX_Book_Search_Trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Title", "Author", "Description" }, "IX_Book_Search_Trgm"), new[] { "gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops" });
 
                     b.ToTable("Book");
                 });
@@ -280,6 +291,11 @@ namespace backend.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<int>("OrderStatus")
                         .HasColumnType("integer");
 
@@ -415,6 +431,11 @@ namespace backend.Migrations
 
                     b.HasIndex("CreatedAt");
 
+                    b.HasIndex(new[] { "Title", "Content" }, "IX_ReadingPost_Search_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Title", "Content" }, "IX_ReadingPost_Search_Trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Title", "Content" }, "IX_ReadingPost_Search_Trgm"), new[] { "gin_trgm_ops", "gin_trgm_ops" });
+
                     b.ToTable("ReadingPost");
                 });
 
@@ -498,7 +519,7 @@ namespace backend.Migrations
 
                     b.HasIndex("OrderId");
 
-                    b.HasIndex("UserBookStatus");
+                    b.HasIndex("UserBookStatus", "CreatedAt");
 
                     b.ToTable("UserBook");
                 });
@@ -580,6 +601,11 @@ namespace backend.Migrations
 
                     b.HasIndex("UserId")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "DisplayName" }, "IX_UserProfile_DisplayName_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "DisplayName" }, "IX_UserProfile_DisplayName_Trgm"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "DisplayName" }, "IX_UserProfile_DisplayName_Trgm"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("UserProfile");
                 });

@@ -14,15 +14,9 @@ namespace backend.Repository
             if (rows.Count == 0) return;
             var ids = rows.Select(r => r.CounterpartId).Distinct().ToList();
 
-            var granted = await context.ContactGrants.AsNoTracking()
-                .Where(g => (g.UserAId == viewerId && ids.Contains(g.UserBId))
-                         || (g.UserBId == viewerId && ids.Contains(g.UserAId)))
-                .Select(g => g.UserAId == viewerId ? g.UserBId : g.UserAId)
-                .ToListAsync();
-            if (granted.Count == 0) return;
-
             var contacts = await context.AppUsers.AsNoTracking()
-                .Where(u => granted.Contains(u.Id))
+                .Where(u => ids.Contains(u.Id) && context.ContactGrants.Any(g =>
+                    (g.UserAId == viewerId && g.UserBId == u.Id) || (g.UserBId == viewerId && g.UserAId == u.Id)))
                 .Select(u => new { u.Id, u.AccountId, u.InstagramAccount, u.ThreadsAccount })
                 .ToDictionaryAsync(u => u.Id);
 

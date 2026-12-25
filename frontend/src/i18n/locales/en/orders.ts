@@ -23,8 +23,6 @@ export default {
   loadFailed: 'Failed to load. Please refresh.',
   actionFailed: 'Action failed',
   receiveConfirmed: 'Receipt confirmed',
-  demoReceiveConfirmed: 'DEMO: Receipt confirmed',
-  demoSimulated: 'DEMO: Simulated {action}',
   detailSummary: 'Order {orderId}… · {title} · {status}',
   itemStatus: {
     Pending: 'Awaiting seller',
@@ -61,4 +59,5 @@ export default {
   },
   contact: 'Contact',
   noContactInfo: 'No Instagram / Threads added yet',
+  note: 'Note: {note}',
 }

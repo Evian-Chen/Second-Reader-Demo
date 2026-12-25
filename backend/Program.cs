@@ -103,9 +103,11 @@ builder.Services.AddScoped<IMeSavedRepository, MeSavedRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMemoryCache();
+builder.Services.AddHostedService<WarmupService>();
 builder.Services.Configure<CartOptions>(builder.Configuration.GetSection(CartOptions.SectionName));
 builder.Services.AddScoped<ICartExpiryService, CartExpiryService>();
-// 逾期購物車清理 worker：預設關閉（Cart:EnableExpiryWorker=false），測試完成後再開
+// 逾期購物車清理 worker：由 Cart:EnableExpiryWorker 控制（正式環境開啟，見 appsettings.Production.json）
 if (builder.Configuration.GetValue<bool>($"{CartOptions.SectionName}:EnableExpiryWorker"))
     builder.Services.AddHostedService<CartReservationCleanUpWorker>();
 
@@ -142,7 +144,9 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .WithExposedHeaders(RequestLoggingMiddleware.HeaderName));
+              .WithExposedHeaders(RequestLoggingMiddleware.HeaderName)
+              // 前後端不同網域，帶 token 的請求前都會先送一次 OPTIONS 預檢；讓瀏覽器快取結果，省一趟往返
+              .SetPreflightMaxAge(TimeSpan.FromHours(2)));
 });
 
 // Auth：正式環境使用 Clerk JWT；本機開發可切換成假驗證（Bearer <任意字串> 當作使用者 ID）
@@ -227,6 +231,9 @@ app.UseMiddleware<UserProvisioningMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// 給監控 / 喚醒用：不碰資料庫，才不會讓 Neon 一直醒著消耗額度
+app.MapMethods("/healthz", ["GET", "HEAD"], () => Results.Text("ok"));
 
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Seed:Enabled"))
 {

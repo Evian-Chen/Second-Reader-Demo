@@ -105,11 +105,7 @@ const maybeLoadMore = async () => {
 }
 
 const openCompose = () => {
-  if (!isDemoMode && !authStore.isLoggedIn) {
-    void router.push('/login')
-    return
-  }
-  void router.push('/posts/new')
+  void router.push('/posts/new')  // 未登入由路由守衛導向登入頁
 }
 
 onMounted(() => {
@@ -143,7 +139,7 @@ onBeforeUnmount(() => {
       <p class="muted">{{ t('posts.feed.tagline') }}</p>
     </header>
 
-    <div v-if="!isDemoMode && !authStore.isLoggedIn" class="banner">
+    <div v-if="!isDemoMode && authStore.isInitialized && !authStore.isLoggedIn" class="banner">
       {{ t('posts.feed.guestBanner') }}
     </div>
     <p v-else-if="isDemoMode" class="banner banner-success">{{ t('posts.feed.demoBanner') }}</p>

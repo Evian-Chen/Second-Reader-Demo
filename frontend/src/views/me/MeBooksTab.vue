@@ -8,7 +8,7 @@ import { secondReaderService } from '@/services/secondReaderService'
 import type { UserBookSummaryDto } from '@/api/types/secondReader'
 import { useAuthStore } from '@/stores/auth'
 import { isDemoMode } from '@/config/demoMode'
-import { demoMyListedBooks } from '@/data/demoMocks'
+import { demoBooks } from '@/data/demoMocks'
 import { useI18n } from 'vue-i18n'
 import { errorMessage } from '@/i18n/errors'
 import { formatPrice } from '@/i18n/format'
@@ -28,7 +28,7 @@ const load = async () => {
     return
   }
   if (isDemoMode) {
-    list.value = demoMyListedBooks.filter((b) => b.sellerAccountId === accountId.value)
+    list.value = demoBooks.filter((b) => b.sellerAccountId === accountId.value)
     return
   }
   loading.value = true

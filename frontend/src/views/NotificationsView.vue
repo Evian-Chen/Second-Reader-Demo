@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { NotificationDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
-import { demoNotifications } from '@/data/demoMocks'
 import { notificationLink } from '@/utils/notifications'
 import { useInfiniteList } from '@/composables/useInfiniteList'
 import { BellIcon } from '@heroicons/vue/24/outline'
@@ -17,21 +16,12 @@ const unReadOnly = ref(false)
 const list = useInfiniteList<NotificationDto>(
   async (page, size) => (await secondReaderService.getNotifications(unReadOnly.value, page, size)).data
 )
-const { sentinel, loading, loadingMore, error, hasMore, failedMore } = list
-
-const notifications = computed(() =>
-  isDemoMode
-    ? unReadOnly.value ? demoNotifications.filter((n) => n.unRead) : demoNotifications
-    : list.items.value
-)
+const { items: notifications, sentinel, loading, loadingMore, error, hasMore, failedMore } = list
 
 const refresh = () => (isDemoMode ? Promise.resolve() : list.reset())
 
 const readAll = async () => {
-  if (isDemoMode) {
-    unReadOnly.value = false
-    return
-  }
+  if (isDemoMode) return
   try {
     await secondReaderService.readAllNotifications()
     await list.reset()
@@ -41,7 +31,7 @@ const readAll = async () => {
 }
 
 const openNotification = async (n: NotificationDto) => {
-  if (!isDemoMode && n.unRead) {
+  if (n.unRead) {
     n.unRead = false
     try {
       await secondReaderService.markNotificationRead(n.id)

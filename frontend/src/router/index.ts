@@ -18,7 +18,7 @@ const router = createRouter({
           path: 'books',
           name: 'books',
           component: () => import('@/views/BooksView.vue'),
-          meta: { title: 'Books', showInNav: true },
+          meta: { title: 'Books' },
         },
         {
           path: 'books/new',
@@ -36,7 +36,7 @@ const router = createRouter({
           path: 'posts',
           name: 'posts',
           component: () => import('@/views/PostsView.vue'),
-          meta: { title: 'Posts', showInNav: true },
+          meta: { title: 'Posts' },
         },
         {
           path: 'posts/new',
@@ -72,13 +72,13 @@ const router = createRouter({
           path: 'cart',
           name: 'cart',
           component: () => import('@/views/CartView.vue'),
-          meta: { requiresAuth: true, title: 'Cart', showInNav: true },
+          meta: { requiresAuth: true, title: 'Cart' },
         },
         {
           path: 'me',
           name: 'me',
           component: () => import('@/views/me/MeLayout.vue'),
-          meta: { requiresAuth: true, title: 'Me', showInNav: true },
+          meta: { requiresAuth: true, title: 'Me' },
           children: [
             {
               path: '',
@@ -118,19 +118,19 @@ const router = createRouter({
           path: 'orders',
           name: 'orders',
           component: () => import('@/views/OrdersView.vue'),
-          meta: { requiresAuth: true, title: 'Orders', showInNav: true },
+          meta: { requiresAuth: true, title: 'Orders' },
         },
         {
           path: 'sales',
           name: 'sales',
           component: () => import('@/views/SalesView.vue'),
-          meta: { requiresAuth: true, title: 'Sales', showInNav: true },
+          meta: { requiresAuth: true, title: 'Sales' },
         },
         {
           path: 'notifications',
           name: 'notifications',
           component: () => import('@/views/NotificationsView.vue'),
-          meta: { requiresAuth: true, title: 'Notifications', showInNav: true },
+          meta: { requiresAuth: true, title: 'Notifications' },
         },
       ],
     },
@@ -152,9 +152,8 @@ const router = createRouter({
 
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
-  if (!authStore.isInitialized) {
-    await authStore.checkAuth()
-  }
+  // 只有需要知道登入狀態的頁面才等；公開頁面直接顯示，登入狀態在背景確認
+  if (to.meta.requiresAuth || to.meta.guestOnly || to.matched.length === 0) await authStore.ready()
   if (to.meta.requiresAuth && !authStore.isLoggedIn && !isDemoMode) {
     next({ name: 'login' })
   } else if (to.meta.guestOnly && authStore.isLoggedIn && !isDemoMode) {

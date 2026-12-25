@@ -20,6 +20,8 @@ export default {
     empty: 'Nothing here',
     end: 'You have reached the end',
     retryLoad: 'Failed to load. Tap to retry',
+    waking: 'Waking up the server. The first load can take about 30 seconds…',
+    demoOnly: 'DEMO mode: no backend, so nothing was sent',
   },
   time: {
     justNow: 'Just now',

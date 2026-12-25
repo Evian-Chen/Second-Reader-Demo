@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { RouterView, useRouter } from 'vue-router'
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useAuthStore } from './stores/auth.ts'
 import { authMode } from '@/config/auth'
 import { isDemoMode } from '@/config/demoMode'
 import { UNAUTHORIZED_EVENT } from '@/api/axiosInstance'
 import ClerkAuthSync from '@/components/auth/ClerkAuthSync.vue'
+import ServerWakingNotice from '@/components/ServerWakingNotice.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
+
+// 第一次導覽完成前（可能在等登入狀態）顯示載入動畫
+const routeReady = ref(false)
+void router.isReady().finally(() => (routeReady.value = true))
 
 // token 失效或過期：清除登入狀態並回到登入頁
 const onUnauthorized = async () => {
@@ -28,7 +33,8 @@ onUnmounted(() => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized)
 
 <template>
   <ClerkAuthSync v-if="authMode === 'clerk' && !isDemoMode" />
-  <div v-if="!authStore.isInitialized" class="loading-wrapper">
+  <ServerWakingNotice />
+  <div v-if="!routeReady" class="loading-wrapper">
     <div class="loader"></div>
   </div>
   <RouterView v-else />

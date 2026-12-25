@@ -23,8 +23,6 @@ export default {
   loadFailed: '載入失敗，請重新整理。',
   actionFailed: '操作失敗',
   receiveConfirmed: '已確認收貨',
-  demoReceiveConfirmed: 'DEMO：已確認收貨',
-  demoSimulated: 'DEMO：已模擬 {action}',
   detailSummary: '訂單 {orderId}… · {title} · {status}',
   itemStatus: {
     Pending: '待賣家確認',
@@ -61,4 +59,5 @@ export default {
   },
   contact: '聯絡對方',
   noContactInfo: '對方尚未填寫 IG / Threads',
+  note: '備註：{note}',
 }

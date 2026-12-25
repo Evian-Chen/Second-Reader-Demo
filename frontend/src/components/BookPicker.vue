@@ -3,7 +3,7 @@ import { BookOpenIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { secondReaderService } from '@/services/secondReaderService'
-import type { ReadingPostDto } from '@/api/types/secondReader'
+import type { GoogleBookResultDto, ReadingPostDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
 import { demoBooks } from '@/data/demoMocks'
 import { errorMessage } from '@/i18n/errors'
@@ -19,6 +19,9 @@ const results = ref<PickedBook[]>([])
 const searching = ref(false)
 const searched = ref(false)
 const adding = ref(false)
+/** Google Books 的搜尋結果；null = 還沒搜尋 */
+const external = ref<GoogleBookResultDto[] | null>(null)
+const searchingExternal = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let token = 0
 
@@ -56,6 +59,8 @@ watch(keyword, (v) => {
   searched.value = false
   searching.value = false
   results.value = []
+  external.value = null
+  searchingExternal.value = false
   const q = v.trim()
   if (q) timer = setTimeout(() => void search(q), 300)
 })
@@ -66,11 +71,26 @@ function pick(book: PickedBook) {
   keyword.value = ''
 }
 
-async function addByIsbn() {
-  if (!isbn.value || adding.value || isDemoMode) return
+async function searchGoogle() {
+  const q = keyword.value.trim()
+  if (!q || searchingExternal.value) return
+  const my = token
+  searchingExternal.value = true
+  try {
+    const { data } = await secondReaderService.searchExternalCatalog(q)
+    if (my === token) external.value = data
+  } catch (err) {
+    if (my === token) notify.error(errorMessage(err, 'posts.composer.bookSearchFailed'))
+  } finally {
+    if (my === token) searchingExternal.value = false
+  }
+}
+
+async function addByIsbn(value: string) {
+  if (!value || adding.value || isDemoMode) return
   adding.value = true
   try {
-    const { data } = await secondReaderService.getOrCreateCatalogBook(isbn.value)
+    const { data } = await secondReaderService.getOrCreateCatalogBook(value)
     pick(data)
   } catch (err) {
     notify.error(errorMessage(err, 'posts.composer.bookAddFailed'))
@@ -113,7 +133,19 @@ async function addByIsbn() {
         </li>
       </ul>
       <p v-else-if="searched" class="faint">{{ t('posts.composer.bookNone') }}</p>
-      <button v-if="searched && isbn && !results.length && !isDemoMode" type="button" class="btn btn-sm add" :disabled="adding" @click="addByIsbn">
+      <ul v-if="external?.length" class="results">
+        <li v-for="b in external" :key="b.isbn">
+          <button type="button" class="result" :disabled="adding" @click="addByIsbn(b.isbn)">
+            <span>{{ b.title }}</span>
+            <span class="faint">{{ b.authors.join(', ') }} · {{ b.isbn }} · Google Books</span>
+          </button>
+        </li>
+      </ul>
+      <p v-else-if="external" class="faint">{{ t('posts.composer.bookGoogleNone') }}</p>
+      <button v-if="searched && !isbn && !external && !isDemoMode" type="button" class="btn btn-sm add" :disabled="searchingExternal" @click="searchGoogle">
+        {{ searchingExternal ? t('posts.composer.bookSearching') : t('posts.composer.bookSearchGoogle') }}
+      </button>
+      <button v-if="searched && isbn && !results.length && !isDemoMode" type="button" class="btn btn-sm add" :disabled="adding" @click="addByIsbn(isbn)">
         <PlusIcon class="icon-sm" />{{ t('posts.composer.bookAddByIsbn', { isbn }) }}
       </button>
     </template>

@@ -13,6 +13,6 @@ export default {
   bookMeta: '{author} · ISBN {isbn}',
   listed: '{n} listed now',
   notListed: 'Not listed by anyone',
-  userMeta: '@{accountId} · {n} followers',
+  userMeta: "{'@'}{accountId} · {n} followers",
   empty: 'No matching results found.',
 }

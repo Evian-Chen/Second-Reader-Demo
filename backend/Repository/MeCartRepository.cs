@@ -226,9 +226,14 @@ namespace backend.Repository
 
         public async Task<CartDto> GetCartAsync(AppUser user)
         {
-            await GetOrCreateCartAsync(user);
-            var cartModel = await CartQueryForDisplay().FirstAsync(c => c.UserId == user.Id);
-            return cartModel.ToCartDtoFromCart();
+            // 多數時候購物車已存在：先直接讀，沒有才建立，省一趟資料庫往返
+            var cart = await CartQueryForDisplay().AsNoTracking().FirstOrDefaultAsync(c => c.UserId == user.Id);
+            if (cart == null)
+            {
+                await GetOrCreateCartAsync(user);
+                cart = await CartQueryForDisplay().AsNoTracking().FirstAsync(c => c.UserId == user.Id);
+            }
+            return cart.ToCartDtoFromCart();
         }
 
         public async Task<OrderDto> CreateOrderAsync(AppUser user, CheckoutCartDto checkoutDto)
@@ -247,6 +252,7 @@ namespace backend.Repository
                 {
                     Buyer = user,
                     BuyerId = user.Id,
+                    Note = checkoutDto.Note?.Trim() ?? string.Empty,
                     OrderItems = []
                 };
                 var orderItems = new List<OrderItem>();

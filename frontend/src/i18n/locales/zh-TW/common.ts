@@ -20,6 +20,8 @@ export default {
     empty: '沒有資料',
     end: '已經到底了',
     retryLoad: '載入失敗，點此重試',
+    waking: '伺服器喚醒中，第一次載入可能需要約 30 秒…',
+    demoOnly: 'DEMO 模式：沒有連線後端，此操作不會送出',
   },
   time: {
     justNow: '剛剛',

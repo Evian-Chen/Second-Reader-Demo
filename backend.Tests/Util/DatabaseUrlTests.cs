@@ -99,18 +99,26 @@ public class DatabaseUrlTests
     [Fact]
     public void Resolve_without_any_configuration_throws_a_helpful_error()
     {
-        var saved = (Environment.GetEnvironmentVariable("DATABASE_URL"), Environment.GetEnvironmentVariable("DATABASE_URL_POOLED"));
+        var saved = (Environment.GetEnvironmentVariable("DATABASE_URL"), Environment.GetEnvironmentVariable("DATABASE_URL_POOLED"), Environment.GetEnvironmentVariable("DATABASE_URL_POOL"));
         try
         {
             Environment.SetEnvironmentVariable("DATABASE_URL", null);
             Environment.SetEnvironmentVariable("DATABASE_URL_POOLED", null);
+            Environment.SetEnvironmentVariable("DATABASE_URL_POOL", null);
             var ex = Assert.Throws<InvalidOperationException>(() => DatabaseUrl.Resolve(new ConfigurationBuilder().Build()));
             Assert.Contains("DATABASE_URL", ex.Message);
+
+            // .env 與 Render 上實際使用的名稱：執行時走連線池，migration 走直連
+            Environment.SetEnvironmentVariable("DATABASE_URL", "postgresql://u:p@ep-x.neon.tech/db");
+            Environment.SetEnvironmentVariable("DATABASE_URL_POOL", "postgresql://u:p@ep-x-pooler.neon.tech/db");
+            Assert.Contains("ep-x-pooler.", DatabaseUrl.Resolve(new ConfigurationBuilder().Build()));
+            Assert.DoesNotContain("-pooler.", DatabaseUrl.ResolveDirect());
         }
         finally
         {
             Environment.SetEnvironmentVariable("DATABASE_URL", saved.Item1);
             Environment.SetEnvironmentVariable("DATABASE_URL_POOLED", saved.Item2);
+            Environment.SetEnvironmentVariable("DATABASE_URL_POOL", saved.Item3);
         }
     }
 }

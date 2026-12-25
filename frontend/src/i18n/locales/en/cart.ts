@@ -25,7 +25,6 @@ export default {
   emptyWarning: 'Your cart is empty',
   needPay: 'Please select a payment method for "{title}".',
   needDelivery: 'Please select a delivery method for "{title}".',
-  demoOrderSent: 'DEMO: Order submitted (no backend)',
   orderCreated: 'Order created',
   checkoutFailed: 'Checkout failed. Please try again later.',
   clear: 'Clear cart',

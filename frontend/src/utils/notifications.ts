@@ -51,7 +51,8 @@ export function notificationLink(n: NotificationDto): RouteLocationRaw | null {
       return { name: 'orders' }
     case 'OrderRequest':
     case 'OrderCompletedByBuyer':
-      return { name: 'sales' }
+      // 接受 / 拒絕 / 出貨都在訂單頁的「我的銷售」
+      return { name: 'orders', query: { tab: 'sell' } }
     case 'WaitlistAccepted':
       return { path: '/cart' }
     case 'WaitlistCanceled':

@@ -8,8 +8,6 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { ReadingPostDto } from '@/api/types/secondReader'
 import { usePostActions } from '@/composables/usePostActions'
-import { isDemoMode } from '@/config/demoMode'
-import { demoPublicProfiles } from '@/data/demoMocks'
 import { formatTimeAgo } from '@/utils/timeFormat'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
@@ -20,9 +18,6 @@ const emit = defineEmits<{ update: [post: ReadingPostDto] }>()
 const { t } = useI18n()
 const router = useRouter()
 const { toggleLike, toggleSave } = usePostActions()
-
-const authorName = () =>
-  (isDemoMode && demoPublicProfiles[props.post.accountId]?.displayName) || props.post.accountId
 
 const open = () =>
   void router.push({ name: 'post-detail', params: { postId: encodeRouteGuid(props.post.id) } })
@@ -47,7 +42,7 @@ async function apply(action: typeof toggleLike) {
         {{ post.accountId.slice(0, 1).toUpperCase() }}
       </button>
       <div class="grow">
-        <p class="name">{{ authorName() }}</p>
+        <p class="name">{{ post.accountId }}</p>
         <p class="faint">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>
       </div>
     </div>

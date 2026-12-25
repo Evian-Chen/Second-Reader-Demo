@@ -80,6 +80,11 @@ export const secondReaderService = {
     return api.get<CatalogBookDto[]>('/api/books/catalog', { params: { keyword, limit } })
   },
 
+  /** 本站書目找不到時，用關鍵字搜尋 Google Books（只含有 ISBN 的書） */
+  searchExternalCatalog(keyword: string, limit = 8) {
+    return api.get<GoogleBookResultDto[]>('/api/books/catalog/external', { params: { keyword, limit } })
+  },
+
   /** 以 ISBN 取得書目；資料庫沒有時後端會向 Google Books 查詢並建立（冪等） */
   getOrCreateCatalogBook(isbn: string) {
     return api.post<CatalogBookDto>('/api/books/catalog', { isbn })

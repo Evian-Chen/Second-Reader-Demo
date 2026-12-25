@@ -7,6 +7,8 @@ import { authMode } from '@/config/auth'
 import { useI18n } from 'vue-i18n'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 
+defineOptions({ name: 'LoginView' })
+
 const authStore = useAuthStore()
 const router = useRouter()
 const { t } = useI18n()

@@ -60,28 +60,32 @@ namespace backend.Repository
 
         public async Task<PublicUserDto> GetPublicUserAsync(string accountId, AppUser? viewer)
         {
-            var user = await _context.AppUsers.AsNoTracking().Include(u => u.UserProfile)
-                           .FirstOrDefaultAsync(u => u.AccountId == accountId)
-                       ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
+            // 個人資料、追蹤狀態、授權與三個數字用同一句 SQL 取得（原本要六趟資料庫往返）
+            var viewerId = viewer?.Id ?? Guid.Empty;
+            var row = await _context.AppUsers.AsNoTracking()
+                .Where(u => u.AccountId == accountId)
+                .Select(u => new
+                {
+                    User = u,
+                    Profile = u.UserProfile,
+                    HasGrant = _context.ContactGrants.Any(g => (g.UserAId == viewerId && g.UserBId == u.Id)
+                                                            || (g.UserBId == viewerId && g.UserAId == u.Id)),
+                    IsFollowing = _context.UserFollows.Any(f => f.FollowerId == viewerId && f.FollowedId == u.Id),
+                    // 數字直接從資料表算，沒有建立個人資料的使用者也正確
+                    Posts = _context.ReadingPosts.Count(p => p.AuthorId == u.Id),
+                    Followers = _context.UserFollows.Count(f => f.FollowedId == u.Id),
+                    Followings = _context.UserFollows.Count(f => f.FollowerId == u.Id),
+                })
+                .FirstOrDefaultAsync()
+                ?? throw new NotFoundException(ErrorCodes.UserNotFound, "No such account id exists.");
 
             // 聯絡方式：本人，或雙方曾經成立買賣（ContactGrant）才公開；email 任何情況都不對他人公開
-            var showContact = false;
-            var isFollowing = false;
-            if (viewer != null)
-            {
-                if (viewer.Id == user.Id) showContact = true;
-                else
-                {
-                    var (a, b) = ContactGrant.Order(viewer.Id, user.Id);
-                    showContact = await _context.ContactGrants.AnyAsync(g => g.UserAId == a && g.UserBId == b);
-                    isFollowing = await _context.UserFollows.AnyAsync(f => f.FollowerId == viewer.Id && f.FollowedId == user.Id);
-                }
-            }
-            var dto = user.ToPublicUserDto(showContact, isFollowing);
-            // 數字直接從資料表算，沒有建立個人資料的使用者也正確
-            dto.PostCount = await _context.ReadingPosts.CountAsync(p => p.AuthorId == user.Id);
-            dto.FollowerCount = await _context.UserFollows.CountAsync(f => f.FollowedId == user.Id);
-            dto.FollowingCount = await _context.UserFollows.CountAsync(f => f.FollowerId == user.Id);
+            row.User.UserProfile = row.Profile;
+            var isSelf = viewer != null && viewer.Id == row.User.Id;
+            var dto = row.User.ToPublicUserDto(showContact: isSelf || row.HasGrant, isFollowing: row.IsFollowing);
+            dto.PostCount = row.Posts;
+            dto.FollowerCount = row.Followers;
+            dto.FollowingCount = row.Followings;
             return dto;
         }
 

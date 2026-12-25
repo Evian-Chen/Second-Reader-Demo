@@ -28,6 +28,28 @@ export const useAuthStore = defineStore('auth', () => {
     return localStorage.getItem(DEV_TOKEN_STORAGE_KEY) || ''
   }
 
+  let inflight: { token: string; promise: Promise<UserDto> } | null = null
+
+  /** 啟動時路由守衛與 Clerk 同步會同時確認登入狀態：同一個 token 只送一次 /api/me */
+  function fetchMe(token: string) {
+    if (inflight?.token !== token) {
+      const promise = secondReaderService.getMe().then((res) => res.data)
+      const current = { token, promise }
+      inflight = current
+      const clear = () => {
+        if (inflight === current) inflight = null
+      }
+      promise.then(clear, clear)
+    }
+    return inflight!.promise
+  }
+
+  /** 等到第一次登入狀態確認完成。公開頁面不會等它，需要知道「是否登入」的操作先呼叫這個。 */
+  async function ready() {
+    if (!isInitialized.value) await checkAuth()
+    return isLoggedIn.value
+  }
+
   /** 向後端確認目前登入狀態並取得使用者資料。登入、登出、token 失效後都可重複呼叫。 */
   async function checkAuth() {
     if (isDemoMode) {
@@ -44,8 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
         userProfile.value = null
         return
       }
-      const res = await secondReaderService.getMe()
-      userProfile.value = res.data
+      userProfile.value = await fetchMe(token)
       isLoggedIn.value = true
     } catch {
       userProfile.value = null
@@ -78,6 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
     setDevToken,
     getDevToken,
     checkAuth,
+    ready,
     logout,
   }
 })

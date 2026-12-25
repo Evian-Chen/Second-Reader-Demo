@@ -136,6 +136,8 @@ export interface CheckoutMethods {
 }
 
 export interface CheckoutCartPayload {
+  /** 給賣家的備註（選填，上限 500 字） */
+  note?: string
   bookMethodsPair: Record<string, CheckoutMethods>
 }
 
@@ -243,6 +245,8 @@ export interface OrderItemDto {
   bookTitle: string
   bookIsbn: string
   bookAuthor: string
+  /** 買家的訂單備註（後端一定會帶；示範資料沒有） */
+  note?: string
   /** 交易對方的聯絡方式；雙方成立過買賣才有 */
   contact?: { accountId: string; instagramAccount: string; threadsAccount: string } | null
 }

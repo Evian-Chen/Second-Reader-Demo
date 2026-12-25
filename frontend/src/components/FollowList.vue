@@ -6,7 +6,6 @@ import { RouterLink } from 'vue-router'
 import { useInfiniteList } from '@/composables/useInfiniteList'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
-import { demoProfileFollowStats, demoPublicProfiles } from '@/data/demoMocks'
 
 /** 粉絲 / 追蹤中名單 */
 const props = defineProps<{ accountId: string; kind: 'followers' | 'following' }>()
@@ -18,15 +17,7 @@ interface Person {
 }
 
 async function fetchPage(page: number, pageSize: number): Promise<Person[]> {
-  if (!props.accountId) return []
-  if (isDemoMode) {
-    const count = demoProfileFollowStats[props.accountId]?.[props.kind] ?? 0
-    const all = Object.entries(demoPublicProfiles)
-      .filter(([id]) => id !== props.accountId)
-      .slice(0, count)
-      .map(([id, p]) => ({ id, displayName: p.displayName }))
-    return all.slice((page - 1) * pageSize, page * pageSize)
-  }
+  if (!props.accountId || isDemoMode) return []
   if (props.kind === 'followers') {
     const { data } = await secondReaderService.getUserFollowers(props.accountId, page, pageSize)
     return data.map((f) => ({ id: f.followerAccountId, displayName: f.followerDisplayName }))

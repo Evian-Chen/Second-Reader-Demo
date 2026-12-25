@@ -25,7 +25,6 @@ export default {
   emptyWarning: '購物車是空的',
   needPay: '請為《{title}》選擇付款方式。',
   needDelivery: '請為《{title}》選擇出貨方式。',
-  demoOrderSent: 'DEMO：訂單已送出（未連後端）',
   orderCreated: '訂單已建立',
   checkoutFailed: '結帳失敗，請稍後再試。',
   clear: '清空購物車',

@@ -16,7 +16,8 @@ import type { PublicUserDto, ReadingPostDto, UserBookSummaryDto } from '@/api/ty
 import { useAuthStore } from '@/stores/auth'
 import { useDemoDataStore } from '@/stores/demoData'
 import { isDemoMode } from '@/config/demoMode'
-import { demoPublicProfiles, demoProfileFollowStats, demoBooks, demoMyListedBooks } from '@/data/demoMocks'
+import { demoBlocked } from '@/utils/demo'
+import { demoBooks } from '@/data/demoMocks'
 import { encodeRouteGuid } from '@/utils/routeObfuscation'
 
 const { t } = useI18n()
@@ -63,19 +64,9 @@ const isSelf = computed(
   () => authStore.userProfile && accountId.value === authStore.userProfile.accountId
 )
 
-const displayName = computed(() => {
-  if (isDemoMode) {
-    return demoPublicProfiles[accountId.value]?.displayName ?? accountId.value
-  }
-  return user.value?.userProfile?.displayName || user.value?.accountId || accountId.value
-})
+const displayName = computed(() => user.value?.userProfile?.displayName || accountId.value)
 
-const bio = computed(() => {
-  if (isDemoMode) {
-    return demoPublicProfiles[accountId.value]?.bio ?? ''
-  }
-  return user.value?.userProfile?.bio ?? ''
-})
+const bio = computed(() => user.value?.userProfile?.bio ?? '')
 
 const load = async () => {
   const id = accountId.value
@@ -93,10 +84,7 @@ const load = async () => {
         createdAt: new Date().toISOString(),
         instagramAccount: '',
         threadsAccount: '',
-        userProfile: {
-          displayName: demoPublicProfiles[id]?.displayName ?? id,
-          bio: demoPublicProfiles[id]?.bio ?? '',
-        },
+        userProfile: { displayName: id, bio: '' },
         postCount: 0,
         followerCount: 0,
         followingCount: 0,
@@ -104,13 +92,9 @@ const load = async () => {
       void resetPosts()
       postCount.value = demoPosts.value.filter((p) => p.accountId === id).length
       books.value = demoBooks.filter((b) => b.sellerAccountId === id)
-      if (books.value.length === 0 && id === 'bookworm_ming') {
-        books.value = [...demoMyListedBooks]
-      }
-      const st = demoProfileFollowStats[id]
-      followerCount.value = st?.followers ?? 0
-      followingCount.value = st?.following ?? 0
-      isFollowing.value = true
+      followerCount.value = 0
+      followingCount.value = 0
+      isFollowing.value = false
     } else {
       void resetPosts()
       const [uRes, bRes] = await Promise.all([
@@ -133,12 +117,7 @@ const load = async () => {
 
 const toggleFollow = async () => {
   if (isSelf.value) return
-  if (isDemoMode) {
-    isFollowing.value = !isFollowing.value
-    followerCount.value += isFollowing.value ? 1 : -1
-    notify.success(isFollowing.value ? t('profile.demoFollowed') : t('profile.demoUnfollowed'))
-    return
-  }
+  if (demoBlocked()) return
   if (!authStore.isLoggedIn) {
     void router.push('/login')
     return
@@ -190,7 +169,7 @@ onMounted(() => {
     <p v-if="error" class="error">{{ error }}</p>
     <p v-else-if="loading" class="state">{{ t('common.state.loading') }}</p>
 
-    <template v-else-if="user || isDemoMode">
+    <template v-else-if="user">
       <header class="card hero">
         <div class="avatar avatar-lg" aria-hidden="true">{{ (displayName || accountId).slice(0, 1) }}</div>
         <div class="grow">

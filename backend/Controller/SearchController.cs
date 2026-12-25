@@ -36,17 +36,21 @@ namespace backend.Controller
                 throw new BadRequestException(ErrorCodes.ValidationError, $"Search keyword is too long (max {MaxLength}).");
 
             var pattern = SearchKeyword.Contains(q);
-            return new SearchSummaryDto
-            {
-                Posts = await _context.ReadingPosts.CountAsync(p =>
-                    EF.Functions.ILike(p.Title, pattern, "\\") ||
-                    EF.Functions.ILike(p.Content, pattern, "\\") ||
-                    (p.Book != null && EF.Functions.ILike(p.Book.Title, pattern, "\\"))),
-                Books = await _context.Books.CountAsync(b => EF.Functions.ILike(b.Title, pattern, "\\")),
-                Users = await _context.AppUsers.CountAsync(u =>
-                    EF.Functions.ILike(u.AccountId, pattern, "\\") ||
-                    (u.UserProfile != null && EF.Functions.ILike(u.UserProfile.DisplayName, pattern, "\\"))),
-            };
+            // 三個 COUNT 併成一句 SQL，只跑一趟資料庫往返（借 AppUser 的任一列當來源；沒有任何使用者就等於沒有內容）
+            var summary = await _context.AppUsers.AsNoTracking().OrderBy(u => u.Id).Take(1)
+                .Select(_ => new SearchSummaryDto
+                {
+                    Posts = _context.ReadingPosts.Count(p =>
+                        EF.Functions.ILike(p.Title, pattern, "\\") ||
+                        EF.Functions.ILike(p.Content, pattern, "\\") ||
+                        (p.Book != null && EF.Functions.ILike(p.Book.Title, pattern, "\\"))),
+                    Books = _context.Books.Count(b => EF.Functions.ILike(b.Title, pattern, "\\")),
+                    Users = _context.AppUsers.Count(u =>
+                        EF.Functions.ILike(u.AccountId, pattern, "\\") ||
+                        (u.UserProfile != null && EF.Functions.ILike(u.UserProfile.DisplayName, pattern, "\\"))),
+                })
+                .FirstOrDefaultAsync();
+            return summary ?? new SearchSummaryDto();
         }
     }
 }

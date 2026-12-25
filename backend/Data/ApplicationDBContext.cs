@@ -142,7 +142,7 @@ namespace backend.Data
                 .HasIndex(w => new { w.UserBookId, w.WaitlistStatus, w.CreatedAt });
 
             builder.Entity<UserBook>()
-                .HasIndex(ub => ub.UserBookStatus);
+                .HasIndex(ub => new { ub.UserBookStatus, ub.CreatedAt });  // 市集列表：上架中、新的在前
 
             builder.Entity<Notification>()
                 .HasIndex(n => new { n.ReceiverId, n.UnRead });
@@ -177,6 +177,17 @@ namespace backend.Data
                 .HasIndex(p => p.CreatedAt);
             builder.Entity<ReadingPost>()
                 .HasIndex(p => p.BookId);
+
+            // ===== 關鍵字搜尋（ILIKE '%…%'）用的三字母索引；一般索引對前後都有 % 的比對沒有幫助 =====
+            builder.HasPostgresExtension("pg_trgm");
+            builder.Entity<ReadingPost>().HasIndex(p => new { p.Title, p.Content }, "IX_ReadingPost_Search_Trgm")
+                .HasMethod("gin").HasOperators("gin_trgm_ops", "gin_trgm_ops");
+            builder.Entity<Book>().HasIndex(b => new { b.Title, b.Author, b.Description }, "IX_Book_Search_Trgm")
+                .HasMethod("gin").HasOperators("gin_trgm_ops", "gin_trgm_ops", "gin_trgm_ops");
+            builder.Entity<AppUser>().HasIndex(u => u.AccountId, "IX_AppUser_AccountId_Trgm")
+                .HasMethod("gin").HasOperators("gin_trgm_ops");
+            builder.Entity<UserProfile>().HasIndex(p => p.DisplayName, "IX_UserProfile_DisplayName_Trgm")
+                .HasMethod("gin").HasOperators("gin_trgm_ops");
 
             builder.Entity<PostLike>()
                 .HasKey(l => new { l.UserId, l.PostId });

@@ -10,7 +10,7 @@ import { formatPrice } from '@/i18n/format'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { OrderItemDto, UserBookSummaryDto } from '@/api/types/secondReader'
 import { isDemoMode } from '@/config/demoMode'
-import { demoMyListedBooks, demoSales, demoStoreStats } from '@/data/demoMocks'
+import { demoBooks } from '@/data/demoMocks'
 import { useAuthStore } from '@/stores/auth'
 import { bookConditionLabel } from '@/utils/orderDisplay'
 
@@ -23,17 +23,9 @@ const sales = ref<OrderItemDto[]>([])
 const loading = ref(false)
 const error = ref('')
 
-const listed = computed(() => books.value.filter((b) => b.userBookStatus === 'Listed').length)
+const listedBooks = computed(() => books.value.filter((b) => b.userBookStatus === 'Listed'))
 const completedSales = computed(() => sales.value.filter((s) => s.orderItemStatus === 'Completed'))
 const totalRevenue = computed(() => completedSales.value.reduce((a, s) => a + s.price, 0))
-
-const listedForUi = computed(() => {
-  const row = books.value.filter((b) => b.userBookStatus === 'Listed')
-  if (isDemoMode) {
-    return row.length ? row : demoMyListedBooks
-  }
-  return row
-})
 
 const fetchData = async () => {
   const me = authStore.userProfile?.accountId
@@ -42,8 +34,7 @@ const fetchData = async () => {
     return
   }
   if (isDemoMode) {
-    books.value = [...demoMyListedBooks]
-    sales.value = [...demoSales]
+    books.value = demoBooks.filter((b) => b.sellerAccountId === me)
     return
   }
   loading.value = true
@@ -86,21 +77,21 @@ onMounted(fetchData)
     <div v-else class="stats">
       <div class="card stat">
         <p class="muted">{{ t('sales.stats.listed') }}</p>
-        <p class="num">{{ isDemoMode ? demoStoreStats.listed : listed }}</p>
+        <p class="num">{{ listedBooks.length }}</p>
       </div>
       <div class="card stat">
         <p class="muted">{{ t('sales.stats.sold') }}</p>
-        <p class="num">{{ isDemoMode ? demoStoreStats.sold : completedSales.length }}</p>
+        <p class="num">{{ completedSales.length }}</p>
       </div>
       <div class="card stat">
         <p class="muted">{{ t('sales.stats.revenue') }}</p>
-        <p class="num">{{ formatPrice(isDemoMode ? demoStoreStats.revenue : totalRevenue) }}</p>
+        <p class="num">{{ formatPrice(totalRevenue) }}</p>
       </div>
     </div>
 
     <h2>{{ t('sales.listedBooks') }}</h2>
     <ul class="book-grid">
-      <li v-for="(b, idx) in listedForUi" :key="b.userBookId">
+      <li v-for="(b, idx) in listedBooks" :key="b.userBookId">
         <BookCard
           :title="b.title"
           :author="b.author"
@@ -111,7 +102,7 @@ onMounted(fetchData)
         />
       </li>
     </ul>
-    <p v-if="!listedForUi.length" class="state"><BookOpenIcon class="icon" />{{ t('sales.empty') }}</p>
+    <p v-if="!listedBooks.length" class="state"><BookOpenIcon class="icon" />{{ t('sales.empty') }}</p>
   </section>
 </template>
 

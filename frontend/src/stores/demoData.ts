@@ -1,15 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { createLocalDemoPost, initialDemoPosts, buildInitialDemoCommentMaps, demoSavedPosts } from '@/data/demoMocks'
-import type { CommentDto, ReadingPostDto } from '@/api/types/secondReader'
+import { createLocalDemoPost, initialDemoPosts } from '@/data/demoMocks'
+import type { ReadingPostDto } from '@/api/types/secondReader'
 
-const initialCommentMaps = buildInitialDemoCommentMaps()
-
+/** 示範模式的貼文（只存在記憶體，重新整理就還原） */
 export const useDemoDataStore = defineStore('demoData', () => {
-  const savedIds = new Set(demoSavedPosts.map((s) => s.post.id))
-  const posts = ref<ReadingPostDto[]>(initialDemoPosts.map((p) => ({ ...p, savedByMe: savedIds.has(p.id) })))
-  const demoPostRoots = ref<Record<string, CommentDto[]>>({ ...initialCommentMaps.roots })
-  const demoPostReplies = ref<Record<string, CommentDto[]>>({ ...initialCommentMaps.replies })
+  const posts = ref<ReadingPostDto[]>(initialDemoPosts.map((p) => ({ ...p })))
 
   function addPostFromComposer(title: string, content: string, rating: number, book: ReadingPostDto['book'] = null) {
     posts.value = [{ ...createLocalDemoPost({ title, content, rating }), book }, ...posts.value]
@@ -29,18 +25,5 @@ export const useDemoDataStore = defineStore('demoData', () => {
 
   const toggleSave = (postId: string) => patchPost(postId, (p) => ({ savedByMe: !p.savedByMe }))
 
-  function incrementCommentCount(postId: string) {
-    const p = posts.value.find((x) => x.id === postId)
-    if (p) p.commentCount += 1
-  }
-
-  return {
-    posts,
-    demoPostRoots,
-    demoPostReplies,
-    addPostFromComposer,
-    toggleLike,
-    toggleSave,
-    incrementCommentCount,
-  }
+  return { posts, addPostFromComposer, toggleLike, toggleSave }
 })
