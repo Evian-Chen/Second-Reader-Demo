@@ -53,6 +53,7 @@ namespace backend.Repository
             user.AccountId = newAccountId;
             user.InstagramAccount = updateUserDto.InstagramAccount;
             user.ThreadsAccount = updateUserDto.ThreadsAccount;
+            user.EmailNotificationsEnabled = updateUserDto.EmailNotifications ?? user.EmailNotificationsEnabled;
             user.UpdatedAt = DateTime.UtcNow;
             await _context.UserProfiles.AddAsync(userProfile);
 
@@ -106,6 +107,8 @@ namespace backend.Repository
                     FollowedId = f.FollowedId,
                     FollowerAccountId = f.Follower!.AccountId,
                     FollowedAccountId = f.Followed!.AccountId,
+                    FollowerAvatarImageId = f.Follower.AvatarImageId,
+                    FollowedAvatarImageId = f.Followed.AvatarImageId,
                     CreatedAt = f.CreatedAt
                 })
                 .FirstAsync();
@@ -142,6 +145,7 @@ namespace backend.Repository
             user.UserProfile.UpdatedAt = DateTime.UtcNow;
             user.InstagramAccount = updateUserDto.InstagramAccount;
             user.ThreadsAccount = updateUserDto.ThreadsAccount;
+            user.EmailNotificationsEnabled = updateUserDto.EmailNotifications ?? user.EmailNotificationsEnabled;
             user.UpdatedAt = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             return user;

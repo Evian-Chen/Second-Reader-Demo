@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { ArrowLeftIcon, QueueListIcon } from '@heroicons/vue/24/outline'
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
@@ -7,6 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BookCard from '@/components/BookCard.vue'
 import BookOwnerActions from '@/components/BookOwnerActions.vue'
 import LoadingState from '@/components/LoadingState.vue'
+import BookGallery from '@/components/book/BookGallery.vue'
 import BookPurchasePanel from '@/components/book/BookPurchasePanel.vue'
 import SaveBookButton from '@/components/book/SaveBookButton.vue'
 import { useBookReservation } from '@/composables/useBookReservation'
@@ -55,11 +57,7 @@ function goStore() {
 
     <template v-else>
       <div class="grid">
-        <div class="visual">
-          <div class="cover" aria-hidden="true">
-            <span class="cover-text">{{ detail.book.title.slice(0, 20) }}</span>
-          </div>
-        </div>
+        <BookGallery :title="detail.book.title" :photo-ids="detail.photoIds ?? []" />
 
         <div class="content">
           <div class="title-row">
@@ -75,7 +73,7 @@ function goStore() {
 
           <div class="card page-head">
             <div class="row">
-              <div class="avatar" aria-hidden="true">{{ detail.sellerAccountId.slice(0, 1) }}</div>
+              <UserAvatar :name="detail.sellerAccountId" :image-id="detail.sellerAvatarImageId" aria-hidden="true" />
               <div>
                 <p class="seller-name">@{{ detail.sellerAccountId }}</p>
                 <p v-if="detail.createdAt" class="faint">{{ t('books.detail.listedAgo', { time: formatTimeAgo(detail.createdAt) }) }}</p>
@@ -115,6 +113,7 @@ function goStore() {
             :price="formatPrice(b.price)"
             :hue="(idx * 53) % 360"
             :book-id="b.userBookId"
+            :cover-image-id="b.coverImageId"
           />
         </li>
       </ul>
@@ -128,17 +127,6 @@ function goStore() {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-5);
   align-items: start;
-}
-.cover {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 3 / 4;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  font-weight: 700;
-  text-align: center;
 }
 .content {
   display: flex;
@@ -168,10 +156,6 @@ function goStore() {
 @media (max-width: 768px) {
   .grid {
     grid-template-columns: 1fr;
-  }
-  .cover {
-    width: min(240px, 100%);
-    margin: 0 auto;
   }
 }
 </style>

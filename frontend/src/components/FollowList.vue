@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { UsersIcon } from '@heroicons/vue/24/outline'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -26,7 +27,7 @@ const { items, loading, loadingMore, error, failedMore, sentinel, loadMore } = u
     <ul v-else class="list">
       <li v-for="p in items" :key="p.id">
         <RouterLink class="card card-link row person" :to="{ name: 'user-profile', params: { accountId: p.id } }">
-          <span class="avatar">{{ p.id.slice(0, 1) }}</span>
+          <UserAvatar :name="p.id" :image-id="p.avatarImageId" />
           <span class="grow">
             <strong>{{ p.displayName || p.id }}</strong>
             <span class="faint">@{{ p.id }}</span>

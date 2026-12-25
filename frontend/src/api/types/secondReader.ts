@@ -5,6 +5,9 @@ export interface UserProfileDto {
 
 export interface UserDto {
   accountId: string
+  avatarImageId?: string | null
+  /** 重要通知是否同時寄到 email */
+  emailNotifications: boolean
   email: string
   isSuspicious: boolean
   createdAt: string
@@ -16,6 +19,7 @@ export interface UserDto {
 /** 他人可見的使用者資料（無 email；IG / Threads 僅本人或有買賣關係才有值，否則為 null） */
 export interface PublicUserDto {
   accountId: string
+  avatarImageId?: string | null
   createdAt: string
   instagramAccount?: string | null
   threadsAccount?: string | null
@@ -28,6 +32,7 @@ export interface PublicUserDto {
 
 export interface UserSearchResultDto {
   accountId: string
+  avatarImageId?: string | null
   displayName: string
   bio: string
   followerCount: number
@@ -51,6 +56,8 @@ export interface UserFollowDto {
   followedAccountId: string
   followerDisplayName: string
   followedDisplayName: string
+  followerAvatarImageId?: string | null
+  followedAvatarImageId?: string | null
   createdAt: string
 }
 
@@ -64,6 +71,8 @@ export interface UserBookSummaryDto {
   userBookStatus: string
   sellerAccountId: string
   price: number
+  /** 第一張書況照片；沒有照片為 null */
+  coverImageId?: string | null
   /** 部分列表 API 可帶，用於顯示成新度標籤 */
   bookCondition?: string
 }
@@ -78,6 +87,8 @@ export interface ReadingPostDto {
   createdAt?: string
   updatedAt: string
   accountId: string
+  /** 作者的頭像 */
+  avatarImageId?: string | null
   /** 目前登入者是否已按讚（後端計算；示範模式沒有） */
   likedByMe?: boolean
   savedByMe?: boolean
@@ -110,6 +121,9 @@ export interface UserBookListingDetailDto {
   userBookStatus: string
   createdAt: string
   sellerAccountId: string
+  sellerAvatarImageId?: string | null
+  /** 書況照片（依顯示順序） */
+  photoIds: string[]
   /** 正在排隊的人數 */
   waitingCount: number
   /** 目前登入者的狀態；未登入一律 false */
@@ -228,6 +242,8 @@ export interface UpdateMePayload {
   accountId: string
   instagramAccount: string
   threadsAccount: string
+  /** 沒有帶代表維持原設定 */
+  emailNotifications?: boolean
   userProfile: {
     bio: string
     displayName: string
@@ -300,4 +316,5 @@ export interface CommentDto {
   childCommentCount: number
   authorId: string
   authorAccountId: string
+  authorAvatarImageId?: string | null
 }

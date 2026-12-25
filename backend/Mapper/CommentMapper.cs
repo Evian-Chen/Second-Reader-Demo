@@ -9,7 +9,7 @@ namespace backend.Mapper
 {
     public static class CommentMapper
     {
-        public static CommentDto FromCommentModelToCommentDto(this Comment model, string? authorAccountId = null)
+        public static CommentDto FromCommentModelToCommentDto(this Comment model, AppUser? author = null)
         {
             return new CommentDto
             {
@@ -23,7 +23,9 @@ namespace backend.Mapper
                 Depth = model.Depth,
                 ChildCommentCount = model.ChildCommentCount,
                 AuthorId = model.AuthorId,
-                AuthorAccountId = authorAccountId ?? model.Author?.AccountId ?? string.Empty  // 查詢時需 Include(Author)
+                // 查詢時需 Include(Author)；剛建立 / 編輯的留言由呼叫端傳入作者
+                AuthorAccountId = (author ?? model.Author)?.AccountId ?? string.Empty,
+                AuthorAvatarImageId = (author ?? model.Author)?.AvatarImageId
             };
         }
     }

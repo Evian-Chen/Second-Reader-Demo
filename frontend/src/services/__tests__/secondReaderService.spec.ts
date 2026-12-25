@@ -28,6 +28,20 @@ describe('secondReaderService 路徑與動詞（對應後端 Controller）', () 
     expect(api.delete).toHaveBeenCalledWith('/api/reading-posts/p1')
   })
 
+  it('書況照片與頭像用 multipart 上傳', () => {
+    const image = new Blob(['x'], { type: 'image/jpeg' })
+    s.addBookPhoto('b1', image)
+    s.setAvatar(image)
+    for (const [fn, path] of [[api.post, '/api/books/b1/photos'], [api.put, '/api/me/avatar']] as const) {
+      const [url, form] = fn.mock.calls[0] as [string, FormData]
+      expect(url).toBe(path)
+      expect((form.get('Image') as File).size).toBe(1)
+    }
+    s.deleteBookPhoto('b1', 'p1')
+    s.removeAvatar()
+    expect(api.delete.mock.calls.map((c) => c[0])).toEqual(['/api/books/b1/photos/p1', '/api/me/avatar'])
+  })
+
   it('書籍：編輯、下架（預設軟刪除，hard 才帶參數）', () => {
     s.deleteBook('b1')
     s.deleteBook('b1', true)

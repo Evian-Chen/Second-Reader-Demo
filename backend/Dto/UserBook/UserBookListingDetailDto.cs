@@ -18,6 +18,9 @@ namespace backend.Dto.Book
         public UserBookStatus UserBookStatus { get; set; }
         public DateTime CreatedAt { get; set; }
         public string SellerAccountId { get; set; } = string.Empty;
+        public Guid? SellerAvatarImageId { get; set; }
+        /// <summary>書況照片（依顯示順序）；內容由 GET /api/images/{id} 取得</summary>
+        public List<Guid> PhotoIds { get; set; } = new List<Guid>();
 
         /// <summary>正在排隊的人數</summary>
         public int WaitingCount { get; set; }

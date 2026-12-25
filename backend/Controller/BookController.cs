@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using backend.Dto;
 using backend.Dto.Book;
 using backend.Dto.Error;
 using backend.Dto.GoogleBook;
@@ -28,10 +29,12 @@ namespace backend.Controller
         private readonly IOcrService _ocrService;
         private readonly IGoogleBookService _googleService;
         private readonly IBookCatalogService _catalog;
+        private readonly IImageRepository _images;
         private AppUser user => HttpContext.Items["AppUser"] as AppUser ?? throw new UnauthorizedException();
 
-        public BookController(IBooksRepository booksRepo, IAppUserService userService, IOcrService ocrService, IGoogleBookService googleService, IBookCatalogService catalog)
+        public BookController(IBooksRepository booksRepo, IAppUserService userService, IOcrService ocrService, IGoogleBookService googleService, IBookCatalogService catalog, IImageRepository images)
         {
+            _images = images;
             _catalog = catalog;
             _booksRepo = booksRepo;
             _userService = userService;
@@ -161,6 +164,36 @@ namespace backend.Controller
             var book = await _booksRepo.DeleteBookByIdAsync(id, user, hard)
                 ?? throw new NotFoundException(ErrorCodes.BookNotFound, "Book not found.");
             return Ok(book.ToUserBookSummaryDto());
+        }
+
+        /// <summary>
+        /// 加一張書況照片（每本最多 3 張，僅賣家、且書未在交易中）；回傳這本書目前所有照片的 Id
+        /// </summary>
+        [HttpPost("{id:guid}/photos")]
+        [Consumes("multipart/form-data")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<Guid>>> AddPhoto([FromRoute] Guid id, [FromForm] ImageUploadForm form)
+        {
+            return Ok(await _images.AddBookPhotoAsync(id, user, form.Image));
+        }
+
+        /// <summary>
+        /// 刪除一張書況照片；回傳剩下的照片 Id
+        /// </summary>
+        [HttpDelete("{id:guid}/photos/{photoId:guid}")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<Guid>>> RemovePhoto([FromRoute] Guid id, [FromRoute] Guid photoId)
+        {
+            return Ok(await _images.RemoveBookPhotoAsync(id, photoId, user));
         }
 
         /// <summary>

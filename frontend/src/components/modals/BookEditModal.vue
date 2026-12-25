@@ -4,6 +4,8 @@ import { reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { secondReaderService } from '@/services/secondReaderService'
 import type { UpdateUserBookPayload } from '@/api/types/secondReader'
+import BookPhotoPicker from '@/components/book/BookPhotoPicker.vue'
+import { useBookPhotos } from '@/composables/useBookPhotos'
 import { isDemoMode } from '@/config/demoMode'
 import { demoBlocked } from '@/utils/demo'
 import { errorMessage } from '@/i18n/errors'
@@ -26,12 +28,14 @@ const form = reactive<UpdateUserBookPayload>({
 })
 const loading = ref(false)
 const ready = ref(false)
+const photos = useBookPhotos()
 
 watch(
   () => props.open,
   async (open) => {
     if (!open) return
     ready.value = false
+    photos.reset()
     if (isDemoMode) {
       Object.assign(form, { bookCondition: 'Good', sellerPayMethods: ['Cash'], sellerDeliveryMethods: ['FaceToFace'], price: 100, userBookStatus: 'Listed' })
       ready.value = true
@@ -46,6 +50,7 @@ watch(
         price: data.price,
         userBookStatus: data.userBookStatus,
       })
+      photos.reset(data.photoIds)
       ready.value = true
     } catch (err) {
       notify.error(errorMessage(err, 'books.owner.failed'))
@@ -71,6 +76,7 @@ async function submit() {
   loading.value = true
   try {
     await secondReaderService.updateBook(props.userBookId, { ...form })
+    await photos.save(props.userBookId)
     notify.success(t('books.owner.saved'))
     emit('saved')
     emit('close')
@@ -105,6 +111,7 @@ async function submit() {
               <option v-for="s in STATUSES" :key="s" :value="s">{{ t(`books.status.${s}`) }}</option>
             </select>
           </label>
+          <BookPhotoPicker :editor="photos" :disabled="loading" />
           <fieldset class="group">
             <legend>{{ t('books.upload.deliveryMethods') }}</legend>
             <label v-for="o in deliveryMethodOptions" :key="o.value">

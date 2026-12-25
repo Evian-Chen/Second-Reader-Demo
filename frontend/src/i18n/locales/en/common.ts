@@ -29,6 +29,7 @@ export default {
     hoursAgo: '{n} h ago',
     daysAgo: '{n} d ago',
   },
+  imageInvalid: 'This image could not be read. Please use a JPG, PNG or WebP file.',
   currency: 'NT$ {amount}',
   theme: {
     toDark: 'Switch to dark mode',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { XMarkIcon } from '@heroicons/vue/24/outline'
-import { reactive, watch, ref, computed } from 'vue'
+import { reactive, watch, ref, computed, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { secondReaderService } from '@/services/secondReaderService'
 import { isDemoMode } from '@/config/demoMode'
@@ -8,6 +8,8 @@ import { notify } from '@/utils/toast'
 import { errorMessage } from '@/i18n/errors'
 import { changed } from '@/queries/changes'
 import { useI18n } from 'vue-i18n'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { AVATAR, shrinkImage } from '@/utils/image'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'updated'): void }>()
@@ -24,7 +26,34 @@ const form = reactive({
   bio: '',
   instagram: '',
   threads: '',
+  emailNotifications: true,
 })
+
+// 頭像：選好先預覽，按「儲存變更」才送出
+const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
+const newAvatar = ref<{ blob: Blob; url: string } | null>(null)
+const avatarRemoved = ref(false)
+const hasAvatar = computed(() => !!newAvatar.value || (!!authStore.userProfile?.avatarImageId && !avatarRemoved.value))
+function resetAvatar(removed = false) {
+  if (newAvatar.value) URL.revokeObjectURL(newAvatar.value.url)
+  newAvatar.value = null
+  avatarRemoved.value = removed
+}
+onBeforeUnmount(() => resetAvatar())
+
+async function pickAvatar(ev: Event) {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  try {
+    const blob = await shrinkImage(file, AVATAR)
+    resetAvatar()
+    newAvatar.value = { blob, url: URL.createObjectURL(blob) }
+  } catch {
+    notify.error(t('common.imageInvalid'))
+  }
+}
 
 watch(
   () => props.open,
@@ -35,6 +64,8 @@ watch(
       form.bio = authStore.userProfile?.userProfile?.bio || ''
       form.instagram = authStore.userProfile?.instagramAccount || ''
       form.threads = authStore.userProfile?.threadsAccount || ''
+      form.emailNotifications = authStore.userProfile?.emailNotifications ?? true
+      resetAvatar()
     }
   }
 )
@@ -66,12 +97,19 @@ const submit = async () => {
       accountId,
       instagramAccount: form.instagram,
       threadsAccount: form.threads,
+      emailNotifications: form.emailNotifications,
       userProfile: {
         bio: form.bio,
         displayName: form.displayName,
       },
     })
-    await authStore.checkAuth()
+    try {
+      if (newAvatar.value) await secondReaderService.setAvatar(newAvatar.value.blob)
+      else if (avatarRemoved.value) await secondReaderService.removeAvatar()
+    } finally {
+      // 即使頭像失敗，其他資料已經存好了
+      await authStore.checkAuth()
+    }
     void changed.profile()
     emit('updated')
     emit('close')
@@ -90,6 +128,13 @@ const submit = async () => {
         <h2>{{ t('profile.edit.title') }}</h2>
         <button type="button" class="icon-btn" :aria-label="t('common.actions.close')" @click="emit('close')"><XMarkIcon class="icon" /></button>
       </div>
+      <div v-if="!isDemoMode" class="row">
+        <span v-if="newAvatar" class="avatar avatar-lg"><img :src="newAvatar.url" :alt="t('profile.edit.avatarPreview')" /></span>
+        <UserAvatar v-else size="lg" :name="form.displayName || form.accountId" :image-id="avatarRemoved ? null : authStore.userProfile?.avatarImageId" />
+        <button type="button" class="btn btn-sm" :disabled="loading" @click="avatarInput?.click()">{{ t('profile.edit.avatarPick') }}</button>
+        <button v-if="hasAvatar" type="button" class="btn btn-sm" :disabled="loading" @click="resetAvatar(true)">{{ t('profile.edit.avatarRemove') }}</button>
+        <input ref="avatarInput" type="file" accept="image/*" hidden data-testid="avatar" @change="pickAvatar" />
+      </div>
       <template v-if="isFirstSetup">
         <input v-model="form.accountId" class="input" :placeholder="t('profile.edit.accountId')" maxlength="30" />
         <p class="faint">{{ t('profile.edit.accountIdHint') }}</p>
@@ -98,6 +143,10 @@ const submit = async () => {
       <textarea v-model="form.bio" class="input" rows="3" :placeholder="t('profile.edit.bio')" maxlength="200" />
       <input v-model="form.instagram" class="input" placeholder="Instagram" />
       <input v-model="form.threads" class="input" placeholder="Threads" />
+      <label v-if="!isDemoMode" class="check">
+        <input v-model="form.emailNotifications" type="checkbox" />
+        <span>{{ t('profile.edit.emailNotifications') }}<span class="faint hint">{{ t('profile.edit.emailNotificationsHint', { email: authStore.userProfile?.email ?? '' }) }}</span></span>
+      </label>
       <div class="row end">
         <button type="button" class="btn" @click="emit('close')">{{ t('common.actions.cancel') }}</button>
         <button type="button" class="btn btn-primary" :disabled="loading" @click="submit">{{ loading ? t('profile.edit.saving') : t('profile.edit.save') }}</button>
@@ -108,4 +157,6 @@ const submit = async () => {
 
 <style scoped>
 .end { justify-content: flex-end; }
+.check { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-sm); }
+.hint { display: block; overflow-wrap: anywhere; }
 </style>

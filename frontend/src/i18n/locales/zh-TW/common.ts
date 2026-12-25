@@ -29,6 +29,7 @@ export default {
     hoursAgo: '{n} 小時前',
     daysAgo: '{n} 天前',
   },
+  imageInvalid: '無法讀取這張圖片，請改用 JPG、PNG 或 WebP。',
   currency: '{amount} 元',
   theme: {
     toDark: '切換為深色模式',

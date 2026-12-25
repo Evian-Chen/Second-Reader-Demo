@@ -57,6 +57,7 @@ const summaryAsDetail = (b: UserBookSummaryDto): UserBookListingDetailDto => ({
   userBookStatus: b.userBookStatus,
   createdAt: '',
   sellerAccountId: b.sellerAccountId,
+  photoIds: b.coverImageId ? [b.coverImageId] : [],
   waitingCount: 0,
   savedByMe: false,
   inMyCart: false,
@@ -189,6 +190,7 @@ export const publicUser = (accountId: string) =>
 export interface Person {
   id: string // accountId
   displayName: string
+  avatarImageId?: string | null
 }
 
 export const followList = (accountId: string, kind: 'followers' | 'following'): ListSource<Person> => ({
@@ -199,10 +201,10 @@ export const followList = (accountId: string, kind: 'followers' | 'following'): 
     if (isDemoMode) return []
     if (kind === 'followers') {
       const rows = await dataOf(api.getUserFollowers(accountId, page, size))
-      return rows.map((f) => ({ id: f.followerAccountId, displayName: f.followerDisplayName }))
+      return rows.map((f) => ({ id: f.followerAccountId, displayName: f.followerDisplayName, avatarImageId: f.followerAvatarImageId }))
     }
     const rows = await dataOf(api.getUserFollowings(accountId, page, size))
-    return rows.map((f) => ({ id: f.followedAccountId, displayName: f.followedDisplayName }))
+    return rows.map((f) => ({ id: f.followedAccountId, displayName: f.followedDisplayName, avatarImageId: f.followedAvatarImageId }))
   },
 })
 

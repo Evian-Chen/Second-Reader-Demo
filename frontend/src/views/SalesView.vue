@@ -71,6 +71,7 @@ const listBook = () => void router.push('/books/new')
           :tag="b.bookCondition ? bookConditionLabel(b.bookCondition) : undefined"
           :hue="(idx * 47) % 360"
           :book-id="b.userBookId"
+          :cover-image-id="b.coverImageId"
         />
       </li>
     </ul>

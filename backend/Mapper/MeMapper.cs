@@ -15,6 +15,7 @@ namespace backend.Mapper
             {
                 AccountId = appUser.AccountId,
                 CreatedAt = appUser.CreatedAt,
+                AvatarImageId = appUser.AvatarImageId,
                 InstagramAccount = showContact ? appUser.InstagramAccount : null,
                 ThreadsAccount = showContact ? appUser.ThreadsAccount : null,
                 IsFollowing = isFollowing,
@@ -36,7 +37,9 @@ namespace backend.Mapper
                 AccountId = appUser.AccountId,
                 Email = appUser.Email,
                 IsSuspicious = appUser.IsSuspicious,
+                EmailNotifications = appUser.EmailNotificationsEnabled,
                 CreatedAt = appUser.CreatedAt,
+                AvatarImageId = appUser.AvatarImageId,
                 InstagramAccount = appUser.InstagramAccount,
                 ThreadsAccount = appUser.ThreadsAccount,
                 UserProfile = appUser.UserProfile == null ? null : new UserProfileDto

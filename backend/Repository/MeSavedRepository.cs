@@ -25,13 +25,12 @@ namespace backend.Repository
         public async Task<List<SavedBookDto>> GetAllSavedBooksAsync(AppUser user)
         {
             var books = await _context.SavedBooks.AsNoTracking()
-                .Include(s => s.User)
-                .Include(s => s.UserBook).ThenInclude(ub => ub.Book)
-                .Include(s => s.UserBook).ThenInclude(ub => ub.AppUser)
                 .Where(s => s.UserId == user.Id)
                 .OrderByDescending(s => s.CreatedAt).ThenBy(s => s.UserBookId)
+                .Select(s => s.UserBook)
+                .Select(BooksMapper.SummaryProjection)
                 .ToListAsync();
-            return books.Select(b => b.ToSavedBookDto()).ToList();
+            return [.. books.Select(b => new SavedBookDto { Book = b, UserAccountId = user.AccountId })];
         }
 
         public async Task<List<SavedPostDto>> GetAllSavedPostsAsync(AppUser user)

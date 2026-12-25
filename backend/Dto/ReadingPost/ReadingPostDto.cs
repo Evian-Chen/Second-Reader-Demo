@@ -26,6 +26,8 @@ namespace backend.Dto.ReadingPost
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public string AccountId { get; set; } = string.Empty;
+        /// <summary>作者的頭像</summary>
+        public Guid? AvatarImageId { get; set; }
         /// <summary>目前登入者是否已按讚（未登入為 false）</summary>
         public bool LikedByMe { get; set; }
         /// <summary>目前登入者是否已收藏（未登入為 false）</summary>

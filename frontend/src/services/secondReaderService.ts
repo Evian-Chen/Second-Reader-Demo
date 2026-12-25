@@ -29,6 +29,12 @@ import type {
   WaitlistDto,
 } from '@/api/types/secondReader'
 
+const imageForm = (image: Blob) => {
+  const form = new FormData()
+  form.append('Image', image, 'image.jpg')
+  return form
+}
+
 export const secondReaderService = {
   getMe() {
     return api.get<UserDto>('/api/me')
@@ -98,6 +104,23 @@ export const secondReaderService = {
   /** 下架書籍；hard = true 時連同資料庫書籍資料一併刪除 */
   deleteBook(userBookId: string, hard = false) {
     return api.delete<UserBookSummaryDto>(`/api/books/${userBookId}`, { params: hard ? { hard } : undefined })
+  },
+
+  /** 加一張書況照片；回傳這本書目前所有照片的 id（新的在最後） */
+  addBookPhoto(userBookId: string, image: Blob) {
+    return api.post<string[]>(`/api/books/${userBookId}/photos`, imageForm(image))
+  },
+
+  deleteBookPhoto(userBookId: string, photoId: string) {
+    return api.delete<string[]>(`/api/books/${userBookId}/photos/${photoId}`)
+  },
+
+  setAvatar(image: Blob) {
+    return api.put<UserDto>('/api/me/avatar', imageForm(image))
+  },
+
+  removeAvatar() {
+    return api.delete<UserDto>('/api/me/avatar')
   },
 
   searchPosts(keyword: string, pageNum = 1, pageSize = 20) {

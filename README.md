@@ -41,6 +41,19 @@ dotnet watch run
 - 登入（Clerk）：`Clerk:Issuer` 設定在 `appsettings.json`。Clerk Dashboard 需到 **Sessions → Customize session token** 加入 `{ "email": "{{user.primary_email_address}}" }`，後端才能取得 email。本機要測 Clerk 登入時，以環境變數 `Auth__UseDevFakeAuth=false` 關閉假驗證，前端在 `frontend/.env` 設 `VITE_AUTH_MODE=clerk` 與 `VITE_CLERK_PUBLISHABLE_KEY`。
 - 開發環境設定 `Auth:UseDevFakeAuth=true` 時，`Authorization: Bearer <任意字串>` 會被當成使用者 ID（如 `user_dev_001`），方便在 Swagger 測試需登入的 API。
 
+### Email 通知（Brevo）
+
+新訂單、訂單被接受或拒絕、排隊輪到時，除了站內通知也會寄信。設定以下環境變數才會啟用，沒設定就只有站內通知：
+
+| 變數 | 說明 |
+|---|---|
+| `Email__BrevoApiKey` | Brevo 的 API key（不是 SMTP key） |
+| `Email__FromAddress` | 寄件地址，必須是在 Brevo 驗證過的寄件者 |
+| `Email__SiteUrl` | 信中連結的網址；正式環境已寫在 `appsettings.Production.json` |
+
+本機想看信件內容時，設定 `Email__PickupDirectory=<資料夾>`，信會存成 JSON 檔而不寄出（只在 Development 有效）。
+Render 免費方案封鎖 SMTP 連接埠，所以使用 HTTP API。
+
 ### OCR（Tesseract）
 
 後端呼叫 `tesseract` 命令列程式：Docker 映像檔已內建；Windows 需安裝 [Tesseract](https://github.com/UB-Mannheim/tesseract/wiki) 並加入 PATH，或設定 `Ocr:TesseractPath`。

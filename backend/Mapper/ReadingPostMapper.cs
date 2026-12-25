@@ -20,6 +20,7 @@ namespace backend.Mapper
                 CreatedAt = model.CreatedAt,
                 UpdatedAt = model.UpdatedAt,
                 AccountId = model.AppUser!.AccountId,
+                AvatarImageId = model.AppUser.AvatarImageId,
                 LikedByMe = likedByMe,
                 BookId = model.BookId,
                 Book = model.Book == null ? null : new PostBookDto

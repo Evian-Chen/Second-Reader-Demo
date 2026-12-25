@@ -7,6 +7,7 @@ import type { ReadingPostDto, UserBookListingDetailDto, UserBookSummaryDto, User
 export const demoUser: UserDto = {
   accountId: 'bookworm_ming',
   email: 'ming@example.com',
+  emailNotifications: true,
   isSuspicious: false,
   createdAt: new Date().toISOString(),
   instagramAccount: 'ming_reads',
@@ -378,6 +379,7 @@ export function buildDemoBookDetail(book: UserBookSummaryDto): UserBookListingDe
     userBookStatus: book.userBookStatus,
     createdAt: now,
     sellerAccountId: book.sellerAccountId,
+    photoIds: [],
     waitingCount: 0,
     savedByMe: false,
     inMyCart: false,

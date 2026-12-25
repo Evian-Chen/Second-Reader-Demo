@@ -129,6 +129,17 @@ export default {
     success: '上架成功',
     failed: '上架失敗，請稍後再試。',
   },
+  photos: {
+    title: '書況照片',
+    hint: '最多 {max} 張，第一張會當封面。',
+    add: '加照片',
+    limit: '最多只能放 {max} 張照片。',
+    remove: '移除第 {n} 張照片',
+    preview: '第 {n} 張照片預覽',
+    view: '看第 {n} 張照片',
+    alt: '《{title}》的書況照片 {n}',
+    uploadFailed: '書已上架，但照片沒有全部上傳成功，可以到「編輯」再加。',
+  },
   mine: {
     loadFailed: '無法載入你上架的書籍。',
     empty: '尚未上架任何書籍。點擊導覽列 ⊞ 即可上架二手書。',

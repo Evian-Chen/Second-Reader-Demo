@@ -129,6 +129,17 @@ export default {
     success: 'Book listed',
     failed: 'Failed to list the book. Please try again later.',
   },
+  photos: {
+    title: 'Condition photos',
+    hint: 'Up to {max}. The first one is the cover.',
+    add: 'Add photos',
+    limit: 'You can add up to {max} photos.',
+    remove: 'Remove photo {n}',
+    preview: 'Preview of photo {n}',
+    view: 'View photo {n}',
+    alt: 'Condition photo {n} of “{title}”',
+    uploadFailed: 'The book is listed, but some photos were not uploaded. You can add them from “Edit”.',
+  },
   mine: {
     loadFailed: 'Unable to load your listed books.',
     empty: 'You have not listed any books yet. Click ⊞ in the navigation bar to list a used book.',

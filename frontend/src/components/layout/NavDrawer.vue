@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { XMarkIcon } from '@heroicons/vue/24/outline'
 import { onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -40,7 +41,7 @@ onBeforeUnmount(() => (document.body.style.overflow = ''))
 
     <div class="drawer-body">
       <div class="row">
-        <span class="avatar">{{ displayName.slice(0, 1) }}</span>
+        <UserAvatar :name="displayName" :image-id="authStore.userProfile?.avatarImageId" />
         <div class="grow">
           <p class="account-name">{{ displayName }}</p>
           <p class="faint">@{{ authStore.userProfile?.accountId || (isDemoMode ? 'demo' : 'guest') }}</p>

@@ -31,6 +31,7 @@ namespace backend.Data
         public DbSet<Comment> Comments { get; set; }
         public DbSet<PostLike> PostLikes { get; set; }
         public DbSet<ContactGrant> ContactGrants { get; set; }
+        public DbSet<Image> Images { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -223,6 +224,14 @@ namespace backend.Data
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Entity<ContactGrant>()
                 .ToTable(t => t.HasCheckConstraint("CK_ContactGrant_Ordered", "\"UserAId\" < \"UserBId\""));
+
+            // ===== 圖片：使用者或書被刪除時一起刪 =====
+            builder.Entity<Image>()
+                .HasOne<AppUser>().WithMany().HasForeignKey(i => i.OwnerId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<UserBook>()
+                .HasMany(ub => ub.Photos).WithOne().HasForeignKey(i => i.UserBookId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // ===== 追蹤 =====
             builder.Entity<UserFollow>()

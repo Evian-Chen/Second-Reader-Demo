@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { MagnifyingGlassIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -56,7 +57,7 @@ const openCompose = () => {
     </form>
 
     <button type="button" class="card card-link row composer" @click="openCompose">
-      <div class="avatar">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
+      <UserAvatar :name="authStore.userProfile?.accountId ?? ''" :image-id="authStore.userProfile?.avatarImageId" />
       <span class="muted">{{ t('posts.feed.composerPlaceholder') }}</span>
     </button>
 

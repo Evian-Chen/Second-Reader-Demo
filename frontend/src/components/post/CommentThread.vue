@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -58,9 +59,14 @@ const goProfile = () => void router.push({ name: 'user-profile', params: { accou
 
 <template>
   <li class="comment">
-    <button type="button" class="avatar avatar-sm" @click="goProfile">
-      {{ comment.authorAccountId.slice(0, 1).toUpperCase() }}
-    </button>
+    <UserAvatar
+      as="button"
+      size="sm"
+      :name="comment.authorAccountId"
+      :image-id="comment.authorAvatarImageId"
+      :aria-label="t('posts.card.viewProfile', { name: comment.authorAccountId })"
+      @click="goProfile"
+    />
     <div class="grow">
       <p class="c-name" @click="goProfile">{{ comment.authorAccountId }}</p>
       <CommentBody :comment="comment">

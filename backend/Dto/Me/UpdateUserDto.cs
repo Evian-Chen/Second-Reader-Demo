@@ -16,6 +16,8 @@ namespace backend.Dto.Me
         public string InstagramAccount { get; set; } = string.Empty;
         [MaxLength(100)]
         public string ThreadsAccount { get; set; } = string.Empty;
+        /// <summary>是否把重要通知寄到 email；沒有帶代表維持原設定</summary>
+        public bool? EmailNotifications { get; set; }
         public UserProfileDto UserProfile { get; set; } = new UserProfileDto();
     }
 }

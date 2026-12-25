@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, reactive, ref, watch } from 'vue'
@@ -101,7 +102,7 @@ const goBooks = (title: string) => void router.push({ path: '/books', query: { k
 
       <ul v-else class="list">
         <li v-for="u in lists.users.items" :key="u.accountId" class="card card-link row user" @click="goUser(u.accountId)">
-          <div class="avatar">{{ u.accountId.slice(0, 1).toUpperCase() }}</div>
+          <UserAvatar :name="u.accountId" :image-id="u.avatarImageId" />
           <div class="grow">
             <p class="name">{{ u.displayName || u.accountId }}</p>
             <p class="faint">{{ t('search.userMeta', { accountId: u.accountId, n: u.followerCount }) }}</p>

@@ -29,6 +29,12 @@ namespace backend.Model
         public string InstagramAccount { get; set; } = string.Empty;
         public string ThreadsAccount { get; set; } = string.Empty;
 
+        /// <summary>頭像（<see cref="Image"/> 的 Id）；null 代表沒有上傳。刻意不設外鍵：Image 已經以 OwnerId 指向使用者，避免互相參照</summary>
+        public Guid? AvatarImageId { get; set; }
+
+        /// <summary>是否把重要的通知（訂單、排隊遞補）同時寄到 email</summary>
+        public bool EmailNotificationsEnabled { get; set; } = true;
+
         public UserProfile? UserProfile { get; set; } = null;  // navigation property
     }
 }

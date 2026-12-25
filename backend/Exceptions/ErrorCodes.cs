@@ -35,6 +35,10 @@ namespace backend.Exceptions
         public const string BookInfoNotFound = "BOOK_INFO_NOT_FOUND";
         public const string NoBookToUpload = "NO_BOOK_TO_UPLOAD";
         public const string ImageRequired = "IMAGE_REQUIRED";
+        public const string ImageTooLarge = "IMAGE_TOO_LARGE";
+        public const string ImageInvalid = "IMAGE_INVALID";
+        public const string ImageNotFound = "IMAGE_NOT_FOUND";
+        public const string BookPhotoLimit = "BOOK_PHOTO_LIMIT";
         public const string BookIsbnInvalid = "BOOK_ISBN_INVALID";
         public const string SearchKeywordTooShort = "SEARCH_KEYWORD_TOO_SHORT";
 

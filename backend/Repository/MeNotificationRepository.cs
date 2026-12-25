@@ -9,6 +9,7 @@ using backend.Exceptions;
 using backend.Interface;
 using backend.Mapper;
 using backend.Model;
+using backend.Service.Email;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
@@ -39,8 +40,11 @@ namespace backend.Repository
         };
 
         private readonly ApplicationDBContext _context;
-        public MeNotificationRepository(ApplicationDBContext context)
+        private readonly NotificationEmailOutbox? _emails;
+        /// <param name="emails">沒有設定寄信時不會註冊，為 null</param>
+        public MeNotificationRepository(ApplicationDBContext context, NotificationEmailOutbox? emails = null)
         {
+            _emails = emails;
             _context = context;
         }
 
@@ -54,6 +58,7 @@ namespace backend.Repository
                 ParamsJson = parameters == null ? "{}" : JsonConvert.SerializeObject(parameters, ParamSettings),
             };
             var created = await _context.Notifications.AddAsync(notification);
+            _emails?.Add(type, notification.Id);
             return created.Entity.ToDtoFromModel(actor?.AccountId);
         }
 

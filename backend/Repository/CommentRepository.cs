@@ -80,7 +80,7 @@ namespace backend.Repository
                 await _context.SaveChangesAsync();  // 通知方法只 Add、不存檔，這裡一併儲存
             });
 
-            return newComment.FromCommentModelToCommentDto(user.AccountId);
+            return newComment.FromCommentModelToCommentDto(user);
         }
 
         public async Task<CommentDto> UpdateCommentAsync(Guid commentId, UpdateCommentDto updateCommentDto, AppUser user)
@@ -94,7 +94,7 @@ namespace backend.Repository
 
             existing.Content = updateCommentDto.Content.Trim();
             await _context.SaveChangesAsync();
-            return existing.FromCommentModelToCommentDto(user.AccountId);
+            return existing.FromCommentModelToCommentDto(user);
         }
 
         public async Task DeleteCommentAsync(Guid commentId, AppUser user)

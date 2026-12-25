@@ -66,6 +66,8 @@ const api = spawn('dotnet', [join(BACKEND, 'bin/e2e/backend.dll')], {
     // 逾期測試用：保留 24 小時不變，但清理每 2 秒跑一次
     Cart__EnableExpiryWorker: 'true',
     Cart__ExpiryCheckInterval: '00:00:02',
+    // email 存成檔案，不寄出（優先於 .env 裡的寄信金鑰）
+    Email__PickupDirectory: join(workDir, 'emails'),
     Logging__LogLevel__Default: 'Warning',
   },
 })

@@ -14,6 +14,8 @@ namespace backend.Dto.Me
         /// <summary>沒有建立個人資料時為空字串</summary>
         public string FollowerDisplayName { get; set; } = string.Empty;
         public string FollowedDisplayName { get; set; } = string.Empty;
+        public Guid? FollowerAvatarImageId { get; set; }
+        public Guid? FollowedAvatarImageId { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

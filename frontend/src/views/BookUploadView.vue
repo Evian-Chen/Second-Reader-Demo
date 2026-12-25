@@ -5,6 +5,8 @@ import { useRouter } from 'vue-router'
 import { notify } from '@/utils/toast'
 import { secondReaderService } from '@/services/secondReaderService'
 import BookPhotoScan from '@/components/book/BookPhotoScan.vue'
+import BookPhotoPicker from '@/components/book/BookPhotoPicker.vue'
+import { useBookPhotos } from '@/composables/useBookPhotos'
 import { changed } from '@/queries/changes'
 import { demoBlocked } from '@/utils/demo'
 import { useAuthStore } from '@/stores/auth'
@@ -18,6 +20,7 @@ const router = useRouter()
 const authStore = useAuthStore()
 const loading = ref(false)
 const ocrLoading = ref(false)
+const photos = useBookPhotos()
 
 const form = reactive({
   title: '',
@@ -87,7 +90,13 @@ const submit = async () => {
       notify.warning(t('books.upload.alreadyListed'))
       return
     }
-    notify.success(t('books.upload.success'))
+    try {
+      await photos.save(data.created[0]!.userBookId)
+      notify.success(t('books.upload.success'))
+    } catch (err) {
+      // 書已經上架了，照片可以之後再補
+      notify.warning(`${t('books.photos.uploadFailed')} ${errorMessage(err, 'books.owner.failed')}`)
+    }
     void changed.book()
     await router.push('/me/books')
   } catch (err) {
@@ -130,6 +139,7 @@ const payChoices = ['Cash', 'BankTransfer', 'Other'] as const
           :placeholder="t('books.upload.descriptionPlaceholder')"
           :disabled="loading"
         />
+        <BookPhotoPicker :editor="photos" :disabled="loading" />
         <div class="grid">
           <select class="input" v-model="form.bookCondition" :disabled="loading">
             <option v-for="c in ['New', 'LikelyNew', 'Good', 'Fair', 'Poor', 'Bad']" :key="c" :value="c">

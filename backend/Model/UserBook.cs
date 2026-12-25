@@ -14,6 +14,8 @@ namespace backend.Model
         public BookCondition BookCondition { get; set; }
         public ICollection<UserBookPayMethod> SellerPayMethods { get; set; } = new List<UserBookPayMethod>();
         public ICollection<UserBookDeliveryMethod> SellerDeliveryMethods { get; set; } = new List<UserBookDeliveryMethod>();
+        /// <summary>書況照片（最多 <see cref="Repository.ImageRepository.MaxPhotosPerBook"/> 張，依 SortOrder 排序，第一張當封面）</summary>
+        public ICollection<Image> Photos { get; set; } = new List<Image>();
         public int Price { get; set; } = 0;
         public UserBookStatus UserBookStatus { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -17,6 +17,8 @@ namespace backend.Mapper
                 FollowedId = userFollow.FollowedId,
                 FollowerAccountId = userFollow.Follower!.AccountId,
                 FollowedAccountId = userFollow.Followed!.AccountId,
+                FollowerAvatarImageId = userFollow.Follower.AvatarImageId,
+                FollowedAvatarImageId = userFollow.Followed.AvatarImageId,
                 CreatedAt = userFollow.CreatedAt
             };
         }

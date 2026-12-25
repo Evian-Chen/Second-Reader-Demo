@@ -23,5 +23,8 @@ namespace backend.Dto.UserBook
         public UserBookStatus UserBookStatus { get; set; }
         public string SellerAccountId { get; set; } = string.Empty;
         public int Price { get; set; }
+        /// <summary>第一張書況照片；沒有照片為 null</summary>
+        [BindNever]
+        public Guid? CoverImageId { get; set; }
     }
 }

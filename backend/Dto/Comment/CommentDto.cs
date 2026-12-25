@@ -21,5 +21,6 @@ namespace backend.Dto.Comment
 
         public Guid AuthorId { get; set; }
         public string AuthorAccountId { get; set; }
+        public Guid? AuthorAvatarImageId { get; set; }
     }
 }

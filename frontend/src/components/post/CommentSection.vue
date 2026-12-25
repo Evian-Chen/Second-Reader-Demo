@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { ChatBubbleLeftIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
 import type { InfiniteData } from '@tanstack/vue-query'
 import { ref } from 'vue'
@@ -63,7 +64,7 @@ const submit = async () => {
   <section class="card stack" :aria-label="t('posts.detail.commentsLabel')">
     <h2>{{ t('posts.detail.commentsHeading', { n: count }) }}</h2>
     <div v-if="authStore.isLoggedIn" class="compose">
-      <div class="avatar">{{ (authStore.userProfile?.accountId || '?').slice(0, 1).toUpperCase() }}</div>
+      <UserAvatar :name="authStore.userProfile?.accountId ?? ''" :image-id="authStore.userProfile?.avatarImageId" />
       <div class="grow stack">
         <textarea v-model="draft" class="input" rows="2" :placeholder="t('posts.detail.commentPlaceholder')" />
         <button type="button" class="btn btn-primary btn-sm send" :disabled="sending" @click="submit">

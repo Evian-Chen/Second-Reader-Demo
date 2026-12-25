@@ -27,6 +27,8 @@ namespace backend.Mapper
                 UserBookStatus = ub.UserBookStatus,
                 CreatedAt = ub.CreatedAt,
                 SellerAccountId = ub.AppUser!.AccountId,
+                SellerAvatarImageId = ub.AppUser.AvatarImageId,
+                PhotoIds = ub.Photos.OrderBy(p => p.SortOrder).ThenBy(p => p.Id).Select(p => p.Id).ToList(),
                 WaitingCount = context.Waitlists.Count(w => w.UserBookId == ub.Id && w.WaitlistStatus == WaitlistStatus.Waiting),
                 SavedByMe = context.SavedBooks.Any(s => s.UserBookId == ub.Id && s.UserId == viewerId),
                 InMyCart = context.CartItems.Any(ci => ci.UserBookId == ub.Id && ci.Cart!.UserId == viewerId),
@@ -41,7 +43,8 @@ namespace backend.Mapper
                     BookCategory = ub.Book.BookCategory,
                     UserBookStatus = ub.UserBookStatus,
                     SellerAccountId = ub.AppUser.AccountId,
-                    Price = ub.Price
+                    Price = ub.Price,
+                    CoverImageId = ub.Photos.OrderBy(p => p.SortOrder).ThenBy(p => p.Id).Select(p => (Guid?)p.Id).FirstOrDefault()
                 }
             });
 
@@ -73,7 +76,8 @@ namespace backend.Mapper
             BookCategory = ub.Book.BookCategory,
             UserBookStatus = ub.UserBookStatus,
             SellerAccountId = ub.AppUser!.AccountId,
-            Price = ub.Price
+            Price = ub.Price,
+            CoverImageId = ub.Photos.OrderBy(p => p.SortOrder).ThenBy(p => p.Id).Select(p => (Guid?)p.Id).FirstOrDefault()
         };
 
         public static UserBook ToUserBookModelFromUpload(this UploadUserBooksDto uploadDto)

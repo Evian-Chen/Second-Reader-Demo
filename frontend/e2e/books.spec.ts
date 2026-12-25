@@ -45,7 +45,7 @@ test('收藏書籍', async ({ newUser }) => {
 test('拍照上架：無法辨識的圖片會提示改用手動輸入', async ({ newUser }) => {
   const { page } = await newUser('seller')
   await page.goto('/books/new')
-  await page.locator('input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not an image') })
+  await page.locator('.scan input[type=file]').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('not an image') })
   await expect(page.getByRole('alert').first()).toBeVisible()
   await expect(page.getByRole('button', { name: '選擇照片' })).toBeEnabled()
 })

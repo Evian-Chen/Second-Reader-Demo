@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { BookOpenIcon, BookmarkIcon, ChatBubbleLeftIcon, HandThumbUpIcon, StarIcon } from '@heroicons/vue/24/outline'
 import {
   BookmarkIcon as BookmarkSolidIcon,
@@ -30,14 +31,13 @@ const openProfile = () =>
 <template>
   <li class="card card-link stack" v-bind="prefetch" @click="open">
     <div class="row">
-      <button
-        type="button"
-        class="avatar"
+      <UserAvatar
+        as="button"
+        :name="post.accountId"
+        :image-id="post.avatarImageId"
         :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
         @click.stop="openProfile"
-      >
-        {{ post.accountId.slice(0, 1).toUpperCase() }}
-      </button>
+      />
       <div class="grow">
         <p class="name">{{ post.accountId }}</p>
         <p class="faint">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>

@@ -68,6 +68,7 @@ const clearSearch = () => search('')
           :meta="statusLabel(book.userBookStatus)"
           :hue="(idx * 47) % 360"
           :book-id="book.userBookId"
+          :cover-image-id="book.coverImageId"
         />
       </li>
     </ul>

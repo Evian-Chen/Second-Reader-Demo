@@ -23,6 +23,7 @@ namespace backend.Mapper
                 CreatedAt = p.CreatedAt,
                 UpdatedAt = p.UpdatedAt,
                 AccountId = p.AppUser!.AccountId,
+                AvatarImageId = p.AppUser.AvatarImageId,
                 LikedByMe = context.PostLikes.Any(l => l.PostId == p.Id && l.UserId == viewerId),
                 SavedByMe = context.SavedPosts.Any(s => s.PostId == p.Id && s.UserId == viewerId),
                 BookId = p.BookId,

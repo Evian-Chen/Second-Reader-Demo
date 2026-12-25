@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -43,16 +44,16 @@ watch(
       </button>
     </div>
 
-    <button
-      class="avatar rail-avatar"
-      type="button"
+    <UserAvatar
+      as="button"
+      class="rail-avatar"
+      :name="displayName"
+      :image-id="authStore.userProfile?.avatarImageId"
       :title="displayName"
       :aria-label="displayName"
       :aria-expanded="showProfileMenu"
       @click="showProfileMenu = !showProfileMenu"
-    >
-      {{ displayName.slice(0, 1) }}
-    </button>
+    />
   </aside>
 
   <div v-if="showProfileMenu" class="menu-backdrop" @click="showProfileMenu = false"></div>

@@ -6,6 +6,7 @@ namespace backend.Dto.Me
     public class PublicUserDto
     {
         public string AccountId { get; set; } = string.Empty;
+        public Guid? AvatarImageId { get; set; }
         public DateTime CreatedAt { get; set; }
         public string? InstagramAccount { get; set; }
         public string? ThreadsAccount { get; set; }
@@ -23,6 +24,7 @@ namespace backend.Dto.Me
         public string AccountId { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
         public string Bio { get; set; } = string.Empty;
+        public Guid? AvatarImageId { get; set; }
         public int FollowerCount { get; set; }
         public int FollowingCount { get; set; }
         public bool IsFollowing { get; set; }

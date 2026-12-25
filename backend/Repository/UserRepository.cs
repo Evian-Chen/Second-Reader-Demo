@@ -51,6 +51,8 @@ namespace backend.Repository
                     FollowedId = f.FollowedId,
                     FollowerAccountId = f.Follower!.AccountId,
                     FollowedAccountId = f.Followed!.AccountId,
+                    FollowerAvatarImageId = f.Follower.AvatarImageId,
+                    FollowedAvatarImageId = f.Followed.AvatarImageId,
                     CreatedAt = f.CreatedAt,
                     FollowerDisplayName = f.Follower!.UserProfile != null ? f.Follower.UserProfile.DisplayName : string.Empty,
                     FollowedDisplayName = f.Followed!.UserProfile != null ? f.Followed.UserProfile.DisplayName : string.Empty,
@@ -117,6 +119,7 @@ namespace backend.Repository
                 .Select(u => new UserSearchResultDto
                 {
                     AccountId = u.AccountId,
+                    AvatarImageId = u.AvatarImageId,
                     DisplayName = u.UserProfile != null ? u.UserProfile.DisplayName : string.Empty,
                     Bio = u.UserProfile != null ? u.UserProfile.Bio : string.Empty,
                     FollowerCount = u.UserProfile != null ? u.UserProfile.FollowerCount : 0,

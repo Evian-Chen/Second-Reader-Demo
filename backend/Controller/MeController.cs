@@ -1,3 +1,4 @@
+using backend.Dto;
 using System;
 using backend.Exceptions;
 using System.Collections.Generic;
@@ -22,8 +23,10 @@ namespace backend.Controller
         private readonly IMeRepository _meRepo;
         private readonly IMeSavedRepository _savedRepo;
         private readonly IWaitlistRepository _waitlistRepo;
-        public MeController(IMeRepository meRepo, IMeSavedRepository saveRepo, IWaitlistRepository waitlistRepo)
+        private readonly IImageRepository _images;
+        public MeController(IMeRepository meRepo, IMeSavedRepository saveRepo, IWaitlistRepository waitlistRepo, IImageRepository images)
         {
+            _images = images;
             _meRepo = meRepo;
             _savedRepo = saveRepo;
             _waitlistRepo = waitlistRepo;
@@ -73,6 +76,32 @@ namespace backend.Controller
 
             if (newUser == null) throw new ConflictException(ErrorCodes.AccountIdTaken, "AccountId already exists.");
             return Ok(newUser.ToUserDto());
+        }
+
+        /// <summary>
+        /// 設定或更換頭像；回傳更新後的個人資料
+        /// </summary>
+        [HttpPut("avatar")]
+        [Consumes("multipart/form-data")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<UserDto>> SetAvatar([FromForm] ImageUploadForm form)
+        {
+            await _images.SetAvatarAsync(user, form.Image);
+            return Ok(user.ToUserDto());
+        }
+
+        /// <summary>
+        /// 移除頭像（冪等）；回傳更新後的個人資料
+        /// </summary>
+        [HttpDelete("avatar")]
+        [Authorize]
+        [ProducesResponseType(StatusCodes.Status200OK)]
+        public async Task<ActionResult<UserDto>> RemoveAvatar()
+        {
+            await _images.RemoveAvatarAsync(user);
+            return Ok(user.ToUserDto());
         }
 
         /// <summary>

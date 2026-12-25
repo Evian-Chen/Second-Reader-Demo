@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UserIcon } from '@heroicons/vue/24/outline'
+import UserAvatar from '@/components/UserAvatar.vue'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, ref } from 'vue'
 import { publicUser } from '@/queries/options'
@@ -29,7 +29,7 @@ const tabClass = (names: string | string[]) => {
 <template>
   <section class="page">
     <div class="card profile-head">
-      <div class="avatar avatar-lg"><UserIcon class="icon" /></div>
+      <UserAvatar size="lg" :name="me?.userProfile?.displayName || me?.accountId || ''" :image-id="me?.avatarImageId" />
       <div class="grow">
         <h1>{{ me?.userProfile?.displayName || me?.accountId || t('me.defaultName') }}</h1>
         <p class="faint">@{{ me?.accountId }}</p>

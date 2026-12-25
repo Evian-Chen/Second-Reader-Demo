@@ -34,6 +34,9 @@ namespace backend.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("AvatarImageId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ClerkUserId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -46,6 +49,9 @@ namespace backend.Migrations
                         .IsRequired()
                         .HasMaxLength(320)
                         .HasColumnType("character varying(320)");
+
+                    b.Property<bool>("EmailNotificationsEnabled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("InstagramAccount")
                         .IsRequired()
@@ -240,6 +246,42 @@ namespace backend.Migrations
                         {
                             t.HasCheckConstraint("CK_ContactGrant_Ordered", "\"UserAId\" < \"UserBId\"");
                         });
+                });
+
+            modelBuilder.Entity("backend.Model.Image", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UserBookId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("UserBookId");
+
+                    b.ToTable("Image");
                 });
 
             modelBuilder.Entity("backend.Model.Notification", b =>
@@ -702,6 +744,20 @@ namespace backend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("backend.Model.Image", b =>
+                {
+                    b.HasOne("backend.Model.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("backend.Model.UserBook", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("UserBookId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("backend.Model.Notification", b =>
                 {
                     b.HasOne("backend.Model.AppUser", "Actor")
@@ -936,6 +992,8 @@ namespace backend.Migrations
 
             modelBuilder.Entity("backend.Model.UserBook", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("SellerDeliveryMethods");
 
                     b.Navigation("SellerPayMethods");

@@ -31,6 +31,7 @@ const error = useLoadError(query, 'books.saved.loadFailed')
         :meta="t('books.saved.seller', { id: item.book.sellerAccountId })"
         :hue="(idx * 41) % 360"
         :book-id="item.book.userBookId"
+        :cover-image-id="item.book.coverImageId"
       />
     </li>
   </ul>

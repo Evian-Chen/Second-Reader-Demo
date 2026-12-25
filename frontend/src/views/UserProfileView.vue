@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { ArrowLeftIcon, BookOpenIcon, NewspaperIcon } from '@heroicons/vue/24/outline'
 import { useQuery } from '@tanstack/vue-query'
 import { computed } from 'vue'
@@ -57,7 +58,7 @@ const bio = computed(() => user.value?.userProfile?.bio ?? '')
 
     <template v-else>
       <header class="card hero">
-        <div class="avatar avatar-lg" aria-hidden="true">{{ (displayName || accountId).slice(0, 1) }}</div>
+        <UserAvatar size="lg" :name="displayName" :image-id="user.avatarImageId" aria-hidden="true" />
         <div class="grow">
           <h1>{{ displayName }}</h1>
           <p class="faint">@{{ accountId }}</p>
@@ -124,6 +125,7 @@ const bio = computed(() => user.value?.userProfile?.bio ?? '')
             :price="formatPrice(b.price)"
             :hue="(idx * 47) % 360"
             :book-id="b.userBookId"
+            :cover-image-id="b.coverImageId"
           />
         </li>
       </ul>

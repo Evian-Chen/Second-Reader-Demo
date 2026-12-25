@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 
 export const API = 'http://localhost:5099'
+const EMAIL_DIR = join(tmpdir(), 'second-reader-e2e', 'emails') // 與 server.mjs 一致
 
 /** 產生合法且不重複的 ISBN-13 */
 export function newIsbn() {
@@ -20,8 +24,21 @@ export class Actor {
     private readonly request: APIRequestContext
   ) {}
 
+  get email() {
+    return `${this.accountId}@example.com`
+  }
+
+  /** 寄給這位使用者的信（後端設定成存檔，不會真的寄出） */
+  emails(): { subject: string; html: string }[] {
+    if (!existsSync(EMAIL_DIR)) return []
+    return readdirSync(EMAIL_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(readFileSync(join(EMAIL_DIR, f), 'utf8')) as { to: string; subject: string; html: string })
+      .filter((m) => m.to === this.email)
+  }
+
   async api<T = unknown>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<T> {
-    const res = await this.request.fetch(API + path, { method, data: data as never, headers: { Authorization: `Bearer ${this.token}` } })
+    const res = await this.request.fetch(API + path, { method, data: data as never, headers: { Authorization: `Bearer ${this.token}`, 'X-Dev-Email': this.email } })
     expect(res.ok(), `${method} ${path} → ${res.status()} ${await res.text()}`).toBe(true)
     const text = await res.text()
     return (text ? JSON.parse(text) : undefined) as T

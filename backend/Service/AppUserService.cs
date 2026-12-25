@@ -134,7 +134,9 @@ namespace backend.Service
             throw new ConflictException(ErrorCodes.AccountProvisionFailed, "Unable to create the local user. Please retry.");
         }
 
-        private static string PlaceholderEmail(string clerkUserId) => $"{clerkUserId}@no-email.invalid";
+        /// <summary>Clerk 沒有提供 email 時的佔位地址，不能寄信</summary>
+        public const string PlaceholderEmailDomain = "@no-email.invalid";
+        private static string PlaceholderEmail(string clerkUserId) => clerkUserId + PlaceholderEmailDomain;
 
         private async Task SyncEmailAsync(AppUser user, string? email)
         {

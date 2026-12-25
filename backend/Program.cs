@@ -4,6 +4,7 @@ using backend.Interface;
 using backend.Model;
 using backend.Repository;
 using backend.Service;
+using backend.Service.Email;
 using backend.Util;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +103,7 @@ builder.Services.AddScoped<IMeSalesRepository, MeSalesRepository>();
 builder.Services.AddScoped<IMeSavedRepository, MeSavedRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
+builder.Services.AddScoped<IImageRepository, ImageRepository>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMemoryCache();
 builder.Services.AddHostedService<WarmupService>();
@@ -110,6 +112,19 @@ builder.Services.AddScoped<ICartExpiryService, CartExpiryService>();
 // 逾期購物車清理 worker：由 Cart:EnableExpiryWorker 控制（正式環境開啟，見 appsettings.Production.json）
 if (builder.Configuration.GetValue<bool>($"{CartOptions.SectionName}:EnableExpiryWorker"))
     builder.Services.AddHostedService<CartReservationCleanUpWorker>();
+
+// email 通知：有設定寄信服務才啟用（Development 可以改成存檔）
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
+var email = builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
+var usePickup = builder.Environment.IsDevelopment() && email.PickupDirectory.Length > 0;
+if (usePickup || email.UseBrevo)
+{
+    if (usePickup) builder.Services.AddTransient<IEmailSender, PickupEmailSender>();
+    else builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
+    builder.Services.AddSingleton<NotificationEmailQueue>();
+    builder.Services.AddScoped<NotificationEmailOutbox>();
+    builder.Services.AddHostedService<NotificationEmailWorker>();
+}
 
 // 注意：必須在 AddControllers 之後設定，否則會被 MVC 預設的 ValidationProblemDetails 覆蓋
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -206,6 +221,7 @@ else
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+app.Logger.LogInformation("Email notifications: {Mode}", usePickup ? "pickup directory" : email.UseBrevo ? "Brevo" : "off");
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
@@ -223,13 +239,14 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Frontend");
 
 // 正式站的 API 經過 Vercel 轉送：回應含個人資料，不可以被 CDN 或瀏覽器存下來
+// （圖片例外：由 ImageController 自己設定長期快取）
 app.Use((context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api"))
     {
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers.CacheControl = "private, no-store";
+            context.Response.Headers.TryAdd("Cache-Control", "private, no-store");
             return Task.CompletedTask;
         });
     }

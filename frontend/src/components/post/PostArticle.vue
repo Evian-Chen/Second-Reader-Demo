@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UserAvatar from '@/components/UserAvatar.vue'
 import { BookOpenIcon, BookmarkIcon, ChatBubbleLeftIcon, HandThumbUpIcon } from '@heroicons/vue/24/outline'
 import { BookmarkIcon as BookmarkSolidIcon, HandThumbUpIcon as HandThumbUpSolidIcon } from '@heroicons/vue/24/solid'
 import { computed } from 'vue'
@@ -53,9 +54,13 @@ const goLinkedBook = () => void router.push({ name: 'books', query: { keyword: p
   <article class="card stack">
     <div class="page-head">
       <div class="row">
-        <button type="button" class="avatar" :aria-label="t('posts.card.viewProfile', { name: post.accountId })" @click="goProfile">
-          {{ post.accountId.slice(0, 1).toUpperCase() }}
-        </button>
+        <UserAvatar
+          as="button"
+          :name="post.accountId"
+          :image-id="post.avatarImageId"
+          :aria-label="t('posts.card.viewProfile', { name: post.accountId })"
+          @click="goProfile"
+        />
         <div>
           <p class="strong">{{ displayName }}</p>
           <p class="faint">@{{ post.accountId }} · {{ formatTimeAgo(post.updatedAt) }}</p>
