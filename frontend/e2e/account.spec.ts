@@ -1,4 +1,4 @@
-import { expect, test, unique } from './support/app'
+import { API, expect, test, unique } from './support/app'
 
 test('訪客可以瀏覽市集與貼文，需要登入的頁面會導向登入頁', async ({ page }) => {
   await page.goto('/')
@@ -51,4 +51,11 @@ test('切換語言與深色模式，重新整理後保留', async ({ page }) => 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Filter' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('API 回應（成功與錯誤）都禁止被快取', async ({ request }) => {
+  for (const path of ['/api/books', '/api/me', '/api/books/00000000-0000-0000-0000-000000000000']) {
+    const res = await request.get(`${API}${path}`)
+    expect(res.headers()['cache-control'], `${path} ${res.status()}`).toBe('private, no-store')
+  }
 })

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/api-proxy]
   pull_request:
 
 permissions:

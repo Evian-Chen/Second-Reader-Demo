@@ -5,7 +5,6 @@
     <link rel="icon" href="/second_reader.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Second Reader</title>
-    <link rel="preconnect" href="%VITE_API_BASE_URL%" crossorigin>
     <script>
       // 後端主機閒置會休眠：網頁一打開就先喚醒，不等 JS 與登入元件載入
       fetch('%VITE_API_BASE_URL%/healthz', { mode: 'no-cors' }).catch(function () {})

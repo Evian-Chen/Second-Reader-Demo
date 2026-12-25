@@ -43,7 +43,7 @@ npm run dev
 
 | 變數 | 說明 |
 |------|------|
-| `VITE_API_BASE_URL` | 後端 API 根位址（例如 `https://localhost:7xxx`），傳給 `src/api/axiosInstance.ts` 的 `baseURL` |
+| `VITE_API_BASE_URL` | 後端 API 根位址（例如 `https://localhost:7xxx`），傳給 `src/api/axiosInstance.ts` 的 `baseURL`。正式站由 `vercel.json` 設為空字串：走同網域的 `/api`，再由 Vercel 轉送到後端；後端換網址時改 `vercel.json` |
 | `VITE_AUTH_MODE` | `clerk`（預設，Clerk 登入）或 `dev`（本機貼 token，需後端 `Auth:UseDevFakeAuth=true`） |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Clerk Dashboard → API keys 的 Publishable key；`clerk` 模式必填，建議放 `.env.local` |
 | `VITE_DEMO_MODE` | 設為 `true` 時：不強制登入、部分畫面使用本機假資料，方便離線預覽（見 `src/config/demoMode.ts`） |
