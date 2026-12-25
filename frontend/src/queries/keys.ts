@@ -4,8 +4,6 @@ export const keys = {
   bookList: (keyword: string) => ['books', 'list', keyword] as const,
   userBooks: (accountId: string, status = '') => ['books', 'user', accountId, status] as const,
   book: (id: string) => ['books', 'detail', id] as const,
-  waitlists: ['waitlist'] as const,
-  waitlist: (userBookId: string) => ['waitlist', userBookId] as const,
 
   posts: ['posts'] as const,
   feed: ['posts', 'feed'] as const,

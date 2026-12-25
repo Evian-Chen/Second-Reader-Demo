@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using backend.Data;
 using backend.Dto.Book;
 using backend.Dto.UserBook;
 using backend.Enums;
@@ -11,33 +12,38 @@ namespace backend.Mapper
 {
     public static class BooksMapper
     {
-        public static UserBookListingDetailDto ToUserBookListingDetailDto(this UserBook userBook)
-        {
-            if (userBook.Book == null) throw new InvalidOperationException("userBook.Book must be loaded (missing Include(Book)).");
-            return new UserBookListingDetailDto
+        /// <summary>
+        /// 投影成書籍頁的 DTO：排隊人數與登入者的狀態以子查詢計算，一次查詢就取得全部。
+        /// 未登入傳 <see cref="Guid.Empty"/>，它不會對應任何使用者。
+        /// </summary>
+        public static IQueryable<UserBookListingDetailDto> ToDetailQuery(this IQueryable<UserBook> query, ApplicationDBContext context, Guid viewerId) =>
+            query.Select(ub => new UserBookListingDetailDto
             {
-                UserBookId = userBook.Id,
-                BookCondition = userBook.BookCondition,
-                SellerPayMethods = userBook.SellerPayMethods.Select(pm => pm.PayMethod).ToList(),
-                SellerDeliveryMethods = userBook.SellerDeliveryMethods.Select(pm => pm.DeliveryMethod).ToList(),
-                Price = userBook.Price,
-                UserBookStatus = userBook.UserBookStatus,
-                CreatedAt = userBook.CreatedAt,
-                SellerAccountId = userBook.AppUser?.AccountId ?? null,
+                UserBookId = ub.Id,
+                BookCondition = ub.BookCondition,
+                SellerPayMethods = ub.SellerPayMethods.Select(pm => pm.PayMethod).ToList(),
+                SellerDeliveryMethods = ub.SellerDeliveryMethods.Select(dm => dm.DeliveryMethod).ToList(),
+                Price = ub.Price,
+                UserBookStatus = ub.UserBookStatus,
+                CreatedAt = ub.CreatedAt,
+                SellerAccountId = ub.AppUser!.AccountId,
+                WaitingCount = context.Waitlists.Count(w => w.UserBookId == ub.Id && w.WaitlistStatus == WaitlistStatus.Waiting),
+                SavedByMe = context.SavedBooks.Any(s => s.UserBookId == ub.Id && s.UserId == viewerId),
+                InMyCart = context.CartItems.Any(ci => ci.UserBookId == ub.Id && ci.Cart!.UserId == viewerId),
+                InMyQueue = context.Waitlists.Any(w => w.UserBookId == ub.Id && w.WaiterId == viewerId && w.WaitlistStatus == WaitlistStatus.Waiting),
                 Book = new UserBookSummaryDto
                 {
-                    UserBookId = userBook.Id,
-                    ISBN = userBook.Book.ISBN,
-                    Title = userBook.Book.Title,
-                    Author = userBook.Book.Author,
-                    Description = userBook.Book.Description,
-                    BookCategory = userBook.Book.BookCategory,
-                    UserBookStatus = userBook.UserBookStatus,
-                    SellerAccountId = userBook.AppUser!.AccountId,
-                    Price = userBook.Price
+                    UserBookId = ub.Id,
+                    Title = ub.Book!.Title,
+                    ISBN = ub.Book.ISBN,
+                    Author = ub.Book.Author,
+                    Description = ub.Book.Description,
+                    BookCategory = ub.Book.BookCategory,
+                    UserBookStatus = ub.UserBookStatus,
+                    SellerAccountId = ub.AppUser.AccountId,
+                    Price = ub.Price
                 }
-            };
-        }
+            });
 
         public static UserBookSummaryDto ToUserBookSummaryDto(this UserBook userBook)
         {

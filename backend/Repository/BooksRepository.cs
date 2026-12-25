@@ -119,17 +119,8 @@ namespace backend.Repository
                 .AsNoTracking().Select(BooksMapper.SummaryProjection).ToListAsync();
         }
 
-        public async Task<UserBook?> GetBookByIdAsync(Guid id)
-        {
-            var bookModel = await _context.UserBooks
-                                .Include(ub => ub.AppUser)
-                                .Include(ub => ub.Book)
-                                .Include(ub => ub.SellerPayMethods)
-                                .Include(ub => ub.SellerDeliveryMethods)
-                                .FirstOrDefaultAsync(b => b.Id == id);
-            if (bookModel == null) return null;
-            return bookModel;
-        }
+        public Task<UserBookListingDetailDto?> GetDetailAsync(Guid id, AppUser? viewer) =>
+            _context.UserBooks.AsNoTracking().Where(ub => ub.Id == id).ToDetailQuery(_context, viewer?.Id ?? Guid.Empty).FirstOrDefaultAsync();
 
         public Task<List<UserBookSummaryDto>> GetBooksByAccountIdAsync(string accountId, UserBookStatusFilterDto query, AppUser? viewer)
         {

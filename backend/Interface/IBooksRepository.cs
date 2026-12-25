@@ -11,7 +11,8 @@ namespace backend.Interface
 {
     public interface IBooksRepository
     {
-        Task<UserBook?> GetBookByIdAsync(Guid id);  // 點進去該本書的詳細資訊
+        /// <summary>書籍頁的詳細資訊；viewer（可為 null）用來計算收藏、購物車與排隊狀態</summary>
+        Task<UserBookListingDetailDto?> GetDetailAsync(Guid id, AppUser? viewer);
         Task<UserBook?> DeleteBookByIdAsync(Guid id, AppUser user, bool? hard);
         Task<UserBook?> EditUserBookById(Guid id, AppUser user, UpdateUserBookDto updateUserBookDto);
         Task<List<UserBookSummaryDto>> SearchAsync(string? title, string? author, string? sellerAccount, string? sellerDisplayName, BookCategory? bookCategory, string? isbn, string? keyword, int pageNum, int pageSize);

@@ -19,6 +19,14 @@ namespace backend.Dto.Book
         public DateTime CreatedAt { get; set; }
         public string SellerAccountId { get; set; } = string.Empty;
 
+        /// <summary>正在排隊的人數</summary>
+        public int WaitingCount { get; set; }
+
+        // 目前登入者的狀態；未登入一律 false
+        public bool SavedByMe { get; set; }
+        public bool InMyCart { get; set; }
+        public bool InMyQueue { get; set; }
+
         // 書的細節
         public UserBookSummaryDto Book { get; set; } = null!;
     }

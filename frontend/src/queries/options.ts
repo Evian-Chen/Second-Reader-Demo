@@ -57,6 +57,10 @@ const summaryAsDetail = (b: UserBookSummaryDto): UserBookListingDetailDto => ({
   userBookStatus: b.userBookStatus,
   createdAt: '',
   sellerAccountId: b.sellerAccountId,
+  waitingCount: 0,
+  savedByMe: false,
+  inMyCart: false,
+  inMyQueue: false,
   book: b,
 })
 
@@ -73,13 +77,6 @@ export const bookDetail = (id: string) =>
       const summary = findCached<UserBookSummaryDto>([keys.books, keys.savedBooks], (b) => b.userBookId === id && !!b.title)
       return summary && summaryAsDetail(summary)
     },
-  })
-
-export const bookWaitlist = (userBookId: string) =>
-  queryOptions({
-    queryKey: keys.waitlist(userBookId),
-    enabled: !!userBookId,
-    queryFn: async () => (isDemoMode ? [] : dataOf(api.getWaitlist(userBookId))),
   })
 
 // ---- 貼文 ----

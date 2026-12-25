@@ -24,7 +24,7 @@ const router = useRouter()
 const userBookId = computed(() => decodeRouteGuid(String(route.params.userBookId ?? '')) ?? '')
 // 從列表點進來時，先用列表已有的書名、價格等內容顯示，其餘隨後補上
 const query = useQuery(computed(() => bookDetail(userBookId.value)))
-const detail = query.data
+const { data: detail, isPlaceholderData } = query
 const loadError = useLoadError(query, 'books.detail.loadFailed')
 const error = computed(() => {
   if (!userBookId.value) return t('books.detail.invalid')
@@ -64,7 +64,7 @@ function goStore() {
         <div class="content">
           <div class="title-row">
             <h1>{{ detail.book.title }}</h1>
-            <SaveBookButton :user-book-id="detail.userBookId" />
+            <SaveBookButton :user-book-id="detail.userBookId" :saved="detail.savedByMe" :loading="isPlaceholderData" />
           </div>
           <p class="muted">{{ detail.book.author }}</p>
           <div class="tags">

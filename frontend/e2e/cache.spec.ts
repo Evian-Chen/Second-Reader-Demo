@@ -138,3 +138,22 @@ test('登出後換另一個帳號，看不到前一個人的資料', async ({ ne
   release()
   await expect(page.getByText('目前購物車沒有商品。')).toBeVisible()
 })
+
+test('登入後開啟一本書，資料請求不超過 2 個，且帶回自己的收藏與購物車狀態', async ({ newUser }) => {
+  const [seller, buyer] = [await newUser('seller'), await newUser('buyer')]
+  const book = await seller.listBook()
+  const { page } = buyer
+  await buyer.openBook(book.title)
+  const url = page.url()
+  await page.getByRole('button', { name: '加入購物車' }).click()
+  await expect(page.getByText('你已在購物車保留此書')).toBeVisible()
+  await page.locator('.title-row').getByRole('button').click()
+  await expect(page.locator('.title-row').getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+
+  const calls = recordApi(page)
+  await page.goto(url) // 重新載入：沒有任何快取
+  await expect(page.getByText('你已在購物車保留此書')).toBeVisible()
+  await expect(page.locator('.title-row').getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForLoadState('networkidle')
+  expect(calls.length, calls.join(', ')).toBeLessThanOrEqual(2)
+})

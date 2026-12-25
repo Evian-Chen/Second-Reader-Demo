@@ -110,6 +110,12 @@ export interface UserBookListingDetailDto {
   userBookStatus: string
   createdAt: string
   sellerAccountId: string
+  /** 正在排隊的人數 */
+  waitingCount: number
+  /** 目前登入者的狀態；未登入一律 false */
+  savedByMe: boolean
+  inMyCart: boolean
+  inMyQueue: boolean
   book: UserBookSummaryDto
 }
 

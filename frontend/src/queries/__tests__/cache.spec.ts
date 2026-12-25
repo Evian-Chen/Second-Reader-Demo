@@ -58,7 +58,7 @@ describe('signing out while a page is open', () => {
 
 describe('invalidation after a change', () => {
   it('a trade refreshes books, queue, cart, orders and notifications but not posts', async () => {
-    const affected = [keys.book('b'), keys.bookList(''), keys.waitlist('b'), keys.cart, keys.orders, keys.salesBy('Completed'), keys.waiting, keys.notificationList(true)]
+    const affected = [keys.book('b'), keys.bookList(''), keys.cart, keys.orders, keys.salesBy('Completed'), keys.waiting, keys.notificationList(true)]
     seed(...affected, keys.feed, keys.savedBooks)
     await changed.trade()
     expect(affected.map(stale)).toEqual(affected.map(() => true))

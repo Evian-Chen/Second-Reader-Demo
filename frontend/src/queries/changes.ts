@@ -16,9 +16,9 @@ export const changed = {
   comments: (postId: string) => invalidate(keys.comments(postId), keys.posts, keys.searchPosts),
   /** 上架、編輯、下架、刪除書籍 */
   book: () => invalidate(keys.books, keys.search, keys.savedBooks),
-  savedBooks: () => invalidate(keys.savedBooks),
+  savedBook: (userBookId: string) => invalidate(keys.savedBooks, keys.book(userBookId)),
   /** 購物車、排隊、下單與訂單狀態 */
-  trade: () => invalidate(keys.books, keys.waitlists, keys.cart, keys.orders, keys.sales, keys.waiting, keys.notifications),
+  trade: () => invalidate(keys.books, keys.cart, keys.orders, keys.sales, keys.waiting, keys.notifications),
   notifications: () => invalidate(keys.notifications),
   follow: () => invalidate(keys.users, keys.follows, ['search', 'users']),
   /** 自己的顯示名稱等出現在很多地方，全部更新 */

@@ -274,10 +274,6 @@ export const secondReaderService = {
     return api.post('/api/me/notification/read-all')
   },
 
-  getWaitlist(userBookId: string) {
-    return api.get<WaitlistDto[]>(`/api/waitlist/${userBookId}`)
-  },
-
   toggleWaitlist(userBookId: string, addToWaitlist: boolean) {
     return api.post<WaitlistDto>(`/api/waitlist/${userBookId}`, null, { params: { addToWaitlist } })
   },

@@ -378,6 +378,10 @@ export function buildDemoBookDetail(book: UserBookSummaryDto): UserBookListingDe
     userBookStatus: book.userBookStatus,
     createdAt: now,
     sellerAccountId: book.sellerAccountId,
+    waitingCount: 0,
+    savedByMe: false,
+    inMyCart: false,
+    inMyQueue: false,
     book: { ...book, bookCondition: book.bookCondition },
   }
 }
