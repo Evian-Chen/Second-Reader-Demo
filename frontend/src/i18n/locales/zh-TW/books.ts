@@ -135,6 +135,7 @@ export default {
     add: '加照片',
     limit: '最多只能放 {max} 張照片。',
     remove: '移除第 {n} 張照片',
+    crop: '裁切第 {n} 張照片',
     preview: '第 {n} 張照片預覽',
     view: '看第 {n} 張照片',
     alt: '《{title}》的書況照片 {n}',

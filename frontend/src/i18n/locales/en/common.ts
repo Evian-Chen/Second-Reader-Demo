@@ -30,6 +30,15 @@ export default {
     daysAgo: '{n} d ago',
   },
   imageInvalid: 'This image could not be read. Please use a JPG, PNG or WebP file.',
+  crop: {
+    action: 'Crop',
+    title: 'Adjust image',
+    hint: 'Drag to move. Zoom with the slider, mouse wheel or two fingers.',
+    preview: 'Crop area. Use the arrow keys to move',
+    zoom: 'Zoom',
+    rotate: 'Rotate',
+    apply: 'Apply',
+  },
   currency: 'NT$ {amount}',
   theme: {
     toDark: 'Switch to dark mode',

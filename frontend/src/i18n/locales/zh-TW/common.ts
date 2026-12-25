@@ -30,6 +30,15 @@ export default {
     daysAgo: '{n} 天前',
   },
   imageInvalid: '無法讀取這張圖片，請改用 JPG、PNG 或 WebP。',
+  crop: {
+    action: '裁切',
+    title: '調整圖片',
+    hint: '拖曳移動位置，用滑桿、滾輪或兩指縮放。',
+    preview: '裁切範圍，可用方向鍵移動',
+    zoom: '縮放',
+    rotate: '旋轉',
+    apply: '套用',
+  },
   currency: '{amount} 元',
   theme: {
     toDark: '切換為深色模式',

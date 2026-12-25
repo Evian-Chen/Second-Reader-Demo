@@ -135,6 +135,7 @@ export default {
     add: 'Add photos',
     limit: 'You can add up to {max} photos.',
     remove: 'Remove photo {n}',
+    crop: 'Crop photo {n}',
     preview: 'Preview of photo {n}',
     view: 'View photo {n}',
     alt: 'Condition photo {n} of “{title}”',

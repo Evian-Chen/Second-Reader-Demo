@@ -9,7 +9,8 @@ import { errorMessage } from '@/i18n/errors'
 import { changed } from '@/queries/changes'
 import { useI18n } from 'vue-i18n'
 import UserAvatar from '@/components/UserAvatar.vue'
-import { AVATAR, shrinkImage } from '@/utils/image'
+import ImageCropModal from '@/components/modals/ImageCropModal.vue'
+import { AVATAR } from '@/utils/image'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ (e: 'close'): void; (e: 'updated'): void }>()
@@ -33,26 +34,29 @@ const form = reactive({
 const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
 const newAvatar = ref<{ blob: Blob; url: string } | null>(null)
 const avatarRemoved = ref(false)
+/** 選的原始檔；留著才能再次調整 */
+const avatarSource = ref<File | null>(null)
+const croppingAvatar = ref<File | null>(null)
 const hasAvatar = computed(() => !!newAvatar.value || (!!authStore.userProfile?.avatarImageId && !avatarRemoved.value))
 function resetAvatar(removed = false) {
   if (newAvatar.value) URL.revokeObjectURL(newAvatar.value.url)
   newAvatar.value = null
+  avatarSource.value = null
   avatarRemoved.value = removed
 }
 onBeforeUnmount(() => resetAvatar())
 
-async function pickAvatar(ev: Event) {
+function pickAvatar(ev: Event) {
   const input = ev.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
-  try {
-    const blob = await shrinkImage(file, AVATAR)
-    resetAvatar()
-    newAvatar.value = { blob, url: URL.createObjectURL(blob) }
-  } catch {
-    notify.error(t('common.imageInvalid'))
-  }
+  if (file) croppingAvatar.value = file
+}
+function applyAvatar(blob: Blob) {
+  resetAvatar()
+  newAvatar.value = { blob, url: URL.createObjectURL(blob) }
+  avatarSource.value = croppingAvatar.value
+  croppingAvatar.value = null
 }
 
 watch(
@@ -128,10 +132,11 @@ const submit = async () => {
         <h2>{{ t('profile.edit.title') }}</h2>
         <button type="button" class="icon-btn" :aria-label="t('common.actions.close')" @click="emit('close')"><XMarkIcon class="icon" /></button>
       </div>
-      <div v-if="!isDemoMode" class="row">
+      <div v-if="!isDemoMode" class="row avatar-row">
         <span v-if="newAvatar" class="avatar avatar-lg"><img :src="newAvatar.url" :alt="t('profile.edit.avatarPreview')" /></span>
         <UserAvatar v-else size="lg" :name="form.displayName || form.accountId" :image-id="avatarRemoved ? null : authStore.userProfile?.avatarImageId" />
         <button type="button" class="btn btn-sm" :disabled="loading" @click="avatarInput?.click()">{{ t('profile.edit.avatarPick') }}</button>
+        <button v-if="avatarSource" type="button" class="btn btn-sm" :disabled="loading" @click="croppingAvatar = avatarSource">{{ t('common.crop.action') }}</button>
         <button v-if="hasAvatar" type="button" class="btn btn-sm" :disabled="loading" @click="resetAvatar(true)">{{ t('profile.edit.avatarRemove') }}</button>
         <input ref="avatarInput" type="file" accept="image/*" hidden data-testid="avatar" @change="pickAvatar" />
       </div>
@@ -152,10 +157,12 @@ const submit = async () => {
         <button type="button" class="btn btn-primary" :disabled="loading" @click="submit">{{ loading ? t('profile.edit.saving') : t('profile.edit.save') }}</button>
       </div>
     </section>
+    <ImageCropModal v-if="croppingAvatar" :source="croppingAvatar" :aspect="1" round :output="AVATAR" @close="croppingAvatar = null" @done="applyAvatar" />
   </div>
 </template>
 
 <style scoped>
+.avatar-row { flex-wrap: wrap; }
 .end { justify-content: flex-end; }
 .check { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-sm); }
 .hint { display: block; overflow-wrap: anywhere; }

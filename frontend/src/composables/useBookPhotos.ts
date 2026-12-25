@@ -11,6 +11,8 @@ export interface BookPhoto {
   id?: string
   /** 還沒上傳的照片 */
   blob?: Blob
+  /** 使用者選的原始檔，重新裁切時從原圖開始 */
+  source?: Blob
 }
 
 /** 書況照片的編輯狀態：加入與移除先留在畫面上，呼叫 `save` 才真正送出，所以取消不會改到任何東西 */
@@ -33,7 +35,7 @@ export function useBookPhotos() {
     for (const file of files) {
       if (photos.value.length >= MAX_BOOK_PHOTOS) return
       const blob = await shrinkImage(file, BOOK_PHOTO)
-      photos.value.push({ blob, url: URL.createObjectURL(blob) })
+      photos.value.push({ blob, source: file, url: URL.createObjectURL(blob) })
     }
   }
 
@@ -42,6 +44,15 @@ export function useBookPhotos() {
     if (!photo) return
     if (photo.id) removedIds.push(photo.id)
     release(photo)
+  }
+
+  /** 換成裁切後的內容；只有還沒上傳的照片可以 */
+  function replace(index: number, blob: Blob) {
+    const photo = photos.value[index]
+    if (!photo?.blob) return
+    release(photo)
+    photo.blob = blob
+    photo.url = URL.createObjectURL(blob)
   }
 
   /** 送出變更。中途失敗後可以再呼叫一次，已完成的不會重做。 */
@@ -58,8 +69,9 @@ export function useBookPhotos() {
       release(photo)
       photo.url = imageUrl(photo.id!)
       photo.blob = undefined
+      photo.source = undefined
     }
   }
 
-  return { photos, reset, add, remove, save }
+  return { photos, reset, add, remove, replace, save }
 }

@@ -43,6 +43,19 @@ describe('useBookPhotos', () => {
     expect(e.photos.value.map((p) => p.id)).toEqual(['b', 'new1'])
   })
 
+  it('裁切後上傳裁切的內容；已上傳的照片不受影響', async () => {
+    const e = setup()
+    e.reset(['a'])
+    await e.add([file('1')])
+    const cropped = new Blob(['cropped'])
+    e.replace(1, cropped)
+    e.replace(0, cropped)
+    expect(e.photos.value[0]).toEqual({ id: 'a', url: '/img/a' })
+    expect(e.photos.value[1]!.source).toBeInstanceOf(File) // 原檔還在，可以再裁一次
+    await e.save('book')
+    expect(api.addBookPhoto.mock.calls).toEqual([['book', cropped]])
+  })
+
   it('最多三張，多的略過', async () => {
     const e = setup()
     e.reset(['a', 'b'])
